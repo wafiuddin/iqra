@@ -9,8 +9,8 @@
 .retry-method button {margin-top:23px}
 .retry-panes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .retry-panes h3 {font-size:15px;margin-bottom:8px}
-.retry-excerpt {max-height:40dvh;overflow:auto;padding:12px;background:var(--brand-tint);border-radius:10px;overflow-wrap:anywhere;font:16px/1.7 Georgia,serif}
-.retry-excerpt img {width:100%;display:block}
+.retry-excerpt {--excerpt-height:40dvh;max-height:var(--excerpt-height);overflow:auto;padding:12px;background:var(--brand-tint);border-radius:10px;overflow-wrap:anywhere;font:16px/1.7 Georgia,serif}
+.retry-excerpt img {width:100%;display:block;max-height:calc(var(--excerpt-height) - 24px);object-fit:contain}
 .retry-excerpt p {margin-bottom:10px}
 .retry-panel [role=alert],.retry-warning {color:var(--accent);font-weight:600}
-@media(max-width:740px){.retry-panes{grid-template-columns:minmax(0,1fr)}.retry-excerpt{max-height:26dvh}.retry-method button{margin-top:0}.retry-panel{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:740px){.retry-panes{grid-template-columns:minmax(0,1fr)}.retry-excerpt{--excerpt-height:32dvh}.retry-method button{margin-top:0}.retry-panel{grid-template-columns:minmax(0,1fr)}}

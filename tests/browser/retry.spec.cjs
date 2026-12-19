@@ -27,6 +27,14 @@ test('retry compares, cancels, replaces and undoes the selected source page', as
     await page.getByLabel('Page format').selectOption('facsimile');
     await button('Preview change').click();
     await expect(page.locator('.retry-panes img')).toHaveCount(2);
+    for (const width of [1240, 350]) {
+      await page.setViewportSize({width,height:740});
+      await expect.poll(() => page.locator('.retry-excerpt img').evaluateAll(images =>
+        images.length === 2 && images.every(img => {
+          const pane = img.closest('.retry-excerpt');
+          return img.naturalHeight > 0 && pane.scrollHeight <= pane.clientHeight + 1;
+        }))).toBe(true);
+    }
     await button('Replace page').click();
     await expect(dialog).toHaveCount(0, {timeout:60000});
     await expect(source).toHaveValue('2');

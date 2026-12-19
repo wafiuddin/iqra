@@ -97,7 +97,7 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Illustrated prose** — All four English examples now match the authored paragraph breaks, down from nine extra breaks. All 16 exports passed, with 304 matching screen pairs. A synthetic case based on the earlier page 5 observation kept the italic phrase, artwork and final paragraph separate at 1440 and 390 px in Chrome. The private reference was not retested.
 
-**Retry a PDF page** — A real range import kept the corrections on pages 11 and 13 while page 12 changed to an image in both exports. A stale preview failed safely. Chrome checked an English OCR preview, cancellation, a page replacement and undo at 350 px.
+**Retry a PDF page** — A real range import kept the corrections on pages 11 and 13 while page 12 changed to an image in both exports. A stale preview failed safely. Chrome checked an English OCR preview, cancellation, a page replacement and undo. The full source sheet and proposed image fit their preview panes at both 350 and 1240 px.
 
 **Printed contents links** — Across 13 synthetic books and 48 printed entries, 19 recovered links matched the expected destination, 28 rows remained unlinked and one explicit link pointed outside the selected range and stayed inactive. No incorrect link appeared in this set.
 
