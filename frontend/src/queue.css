@@ -1,0 +1,18 @@
+.import-queue {background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px 24px;color:var(--ink);margin:22px 0}
+.import-queue header {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.import-queue h2 {font:600 24px/1.35 Georgia,serif;margin:0}
+.import-queue header span {font-size:13px;background:var(--brand-soft);padding:5px 12px;border-radius:18px;margin-right:auto}
+.import-queue > p {margin-top:10px;font-size:14px;line-height:1.6}
+.import-queue ul {max-height:360px;overflow:auto;list-style:none;padding:0 4px 0 0;margin:12px 0 0}
+.import-queue li {display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.import-queue li svg {color:var(--primary);width:20px}
+.import-queue li div {display:grid;gap:4px;overflow-wrap:anywhere;line-height:1.45}
+.import-queue li span,.import-queue li small {font-size:13px;color:var(--muted)}
+.import-queue li small,.import-queue [role=alert] {color:var(--accent)}
+.import-queue progress {width:min(100%,320px);height:8px;accent-color:var(--primary)}
+@media(max-width:540px){
+  .import-queue {padding:16px}
+  .import-queue li {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .import-queue li svg {display:none}
+  .import-queue button.button {padding:8px 10px}
+}

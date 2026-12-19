@@ -56,6 +56,14 @@ Without EPUBCheck installed, exports receive structural checks only; the report 
 2. Wait for Iqra to extract the content and prepare both ebook formats. Read a few pages in the preview; title, author, chapters, and ordinary page cleanup are handled automatically.
 3. Open **Export book** to choose EPUB, KEPUB, or both formats. The **Download KEPUB** shortcut downloads the KEPUB file directly. Editing remains optional; changed content can be saved and exported again.
 
+## Convert several PDFs
+
+Select or drop multiple PDFs on the library. Keep the tab open until the uploads finish. **Pause uploads** holds files that are still waiting in the browser. Iqra converts accepted books one at a time and shows progress for each.
+
+- **Cancel** stops one pending import. **Retry** uses the saved PDF after a cancellation, failed import or restart.
+- Files rejected before upload finishes stay in this tab only. Choose them again after a reload.
+- **Open** a finished book while the rest convert. **Dismiss queue** hides the finished list in this browser and keeps your saved books.
+
 ## Browse your library
 
 - Search by title, author or filename. Sort by date, title or author, and switch between covers and a list.

@@ -13,6 +13,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
 from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -21,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import covers, editions, page_retry
+from backend import batch, covers, editions, page_retry
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
@@ -36,6 +37,7 @@ pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="iqra-job")
 metadata_scan_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="iqra-metadata")
 lock = threading.RLock()
 jobs = {}
+batch_jobs = {}
 retrying = set()
 SCAN_ACTIVE = {"queued", "processing"}
 
@@ -55,6 +57,9 @@ async def lifespan(app):
                     if book["id"] != path.parent.name:
                         continue
                     editions.recover_interrupted(book)
+                    if book.get("batch_status") == "pending":
+                        batch.stopped(book, "The app stopped during import. Retry to continue.")
+                        continue
                     if book.get("status") in BUSY:
                         editions.revert_request(book)
                         book.update(status="ready" if book.get("chapters") else "error", stage="Interrupted", error="The app stopped during processing. Reprocess this book to resume.", progress=0)
@@ -220,10 +225,33 @@ def run_job(book_id, action, *args):
             jobs.pop(book_id, None)
 
 
+def run_batch(task):
+    book_id = task.book["id"]
+    candidate = failure = None
+    try:
+        candidate = task.prepare()
+    except Exception as exc:
+        failure = str(exc) if isinstance(exc, ValueError) else "Could not import this book. Check available disk space and retry."
+    try:
+        with lock:
+            try:
+                return task.finish(candidate, failure)
+            finally:
+                batch_jobs.pop(book_id, None)
+                jobs.pop(book_id, None)
+    finally:
+        if task.staged:
+            shutil.rmtree(task.staged, ignore_errors=True)
+
+
 def enqueue(book, action, *args):
     book.update(status="queued" if action == "extract" else "exporting", stage="Waiting to process" if action == "extract" else "Preparing export", progress=0, error=None)
     save_book(book)
-    jobs[book["id"]] = pool.submit(run_job, book["id"], action, *args)
+    if book.get("batch_status") == "pending":
+        task = batch_jobs[book["id"]] = batch.Import(book)
+        jobs[book["id"]] = pool.submit(run_batch, task)
+    else:
+        jobs[book["id"]] = pool.submit(run_job, book["id"], action, *args)
     return book
 
 
@@ -254,6 +282,8 @@ def library():
             book = json.loads(path.read_text(encoding="utf-8"))
             book.pop("chapters", None)
             book.pop("rebuild_from", None)
+            if task := batch_jobs.get(book.get("id")):
+                task.progress(book)
             result.append(book)
         except (OSError, ValueError):
             continue
@@ -261,7 +291,7 @@ def library():
 
 
 @app.post("/api/books", status_code=202)
-async def upload(file: UploadFile = File(...), settings: str = Form("{}")):
+async def upload(file: UploadFile = File(...), settings: str = Form("{}"), batch_id: Optional[uuid.UUID] = None):
     filename = Path((file.filename or "book.pdf").replace("\\", "/")).name
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Choose a PDF file.")
@@ -270,6 +300,8 @@ async def upload(file: UploadFile = File(...), settings: str = Form("{}")):
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, f"Invalid conversion settings: {exc}")
     book = new_book(filename[:250], options)
+    if batch_id:
+        book.update(batch_id=str(batch_id), batch_status="pending")
     directory = book_dir(book["id"])
     size = 0
     try:
@@ -295,6 +327,37 @@ async def upload(file: UploadFile = File(...), settings: str = Form("{}")):
         await file.close()
 
 
+@app.post("/api/books/{book_id}/cancel")
+def cancel_import(book_id: str):
+    with lock:
+        book = get_book(book_id)
+        task = batch_jobs.get(book_id)
+        if not task or book.get("batch_status") != "pending":
+            raise HTTPException(409, "Only a pending batch import can be cancelled.")
+        task.cancelled.set()
+        future = jobs[book_id]
+        if future.cancel():
+            batch_jobs.pop(book_id)
+            jobs.pop(book_id)
+            return batch.stopped(book)
+    # The conversion thread needs the lock to publish the final status.
+    return future.result()
+
+
+@app.post("/api/books/{book_id}/retry", status_code=202)
+def retry_import(book_id: str):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        require_no_metadata_scan(book_id)
+        if book.get("batch_status") not in {"failed", "cancelled"} or book["chapters"]:
+            raise HTTPException(409, "Only an incomplete batch import can be retried.")
+        if not (book_dir(book_id) / "source.pdf").is_file():
+            raise HTTPException(409, "The original PDF is missing. Choose it again.")
+        book["batch_status"] = "pending"
+        return enqueue(book, "extract", "auto-export")
+
+
 @app.post("/api/demo", status_code=202)
 def demo(sample: str = "moon"):
     if sample not in SAMPLES:
@@ -317,6 +380,9 @@ def demo(sample: str = "moon"):
 def book_detail(book_id: str):
     book = get_book(book_id)
     book.pop("rebuild_from", None)
+    if task := batch_jobs.get(book_id):
+        task.progress(book)
+        return book
     if editions.exchanging(book):
         book.update(status="processing", stage="Saving your edition", progress=99, exports={})
         return book
@@ -599,6 +665,9 @@ def reprocess(book_id: str, request: Reprocess):
         book = get_book(book_id)
         require_idle(book)
         require_no_metadata_scan(book_id)
+        if book.get("batch_status") in {"failed", "cancelled"} and not book["chapters"]:
+            book.update(batch_status="pending", settings=request.settings.model_dump())
+            return enqueue(book, "extract", "auto-export")
         book["rebuild_from"] = {key: book[key] for key in ("settings", "exports", "validation", "updated_at")}
         book["settings"] = request.settings.model_dump()
         book.update(exports={}, validation={"status": "not_run", "engine": "", "messages": []})

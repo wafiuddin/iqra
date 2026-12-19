@@ -18,12 +18,15 @@ The studio uses React, TypeScript and Vite. The Python backend uses FastAPI, Pyd
 | Concern | Start here | What to check |
 | --- | --- | --- |
 | Library, import, job state, edits | `backend/main.py`, `backend/storage.py`, `backend/worker.py` | Server lock, worker isolation, progress, recovery, stale exports |
+| Local queue | `backend/batch.py`, `frontend/src/ImportQueue.tsx` | Single worker, per-file outcomes, cancel and retry |
+| Recovery and page retry | `backend/editions.py`, `backend/page_retry.py`, `frontend/src/PageRetry.tsx` | Isolation, cross-page joins, staged exports, undo |
+| Review and text edits | `frontend/src/ReviewQueue.tsx`, `frontend/src/inlineEdits.ts` | Per-revision progress, formatting and linked references |
 | Bookshelf and samples | `frontend/src/Bookshelf.tsx`, `frontend/src/LibraryScene.tsx`, `frontend/src/library.css`, `backend/demo.py` | Match sample IDs to the locally generated covers in `frontend/src/brand/samples/`. Check favorites, filtered picks and saved views in `tests/browser/library.spec.cjs` and extraction in `tests/test_library_samples.py`. |
 | PDF interpretation | `backend/extract.py`, `backend/print_layout.py` | Native lines, OCR, margins, page order, plates, notes and page-image fallbacks |
 | OCR languages | `scripts/bootstrap_tools.py`, `backend/storage.py` | Automatic recognition uses installed English, Malay, Indonesian, Arabic and Jawi models. Both metadata and body OCR honor saved language choices. |
 | Arabic and Malay Jawi | `backend/native_rtl.py`, `backend/rtl_ocr.py`, `backend/rtl_worker.py` | A local helper reads line crops using Tesseract or the pinned Budaya Lab Kraken model. Keep logical Unicode order. The preview and both exports honor `ar` and `ms-Arab`. Preserve uncertain layouts. |
 | Graphic books and sample PDFs | `backend/demo_graphic.py`, `backend/demo_rtl.py`, `backend/artwork/`, `scripts/build_sample_covers.py` | Compare source, extracted blocks, preview and both exports. Exercise native lettering and the rasterized middle sheet. |
-| Book structure | `backend/contents.py`, `backend/structured_text.py`, `backend/branding.py` | Printed contents, indexes, dates, lists, references and publisher artwork |
+| Book structure | `backend/contents.py`, `backend/contents_matching.py`, `backend/structured_text.py`, `backend/branding.py` | Printed contents, indexes, dates, lists, references and publisher artwork |
 | Credits and covers | `backend/metadata.py`, `backend/covers.py`, `frontend/src/BookDiscovery.tsx` | Evidence, scan progress, user choices and network boundaries |
 | Shared data and editor | `backend/models.py`, `frontend/src/types.ts`, `frontend/src/api.ts`, `frontend/src/App.tsx` | Strict request models, older books, draft state and saves |
 | Preview | `frontend/src/ReaderPreview.tsx`, `frontend/src/reader.css` | Measured CSS columns, reading position, jumps, returns and footer clearance |
@@ -74,7 +77,7 @@ This is the conversion regression history. Each row pairs an observed failure or
 
 | Failure to guard against | What must survive | Regression tests |
 | --- | --- | --- |
-| Rescanning, changing covers or a failed job erased work | Suggestions merge alongside edits. Retain selected pixels offline, allow PDF restoration, invalidate stale exports and keep prior content on failed reprocessing. Reprocessing successfully replaces chapter edits. An interrupted worker must never recreate a deleted book. | `test_metadata_scan.py`, `test_covers.py`, `test_api.py`, `browser/cover-providers.spec.cjs` |
+| Rescanning, changing covers or a failed job erased work | Suggestions merge alongside edits. Retain selected pixels offline, allow PDF restoration, invalidate stale exports and keep prior content on failed reprocessing. A successful rebuild retains one undo point for the saved edition. An interrupted worker must never recreate a deleted book. | `test_metadata_scan.py`, `test_covers.py`, `test_api.py`, `browser/cover-providers.spec.cjs` |
 | Duplicate chapter headings, missing images or invalid package links | Escape edits, preserve IDs, labels and references, fail clearly on missing images, keep each original heading once and validate both archives. Check kepubify reading-position spans and reading order against EPUB, including any added title sheet. | `test_epub.py`, `test_semantic_epub.py`, `test_rtl_epub.py` |
 | The footer overlapped the last line or a jump landed offscreen | Measure the visible column after fonts and images load. Restore the chapter, block and character anchor after resizing or changing type size. Test mobile, note returns, contents links and the actual visible destination. Exclude a separate cover from chapter numbering. | `browser/reader.spec.cjs`, `browser/contents.spec.cjs`, `browser/rtl-reader.spec.cjs`, `browser/studio.spec.cjs` |
 
@@ -131,6 +134,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 **Difficult scans** — A weak scan can justify bounded local OCR trials. Preserve readable native layers and strong first results. Do not replace protected names, numbers or marks during deskew. Never count clipped title-band fragments twice. Retain the full original sheet for untrustworthy sideways results and keep the review note. See `test_scan_cleanup.py`, `browser/scan-cleanup.spec.cjs` and the validation report for the opt-in command.
 
 **Comic and manga spreads** — Do not auto-split art. Crop the preserved JPEG into two lossless halves with no missing or repeated centre column. Reorder just the adjacent pair for RTL. Save the block ID with the PDF position. Never reverse the spine or silently split a cover. See `test_spreads.py` and `browser/spreads.spec.cjs`.
+
+**Multi-book import** — Keep multi-file selection and drop paths equivalent. Use the existing one-worker limit and independent uploads, each with the same size limit. Stage before publishing under the cancellation lock. Keep the source of accepted jobs, even on restart. Pause only unsent uploads. Keep queue dismissal separate from book deletion. A rejected upload stays in the browser session. See `test_batch.py` and `browser/batch.spec.cjs`.
 
 ## Experience and privacy
 

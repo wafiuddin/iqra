@@ -119,6 +119,8 @@ In this set 16 character errors remained out of 6,135 characters. One skewed Jaw
 
 **Comic and manga spreads** — An automatic landscape book and a rotated RTL fixture kept three source pages. Confirming the split produced four reading screens. Both halves matched every decoded pixel of the corresponding JPEG crop. The EPUB and KEPUB spines had the expected image order and dimensions. Chrome verified zoom, both directions, reload on the second half, and undo.
 
+**Multi-book import** — A mixed test with a novel, image-only scan, illustrated book, damaged PDF and rejected upload passed in 25.75 seconds with peak child RSS of 417.6 MiB on macOS. This short run included validation and used OCR off to check image preservation. It does not predict the cost of long scans. Chrome at 360 px verified cancellation, reload, retry and earlier download integrity. Separate checks covered pause, resume and dismissal without deleting any saved book.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

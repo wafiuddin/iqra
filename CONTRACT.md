@@ -4,7 +4,7 @@ Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk s
 
 ## Document JSON
 
-Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?, sample?, page_progression?}`.
+Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?, sample?, page_progression?, extraction_revision?, source_spans?, previous_edition?, batch_id?, batch_status?}`.
 status: `queued | processing | ready | exporting | error`.
 metadata: `{title, author, language, description}`.
 settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'auto', start_page:1, end_page:null, cover_page:1, page_direction:'auto', paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
@@ -16,15 +16,15 @@ Predominantly Arabic-script editions can infer `ar` or `ms-Arab`. A BCP 47 scrip
 
 `settings.page_direction` accepts `auto` (default for legacy projects), `ltr` or `rtl`. The override changes page turns in the reader and the exported spine independently of text language. Saving this setting invalidates downloads without reprocessing. In automatic mode use the optional extracted `Book.page_progression` (`rtl` or `ltr` from PDF viewer preferences for preserved sheets, otherwise null or absent), then the language. Keep source order.
 
-A book with at least one block and exclusively uncaptioned full-page images (`src === page-{source_page}.jpg`) uses a page reader and EPUB 3 pre-paginated layout with spreads disabled. Each sheet has a separate XHTML viewport matching its image dimensions. Reuse a leading PDF cover exactly once. Keep mixed blocks, captions and other image types reflowable. KEPUB retains the same page order and dimensions.
+A book with at least one block and exclusively uncaptioned full-page images (`page-{source_page}.jpg`) or their approved PNG spread halves uses a page reader and EPUB 3 pre-paginated layout with spreads disabled. Each sheet has a separate XHTML viewport matching its image dimensions. Reuse a leading PDF cover exactly once. Keep mixed blocks, captions and other image types reflowable. KEPUB retains the same page order and dimensions.
 
 stats: `{pages, total_pages, words, chapters, images, ocr_pages, preserved_pages, blank_pages?}`. pages counts selected pages; total_pages counts the original PDF pages. blank_pages counts omitted pages containing no reading content. Source-page controls use the selected absolute page range.
 warnings: `[{code, message, pages:number[], severity:'info'|'warning'}]`.
 chapters: `[{id, title, source_page, blocks:Block[]}]`.
-Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|'index-entry'|'footnote', text, source_page, level?, page_label?, target_page?, src?, alt?, image_role?, runs?:[{text,bold?,italic?,superscript?,note_id?}]}`.
+Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|'index-entry'|'footnote', text, source_page, source_end_page?, level?, page_label?, target_page?, src?, alt?, image_role?, runs?:[{text,bold?,italic?,superscript?,note_id?}]}`.
 
 - Chapter IDs are unique within a book. Block IDs are unique across all chapters. Page numbers are absolute and 1-based. Heading and indentation levels range from 1 to 6.
-- Store plain text. Preview and EPUB use formatted runs only when their concatenated text equals the block text. Editing a block's text in the studio clears its runs.
+- Store plain text. Preview and EPUB use formatted runs only when their concatenated text equals the block text. Studio edits keep valid runs outside the changed range. Editing the reference marker itself removes its link and displays a warning.
 - An image requires an asset basename in `src`. Its `text` is an optional visible caption and `alt` is the image description. Only images can have `image_role:'publisher-mark'`. The reader and exports render that logo compactly.
 - A contents entry keeps the printed folio in `page_label`. Extraction can set `target_page` from a PDF link, an unambiguous outline match or a unique heading confirmed by printed numbering. Preview and export link only to pages represented in the book. Index entries use `level` for indentation and retain the printed references as text.
 - A numbered superscript run can carry `note_id` matching a `footnote` block ID, for example `note-12-3` for note 3 on PDF page 12. Each numeric part has 1–4 digits. Extraction appends matched notes to the chapter and keeps their original `source_page`. A link requires one matching superscript reference in the same chapter. Missing or ambiguous pairs keep their text without a broken link.
@@ -103,7 +103,7 @@ Matching line spacing and a full text measure can continue a paragraph alongside
 
 ## Retry a PDF page
 
-`POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.
+`POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`, `split`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.
 
 ## Difficult scans
 
@@ -112,3 +112,7 @@ An accepted OCR correction adds the informational `ocr_cleanup` note alongside `
 ## Comic and manga spreads
 
 Page retry also accepts `mode: split` for one landscape sheet of a fixed-layout edition other than its selected PDF cover. Both PNG halves retain the same `source_page`. PDF page count stays constant while image and reading screen counts increase by one.
+
+## Multi-book import
+
+Add `?batch_id={uuid}` to each `POST /api/books` in a group. The list and detail include `batch_id`, `batch_status` (`pending`, `complete`, `failed` or `cancelled`), `stage`, `progress` and normal book status. A rejected file creates no project. `POST /api/books/{id}/cancel` stops one pending import. `POST /api/books/{id}/retry` returns 202 for an incomplete failed or cancelled job with its input on disk. An interrupted import becomes retryable on restart. A completed extraction can still have an export error. Inspect `error`, `validation` and `exports` before offering downloads.

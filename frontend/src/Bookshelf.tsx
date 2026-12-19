@@ -17,7 +17,8 @@ type Props = {
   action: string;
   onShelf: (shelf: Shelf) => void;
   onChoose: () => void;
-  onUpload: (file?: File) => void;
+  onUpload: (files: FileList) => void;
+  queue: React.ReactNode;
   onOpen: (id: string) => void;
   onSample: (id: string) => void;
   onDelete: (book: Book) => void;
@@ -75,7 +76,7 @@ function Welcome({ action, onChoose, onUpload, onSample }: Pick<Props, 'action' 
     onDragLeave={event => {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
     }}
-    onDrop={event => { event.preventDefault(); setDragging(false); if (!action) onUpload(event.dataTransfer.files[0]); }}>
+    onDrop={event => { event.preventDefault(); setDragging(false); if (!action) onUpload(event.dataTransfer.files); }}>
     <LibraryScene/>
     <div className="welcome-copy">
       <div className="eyebrow"><Sparkles size={16} strokeWidth={2}/>PDF to ebook</div>
@@ -89,12 +90,12 @@ function Welcome({ action, onChoose, onUpload, onSample }: Pick<Props, 'action' 
           {action === 'Preparing sample' ? <LoaderCircle className="spin" size={18}/> : <BookOpen size={18}/>}Try a sample book
         </button>
       </div>
-      <span className="file-hint"><span>Or drop a PDF here <span aria-hidden>·</span> </span>Up to 100 MB</span>
+      <span className="file-hint"><span>Drop one or more PDFs <span aria-hidden>·</span> </span>100 MB each</span>
     </div>
     <button className="scene-switch" onClick={switchScene} title={sceneLabel} aria-label={sceneLabel}>
       {night ? <Sun size={18}/> : <Moon size={17}/>}
     </button>
-    {dragging && <div className="drop-message"><Upload size={32}/>Drop to import your PDF</div>}
+    {dragging && <div className="drop-message"><Upload size={32}/>Drop to import your books</div>}
   </section>;
 }
 
@@ -277,6 +278,7 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete }: Pr
 export function Bookshelf(props: Props) {
   return <div className={props.books.length ? 'library-page has-books' : 'library-page'}>
     {props.shelf === 'all' && <Welcome {...props}/>}
+    {props.shelf === 'all' && props.queue}
     <Shelf key={props.shelf} {...props}/>
     <footer className="library-footer"><span><IqraLogo decorative compact/>Read a little. Stay a while.</span>
       <span><ShieldCheck size={15}/>Your books stay on this device.</span>

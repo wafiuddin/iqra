@@ -8,6 +8,7 @@ import Modal from './Modal';
 import { changedReferences, editInline } from './inlineEdits';
 import ReviewQueue from './ReviewQueue';
 import PageRetry from './PageRetry';
+import { useImportQueue } from './ImportQueue';
 import { BookCoverPanel, MetadataDiscovery } from './BookDiscovery';
 import { busyBook, defaults, type Block, type Book, type Chapter, type Health, type Settings } from './types';
 
@@ -183,6 +184,19 @@ export default function App() {
   const firstSourcePage = activeBook?.settings.start_page || 1;
   const lastSourcePage = activeBook?.settings.end_page || activeBook?.stats.total_pages || activeBook?.stats.pages || 1;
 
+  const acceptImport = useCallback((next: Book) => {
+    setBooks(items => [next, ...items.filter(b => b.id !== next.id)]);
+  }, []);
+  const queue = useImportQueue(books, acceptImport, openBook);
+  function selectFiles(selection: FileList | null) {
+    const files = Array.from(selection ?? []);
+    if (fileRef.current) fileRef.current.value = '';
+    if (files.length > 1) {
+      setError('');
+      queue.add(files);
+    } else void upload(files[0]);
+  }
+
   async function upload(file?: File) {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.pdf')) { setError('Choose a PDF file to make an ebook.'); return; }
@@ -348,11 +362,11 @@ export default function App() {
     </aside>
     <main className={book ? 'main-content' : 'library-content'}>
       {book && <header className="topbar"><div className="breadcrumb"><BookMarked size={16} aria-hidden/><strong>Book studio</strong></div><div className="topbar-actions"><span className="offline-label"><ShieldCheck size={15}/>Local & private</span><button className="button primary small" disabled={isBusy} onClick={() => fileRef.current?.click()}><Plus size={17}/>Import PDF</button></div></header>}
-      <input ref={fileRef} className="visually-hidden" type="file" accept="application/pdf,.pdf" aria-label="Upload PDF" onChange={e => void upload(e.target.files?.[0])}/>
+      <input ref={fileRef} className="visually-hidden" type="file" accept="application/pdf,.pdf" multiple={!book} aria-label="Upload PDF" onChange={e => selectFiles(e.target.files)}/>
       {error && <div role="alert" className="error-banner"><AlertCircle size={19}/><span>{error}</span><IconButton label="Dismiss error" onClick={() => setError('')}><X size={17}/></IconButton></div>}
       {loading ? <div className="loading-state"><LoaderCircle className="spin"/><p>Opening your library…</p></div> : !book ?
         <Bookshelf shelf={shelf} books={books} action={action} onShelf={setShelf}
-          onChoose={() => fileRef.current?.click()} onUpload={upload} onOpen={openBook}
+          onChoose={() => fileRef.current?.click()} onUpload={selectFiles} queue={queue.panel} onOpen={openBook}
           onSample={demo} onDelete={deleteBook}/> : activeBook && <div className="studio-page">
         <button className="back-link" onClick={toLibrary}><ArrowLeft size={14}/>Back to your library</button>
         <Workflow stage={book.status === 'exporting' ? 3 : busyBook(book) ? 1 : 2}/><div className="book-heading"><div><div className="eyebrow">REVIEW, THEN MAKE IT YOURS</div><h1 dir="auto" lang={activeBook.metadata.language}>{activeBook.metadata.title || activeBook.filename}</h1><div className="book-subtitle"><span>{activeBook.metadata.author || 'Add an author in Book details'}</span><span className="separator">·</span><span>{number(activeBook.stats?.pages)} pages</span><span className="separator">·</span><span>{fixed ? 'Fixed layout' : `${number(activeBook.stats?.words)} words`}</span></div></div><div className="book-heading-actions"><span className={`save-status ${dirty ? 'unsaved' : ''}`}>{dirty ? 'Unsaved edits' : <><CheckCheck size={14}/>Saved locally</>}</span>{dirty && <button className="button secondary small" disabled={isBusy} onClick={() => void save()}><Save size={16}/>Save</button>}<button className={`button ${book.exports?.kepub && !dirty ? 'secondary' : 'primary'} small`} disabled={isBusy || !chapters.length} onClick={() => setExportOpen(true)}><ArrowDownToLine size={16}/>Export book</button>{book.exports?.kepub && !dirty && !isBusy && <a className="button primary small" href={book.exports.kepub} download><ArrowDownToLine size={16}/>Download KEPUB</a>}</div></div>

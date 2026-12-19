@@ -37,13 +37,14 @@ def extract(book_id, auto_export=False):
         export(book_id, format_)
 
 
-def _extract_candidate(book, temporary_assets):
+def _extract_candidate(book, temporary_assets, *, progress_path=None):
     from backend.extract import extract_document
     from backend.models import BookUpdate, Metadata
 
     directory = book_dir(book["id"])
     temporary_assets.mkdir()
-    result = extract_document(str(directory / "source.pdf"), str(temporary_assets), book["settings"], str(directory / "progress.json"), source_name=book["filename"])
+    result = extract_document(str(directory / "source.pdf"), str(temporary_assets), book["settings"],
+                              str(progress_path or directory / "progress.json"), source_name=book["filename"])
     # Validate engine output with the same schema used by the editor.
     validated = BookUpdate(chapters=result["chapters"])
     result["chapters"] = [chapter.model_dump(exclude_none=True) for chapter in validated.chapters]
