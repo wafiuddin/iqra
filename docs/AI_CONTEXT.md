@@ -116,6 +116,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Page review** — Keep general messages visible, group each page once, and prioritize failures over routine recognition notes. Changing the revision resets the review list. Saving or exporting alone must preserve it. `tests/browser/review.spec.cjs` and `tests/test_api.py`.
 
+**Small text corrections** — Use `inlineEdits.ts` to preserve styling outside a single changed range. Partially changing a superscript marker breaks its link. Keep the note readable, flag the change before save and let the reader restore the saved text. Never attach runs with mismatched text. `tests/browser/inline-edits.spec.cjs` checks mixed scripts, Unicode, changed markers and the two exported archives.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

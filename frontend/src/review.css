@@ -20,3 +20,4 @@
   .review-toggle { gap: 5px; }
   .review-content select { width: 100%; }
 }
+.reference-change { padding: 8px 12px; font-size: 13px; background: var(--accent-tint); color: var(--accent); border-radius: 10px; }

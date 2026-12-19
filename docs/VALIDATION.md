@@ -89,6 +89,8 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Page review** — Chrome reached all 35 source pages in a selected range with overlapping notes, including the final page. The 320 px layout, undo, resume and revision reset passed. Review issued no writes.
 
+**Small text corrections** — A synthetic PDF containing two linked notes retained bold, italic and both return links after a spelling correction. Removing one marker kept both notes legible and only the other link pair in EPUB and KEPUB.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.
