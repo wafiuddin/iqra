@@ -93,6 +93,8 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Rebuild recovery** — A failed rebuild left the edited Jawi example intact. Undo recovered its split chapter, settings, cover and both downloads byte for byte. In Chrome, cancel kept a draft and undo after reload returned to the saved position with the corrected text. An unexported edit returned with no stale downloads.
 
+**Sample and device checks** — The initial eight-sample run matched 305 EPUB and KEPUB page pairs across eight grayscale screen sizes. It identified nine extra paragraph breaks in the English stories. No physical e-reader was connected.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

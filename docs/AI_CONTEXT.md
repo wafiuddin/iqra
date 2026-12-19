@@ -120,6 +120,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Rebuild recovery** — Keep the original assets, custom cover, validation and matching downloads together until a successful publish. Recover interrupted swaps on startup. Restore the browser anchor by revision. Never recreate links from stale files. See `test_editions.py` and `browser/editions.spec.cjs`.
 
+**Sample and device checks** — Use the isolated sample checker to compare the original PDFs, saved blocks, packaged text, links, artwork and rendered pages. Never substitute a software result for a physical device check. See `scripts/check_samples.py` and [device checks](DEVICE_CHECKS.md).
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.
