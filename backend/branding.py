@@ -7,14 +7,14 @@ import pymupdf as fitz
 
 
 def title_page_mark(page: Any, lines: list[dict], drawings: list[dict], body_size: float,
-                    *, recognized: bool, page_image: bool) -> Optional[dict]:
+                    *, recognized: bool, page_image: bool, layered: bool = False) -> Optional[dict]:
     """Find a separated lower wordmark using layout, never publisher names.
 
     This intentionally excludes raster scans, dense text, native publisher
     paragraphs, and ordinary lower-page credits. The retained crop comes from
     original vectors; OCR supplies accessible text only.
     """
-    if not recognized or page_image or page.number >= 12 or not 3 <= len(lines) <= 14:
+    if not (recognized or layered) or page_image or page.number >= 12 or not 3 <= len(lines) <= 14:
         return None
     width, height = page.rect.width, page.rect.height
     if sum(len(line["text"].split()) for line in lines) > 90:
@@ -24,7 +24,8 @@ def title_page_mark(page: Any, lines: list[dict], drawings: list[dict], body_siz
              and abs((line["bbox"][0] + line["bbox"][2]) / 2 - width / 2) < width * .15]
     if not title:
         return None
-    lower = [line for line in lines if line["bbox"][1] > height * .65 and line["bbox"][3] < height * .92]
+    limit = height * (.95 if layered else .92)
+    lower = [line for line in lines if line["bbox"][1] > height * .65 and line["bbox"][3] < limit]
     if not 1 <= len(lower) <= 4 or sum(len(line["text"].split()) for line in lower) > 16:
         return None
     upper = [line for line in lines if line not in lower]
@@ -33,9 +34,9 @@ def title_page_mark(page: Any, lines: list[dict], drawings: list[dict], body_siz
         return None
     # All lower content must be an isolated compact group; do not crop a piece
     # from a wider illustration or from a page with unrelated lower text.
-    paths = [fitz.Rect(drawing["rect"]) for drawing in drawings
+    paths = [fitz.Rect(drawing["rect"]) for drawing in (page.get_drawings() if layered else drawings)
              if drawing.get("fill") is not None and fitz.Rect(drawing["rect"]).y0 > height * .65
-             and fitz.Rect(drawing["rect"]).y1 < height * .92]
+             and fitz.Rect(drawing["rect"]).y1 < limit and page.rect.contains(fitz.Rect(drawing["rect"]))]
     if len(paths) < 3:
         return None
     bounds = fitz.Rect(paths[0])
@@ -52,7 +53,11 @@ def title_page_mark(page: Any, lines: list[dict], drawings: list[dict], body_siz
     if not (overlap or mixed_design):
         return None
     crop = (bounds + (-3, -3, 3, 3)) & page.rect
-    if any(not crop.contains(fitz.Rect(line["bbox"])) for line in lower):
+    if any(not crop.contains(fitz.Rect(line["bbox"])) for line in lower) and not (
+            layered and all(bounds.intersects(fitz.Rect(line["bbox"])) for line in lower)):
         return None
-    text = " ".join(line["text"].strip() for line in sorted(lower, key=lambda line: (line["bbox"][1], line["bbox"][0])))
+    # A hidden recognition layer can transcribe a stylized emblem as gibberish.
+    # Use its readable publisher credit for alt text when present.
+    credits = [line for line in lower if len(line["text"].split()) >= 2] if layered else []
+    text = " ".join(line["text"].strip() for line in sorted(credits or lower, key=lambda line: (line["bbox"][1], line["bbox"][0])))
     return {"rect": crop, "lines": lower, "text": text}

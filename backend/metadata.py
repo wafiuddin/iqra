@@ -225,16 +225,20 @@ def _credit(lines, group=None):
     candidates = []
     inline_editor = re.compile(r"^(?:edited by|editors?\s*:)\s*(.+)$", re.I)
     editor_label = re.compile(r"^(?:edited by|editors?\s*:?)$", re.I)
+    inline_compiler = re.compile(r"^(?:compiled by|compilers?\s*:)\s*(.+)$", re.I)
+    compiler_label = re.compile(r"^(?:compiled by|compilers?\s*:?)$", re.I)
     for index, line in enumerate(lines):
         text = line["text"]
         if line["bbox"][1] > line["height"] * .85:
             continue
         match = BYLINE.match(text)
         editor = inline_editor.match(text)
-        role = "editor" if editor or editor_label.fullmatch(text) else "author"
-        value = (editor or match).group(1).strip() if editor or match else ""
+        compiler = inline_compiler.match(text)
+        role = "compiler" if compiler or compiler_label.fullmatch(text) else "editor" if editor or editor_label.fullmatch(text) else "author"
+        explicit = compiler or editor or match
+        value = explicit.group(1).strip() if explicit else ""
         evidence = text
-        if not value and (BYLINE_LABEL.fullmatch(text) or editor_label.fullmatch(text)) and index + 1 < len(lines):
+        if not value and (BYLINE_LABEL.fullmatch(text) or editor_label.fullmatch(text) or compiler_label.fullmatch(text)) and index + 1 < len(lines):
             following = lines[index + 1]
             if following["bbox"][1] - line["bbox"][3] < max(35, line["size"] * 2):
                 value = following["text"]
@@ -271,23 +275,29 @@ def _credit(lines, group=None):
 
 def _with_subtitle(group, lines):
     group = {**group, "lines": list(group["lines"])}
-    bottom = group["lines"][-1]["bbox"][3]
+    previous = group["lines"][-1]
+    bottom = previous["bbox"][3]
     size = group["main_line"]["size"]
     additional = []
     maximum_gap = max(24, size * (1.6 if _credit(lines) else .8))
     for line in lines:
-        if line["bbox"][1] < bottom - 1:
+        if line["bbox"][1] <= previous["bbox"][1] or line in group["lines"]:
             continue
         gap = line["bbox"][1] - bottom
+        # Font ascent/descent boxes can overlap even when printed lines are
+        # distinct. Follow their vertical order, allowing only a small overlap;
+        # skipping an overlapping first line would silently truncate a subtitle.
+        minimum_gap = -min(previous["size"], line["size"]) * .35
         continuation = bool(additional and re.search(r"\b(?:of|the|and|to|in|for)$", additional[-1]["text"], re.I))
-        if (gap > maximum_gap or not .3 <= line["size"] / size < .84
+        if (gap < minimum_gap or gap > maximum_gap or not .3 <= line["size"] / size < .84
             or len(line["text"].split()) < 3 or not _looks_title(line)
-            or re.match(r"^(?:edited by|editors?\b)", line["text"], re.I)
+            or re.match(r"^(?:(?:edited|compiled) by|editors?\b|compilers?\b)", line["text"], re.I)
             or (not continuation and _looks_author(line["text"]))):
             break
         if not (line["centered"] and group["main_line"]["centered"]):
             break
         additional.append(line)
+        previous = line
         bottom = line["bbox"][3]
         if len(additional) >= 3:
             break

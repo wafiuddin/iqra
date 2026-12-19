@@ -6,12 +6,13 @@ inventing a link: unresolved rows remain useful, readable contents entries.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Optional
 
 import pymupdf as fitz
 
 
-CONTENTS_HEADING = re.compile(r"^(?:table\s+of\s+contents|contents|sommaire|table\s+des\s+mati[eè]res|inhalt(?:sverzeichnis)?|[íi]ndice|contenido(?:s)?|目次|目录|目錄)\s*[:.]?$", re.I)
+CONTENTS_HEADING = re.compile(r"^(?:table\s+of\s+contents|c\s*o\s*n\s*t\s*e\s*n\s*t(?:\s*s)?|sommaire|table\s+des\s+mati[eè]res|inhalt(?:sverzeichnis)?|[íi]ndice|contenido(?:s)?|目次|目录|目錄)\s*[:.]?$", re.I)
 ROMAN = re.compile(r"M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$", re.I)
 LEADER = r"(?:[.·…]\s*){2,}"
 
@@ -83,6 +84,26 @@ def _title_and_label(lines: list[dict], width: float) -> tuple[str, Optional[str
     return title, page_label, left
 
 
+def _outline_target(document: Any, title: str) -> Optional[int]:
+    """Resolve an unlinked printed row only against an unambiguous PDF outline.
+
+    An explicit byline can follow a short outline title, but arbitrary prefix
+    matches or printed-page offsets are insufficient destination evidence.
+    """
+    def key(text):
+        return re.sub(r"[^\w]+", " ", unicodedata.normalize("NFKC", text).casefold()).strip()
+    candidates = {key(title)}
+    credit = re.split(r"\s+(?:by|edited by|written by)\s+", title, maxsplit=1, flags=re.I)
+    if len(credit) == 2:
+        candidates.add(key(credit[0]))
+    try:
+        targets = {entry[2] for entry in document.get_toc()
+                   if len(entry) >= 3 and key(entry[1]) in candidates and 1 <= entry[2] <= len(document)}
+    except Exception:
+        return None
+    return next(iter(targets)) if len(targets) == 1 else None
+
+
 def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_present: bool = False, continuing: bool = False) -> Optional[dict]:
     """Return semantic toc-entry blocks, or a reason for a safe page fallback."""
     heading_lines = [line for line in lines if CONTENTS_HEADING.fullmatch(line["text"].strip())]
@@ -107,7 +128,9 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
             leader_row = (bool(re.search(LEADER + r"\S+\s*$", line["text"]))
                           and intersection.height >= line_rect.height * .55
                           and intersection.width >= min(line_rect.width, rect.width) * .5)
-            if _area(intersection) >= _area(line_rect) * .55 or leader_row:
+            detached_folio = (_label(line["text"]) and line_rect.x0 > page.rect.width * .65
+                              and min(line_rect.y1, rect.y1) - max(line_rect.y0, rect.y0) >= line_rect.height * .55)
+            if _area(intersection) >= _area(line_rect) * .55 or leader_row or detached_folio:
                 selected.append(line)
                 selected_indices.append(index)
         if not selected or any(index in assigned for index in selected_indices):
@@ -119,6 +142,29 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
                      "left": left, "top": min(line["bbox"][1] for line in selected), "right": max(line["bbox"][2] for line in selected),
                      "size": selected[0]["size"]})
         assigned.update(selected_indices)
+    if links:
+        # Publishers sometimes annotate only the main chapters, leaving printed
+        # front matter unlinked. Recover complete native rows, not an arbitrary
+        # fragment of the remaining page. An unexplained note still triggers
+        # the safe fallback below.
+        groups = {}
+        for index, line in enumerate(body):
+            if index not in assigned:
+                groups.setdefault(line.get("block", index), []).append(index)
+        for indices in groups.values():
+            selected = [body[index] for index in indices]
+            title, page_label, left = _title_and_label(selected, page.rect.width)
+            if not title or len(title) > 1000:
+                continue
+            target = _outline_target(document, title)
+            labels = [line for line in selected if _label(line["text"]) and line["bbox"][0] > page.rect.width * .65]
+            complete_row = len(labels) == 1 and len(selected) > 1 and bool(page_label)
+            if not complete_row and not (target and len(selected) == 1):
+                continue
+            rows.append({"title": title, "page_label": page_label, "target_page": target, "left": left,
+                         "top": min(line["bbox"][1] for line in selected), "right": max(line["bbox"][2] for line in selected),
+                         "size": selected[0]["size"]})
+            assigned.update(indices)
     # Unlinked contents can still be made readable, but the target stays absent.
     if not links:
         starts = [i for i, line in enumerate(body) if _label(line["text"]) and line["bbox"][0] > page.rect.width * .65]
@@ -148,6 +194,9 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
         return {"fallback": "Contents layout could not be reconstructed confidently."} if heading_present or heading_lines else None
     if len(assigned) != len(body):
         return {"fallback": "Some contents text lies outside the recognized entries; its page layout is preserved to avoid losing it."}
+    for row in rows:
+        if row["target_page"] is None:
+            row["target_page"] = _outline_target(document, row["title"])
     # Separate true two-column contents before determining indentation levels.
     middle = page.rect.width / 2
     two_columns = sum(row["right"] < middle + 5 for row in rows) >= 2 and sum(row["left"] > middle - 5 for row in rows) >= 2
@@ -157,7 +206,10 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
         rows.sort(key=lambda row: (row["top"], row["left"]))
     blocks = []
     if heading_lines:
-        blocks.append({"id": "", "type": "heading", "text": heading_lines[0]["text"].strip(), "source_page": page.number + 1, "level": 1,
+        heading = heading_lines[0]["text"].strip()
+        if all(len(part) == 1 for part in heading.split()):
+            heading = "".join(heading.split())
+        blocks.append({"id": "", "type": "heading", "text": heading, "source_page": page.number + 1, "level": 1,
                        "_top": heading_lines[0]["bbox"][1], "_bottom": heading_lines[0]["bbox"][3]})
     for row in rows:
         peers = [candidate for candidate in rows if not two_columns or (candidate["left"] >= middle) == (row["left"] >= middle)]
@@ -177,7 +229,7 @@ def extract_index(page: Any, lines: list[dict], *, heading_present: bool, column
     """Preserve index entries and their indentation without inventing hyperlinks."""
     if not heading_present or len(lines) < 6:
         return None
-    folio = r"(?:\d+(?:n\d+)?|[ivxlcdm]+)(?:[–−-](?:\d+(?:n\d+)?|[ivxlcdm]+))?"
+    folio = r"(?:\d+(?:n\d+)?|[ivxlcdm]+)(?:[–−-](?:\d+(?:n\d+)?|[ivxlcdm]+))?(?:ff?\.?)?"
     folio_end = re.compile(r"(?:^|[,;]\s*)" + folio + r"(?:\s*[,;]\s*" + folio + r")*[.)]?$", re.I)
     if sum(bool(folio_end.search(line["text"].strip())) for line in lines) < 4:
         return None

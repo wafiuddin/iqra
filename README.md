@@ -67,7 +67,7 @@ Check your e-reader's supported formats and transfer instructions before sending
 
 ## Title, author, and cover suggestions
 
-New imports detect the title and author from usable embedded PDF metadata and printed page content. Detection checks the opening pages first, then continues through later pages when details are still missing; it is not limited to the first three pages. Generic document labels are ignored where possible. Detection can use local OCR for scanned or outlined text when the selected language data is installed. Each suggestion includes its source, confidence, and source page when applicable. An editor credit is labelled as an editor rather than presented as proven authorship. This is evidence-based inference, so review the result: the author stays empty when no convincing author information is found.
+New imports look for the title, subtitle and author in the PDF metadata and printed pages. Iqra starts with the opening pages and keeps searching when details are missing. It can use local OCR for scanned or outlined text when the selected language data is installed. Each suggestion includes its source, confidence and source page when available. Iqra labels explicit editor and compiler credits and preserves those roles in the ebook metadata when you keep the suggested name. The author field stays empty if Iqra finds no convincing credit.
 
 For books already in your library, **Detect from PDF** starts a local background search of the original source. Book details shows the current stage and number of pages checked; you can leave the tab and return while it continues. The result reports how far the search reached and whether it found both fields, reached the end, or stopped early. It does not replace your saved title, author, text, or chapters. Apply the suggestions you want, then save your book details. Reprocessing preserves metadata you have edited.
 
@@ -105,9 +105,13 @@ OCR is slower than text extraction and can misread punctuation, names, and simil
 
 ## What “book quality” means here
 
-Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation, restrained typography, and preserved emphasis where detected. Font sizes remain relative so readers can adjust them on the device. Printed contents with recoverable structure become selectable rows; verified PDF destinations become links in both exports and the preview. Recognized indexes keep individual entries and subentry indentation. It never invents missing prose.
+Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation and adjustable type. It preserves emphasis where detected. Printed contents become selectable rows when Iqra can recover their structure. Verified PDF links and unambiguous bookmarks supply destinations in both exports and the preview. Recognized indexes keep individual entries and subentry indentation.
 
-A PDF contains printed positions rather than the original book structure. Headers, paragraph boundaries, columns, line-end hyphens, and chapter headings therefore require inference. Tables, equations, footnotes, hyperlinks, complex illustrations, and scan artwork may need manual review or layout preservation. Footnote text can be retained, but interactive footnote linking is not reconstructed. Images receive generic page-based descriptions that can be edited; this is not an accessibility certification.
+When a superscript number uniquely matches a small-print footnote on the page, Iqra moves the note to the end of the chapter. Select the number in the preview and use **Back to text** to return. Both exports include a return link on each matched note. Editing the paragraph can remove the reference formatting, so check the links after edits. The text of an unmatched note stays available for review.
+
+Iqra turns clearly labelled sideways photo plates upright and pairs them with editable captions. It can also recover dated entries, chronology labels and hanging bibliography entries. Image descriptions start with a generic page label that you can edit.
+
+PDFs describe where marks appear on a page. Iqra infers headers, paragraph boundaries, columns, line-end hyphens and chapter headings from that layout. Tables, equations, unpaired footnotes, web links, complex illustrations and scans may need manual review or layout preservation.
 
 No converter can promise a publisher-quality, fully reflowable result for every PDF without editorial review. EPUBCheck verifies format conformance; it does not verify reading order, OCR accuracy, visual quality, or fidelity to the source.
 

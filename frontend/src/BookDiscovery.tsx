@@ -8,6 +8,10 @@ function sourceLabel(field: DetectedField) {
   return `${names[field.source]}${field.page ? ` · page ${field.page}` : ''}`;
 }
 
+function contributorCredit(field?: DetectedField) {
+  return field?.role === 'editor' || field?.role === 'compiler' ? field.role : undefined;
+}
+
 export function MetadataDiscovery({ book, disabled, onApply }: { book: Book; disabled: boolean; onApply: (field: 'title' | 'author', value: string) => void }) {
   const [suggestions, setSuggestions] = useState<MetadataDetection | undefined>(book.metadata_detection);
   const [scan, setScan] = useState<MetadataScan | null>(null);
@@ -81,7 +85,8 @@ export function MetadataDiscovery({ book, disabled, onApply }: { book: Book; dis
   }
   const scanProgress = Math.min(100, Math.max(0, scan?.progress || 0));
   const search = suggestions?.search;
-  const endMessage = search?.stop_reason === 'found' ? (suggestions?.author.role === 'editor' ? 'Title and editor credit found.' : 'Title and author found.') : search?.stop_reason === 'end' ? 'Reached the end of the PDF.' : 'Search stopped before reaching the end.';
+  const credit = contributorCredit(suggestions?.author);
+  const endMessage = search?.stop_reason === 'found' ? (credit ? `Title and ${credit} credit found.` : 'Title and author found.') : search?.stop_reason === 'end' ? 'Reached the end of the PDF.' : 'Search stopped before reaching the end.';
   return <section className="metadata-discovery" aria-label="PDF title and author detection">
     <div className="discovery-heading"><div><FileSearch size={20}/><span><strong>Title & author</strong><small>Detected from your PDF. Apply the details you want.</small></span></div><button className="button secondary small" disabled={disabled || pending} onClick={() => void detect()}>{pending ? <LoaderCircle size={15} className="spin"/> : <FileSearch size={15}/>}Detect from PDF</button></div>
     {pending && scan && <div className="metadata-scan-progress" role="status" aria-live="polite"><div><LoaderCircle size={17} className="spin"/><strong>{scan.stage || 'Looking for the title and author…'}</strong></div><p>Checked {scan.pages_scanned || 0} of {scan.total_pages || book.stats.total_pages || book.stats.pages} pages</p><div className="metadata-progress-track" role="progressbar" aria-label="Metadata search progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={scanProgress}><span style={{ width: `${Math.max(2, scanProgress)}%` }}/></div><small>Checks later pages until both details are found. You can leave this tab while it runs.</small></div>}
@@ -90,8 +95,8 @@ export function MetadataDiscovery({ book, disabled, onApply }: { book: Book; dis
     {suggestions ? <div className="detected-fields">{(['title', 'author'] as const).map(name => {
       const field = suggestions[name];
       const matches = !!field.value && field.value === book.metadata[name];
-      const editorCredit = name === 'author' && field.role === 'editor';
-      return <div className="detected-field" key={name}><div className="detected-field-label"><span>{name === 'title' ? 'TITLE' : editorCredit ? 'EDITOR CREDIT' : 'AUTHOR'}</span>{field.value && <small className={field.confidence === 'low' ? 'detection-review' : ''}>{field.confidence === 'high' ? 'Strong signal' : field.confidence === 'medium' ? 'Suggested' : 'Please check'}</small>}</div><strong>{field.value || 'No reliable suggestion'}</strong><p>{sourceLabel(field)}</p>{editorCredit && <p className="editor-credit-note">Credited as editor. Applying this fills the Author field.</p>}{field.evidence && <details className="detection-evidence"><summary>View source text</summary><p>{field.evidence}</p></details>}{field.value && (matches ? <span className="detection-current"><Check size={13}/>Matches current {name}</span> : <button className="text-button" disabled={disabled || pending} onClick={() => onApply(name, field.value)}>{editorCredit ? 'Use editor credit' : `Use detected ${name}`}<ArrowRight size={13}/></button>)}</div>;
+      const role = name === 'author' ? contributorCredit(field) : undefined;
+      return <div className="detected-field" key={name}><div className="detected-field-label"><span>{name === 'title' ? 'TITLE' : role ? `${role.toUpperCase()} CREDIT` : 'AUTHOR'}</span>{field.value && <small className={field.confidence === 'low' ? 'detection-review' : ''}>{field.confidence === 'high' ? 'Strong signal' : field.confidence === 'medium' ? 'Suggested' : 'Please check'}</small>}</div><strong>{field.value || 'No reliable suggestion'}</strong><p>{sourceLabel(field)}</p>{role && <p className="editor-credit-note">Credited as {role}. Applying this fills the Author field.</p>}{field.evidence && <details className="detection-evidence"><summary>View source text</summary><p>{field.evidence}</p></details>}{field.value && (matches ? <span className="detection-current"><Check size={13}/>Matches current {name}</span> : <button className="text-button" disabled={disabled || pending} onClick={() => onApply(name, field.value)}>{role ? `Use ${role} credit` : `Use detected ${name}`}<ArrowRight size={13}/></button>)}</div>;
     })}</div> : !pending && <p className="discovery-hint">Find the title and author in your PDF, including later pages.</p>}
     {search && <div className={`metadata-search-summary ${!search.complete ? 'incomplete' : ''}`}><p>Checked {search.pages_scanned} of {search.total_pages} pages. {endMessage}</p>{search.message && <small>{search.message}</small>}</div>}
     {suggestions && <p className="discovery-hint">Applying a suggestion updates your draft. Save when you’re ready.</p>}

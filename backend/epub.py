@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import uuid
 import zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path, PurePosixPath
@@ -33,7 +34,18 @@ def document(title, body, language="en", extra=""):
             f'<link rel="stylesheet" type="text/css" href="styles.css"/>{extra}</head><body>{body}</body></html>')
 
 
-def inline(block):
+def linked_notes(blocks):
+    """Editing can remove a note, replace its reference or split a chapter."""
+    notes = {b["id"] for b in blocks if b["type"] == "footnote"}
+    counts = Counter(
+        r["note_id"] for b in blocks if b["type"] in ("paragraph", "heading", "quote", "list-item")
+        and b.get("runs") and "".join(r["text"] for r in b["runs"]) == b["text"]
+        for r in b["runs"] if r.get("superscript") and r.get("note_id") in notes
+    )
+    return {key for key, count in counts.items() if count == 1}
+
+
+def inline(block, note_ids=()):
     runs = block.get("runs")
     if runs and "".join(r.get("text", "") for r in runs) == block.get("text", ""):
         result = []
@@ -45,6 +57,9 @@ def inline(block):
                 text = f"<strong>{text}</strong>"
             if run.get("superscript"):
                 text = f"<sup>{text}</sup>"
+                if run.get("note_id") in note_ids:
+                    target = xml_text(run["note_id"])
+                    text = f'<a epub:type="noteref" id="ref-{target}" href="#{target}">{text}</a>'
             result.append(text)
         return "".join(result)
     return xml_text(block.get("text", ""))
@@ -68,6 +83,9 @@ h1 + p, h2 + p, h3 + p, figure + p, blockquote + p {{ text-indent: 0; }}
 figure {{ margin: 1.2em 0; text-align: center; page-break-inside: avoid; }}
 img {{ max-width: 100%; max-height: 95vh; width: auto; height: auto; object-fit: contain; }}
 figcaption {{ font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
+.plate img {{ max-height: 60vh; }}
+.footnote {{ margin-top: 1em; font-size: .9em; }}
+.footnote p {{ text-indent: 0; text-align: start; }}
 .publisher-mark {{ display: block; float: none; clear: both; margin-top: 1.4em; margin-bottom: 1.4em; }}
 .publisher-mark img {{ width: 60%; max-width: 12em; height: auto; }}
 blockquote {{ margin: 1em 5%; }}
@@ -157,6 +175,7 @@ def build_epub(book, directory: Path, output: Path):
         title = chapter["title"]
         nav_items.append((title, filename))
         blocks = chapter.get("blocks", [])
+        note_ids = linked_notes(blocks)
         # A standalone facsimile page should not gain an invented heading above it.
         image_only = bool(blocks) and all(b["type"] == "image" for b in blocks)
         body = [f'<section epub:type="chapter" id="chapter-{index + 1}">']
@@ -186,14 +205,29 @@ def build_epub(book, directory: Path, output: Path):
                 source = add_image(block["src"])
                 alt = block.get("alt") or f"Illustration from source page {page}"
                 style = ' class="publisher-mark"' if block.get("image_role") == "publisher-mark" else ""
-                body.append(f'<figure{style}><img src="{source}" alt="{xml_text(alt)}"/></figure>')
+                caption = ""
+                if block.get("text"):
+                    style = ' class="plate"'
+                    caption = f'<figcaption>{inline(block)}</figcaption>'
+                body.append(f'<figure{style}><img src="{source}" alt="{xml_text(alt)}"/>{caption}</figure>')
+            elif kind == "footnote":
+                text = inline(block)
+                target = xml_text(block["id"])
+                if block["id"] in note_ids:
+                    marker = re.match(r"^\d+\b", text)
+                    label = marker[0] if marker else "↩"
+                    rest = text[marker.end():] if marker else " " + text
+                    text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{label}</a>{rest}'
+                    body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p>{text}</p></aside>')
+                else:
+                    body.append(f'<aside class="footnote"><p>{text}</p></aside>')
             elif kind == "heading":
                 level = max(1, min(6, block.get("level") or 2))
-                body.append(f"<h{level}>{inline(block)}</h{level}>")
+                body.append(f"<h{level}>{inline(block, note_ids)}</h{level}>")
             elif kind == "quote":
-                body.append(f"<blockquote><p>{inline(block)}</p></blockquote>")
+                body.append(f"<blockquote><p>{inline(block, note_ids)}</p></blockquote>")
             elif kind == "list-item":
-                body.append(f"<li>{inline(block)}</li>")
+                body.append(f"<li>{inline(block, note_ids)}</li>")
             elif kind == "toc-entry":
                 level = max(1, min(6, block.get("level") or 1))
                 label = (f'<span class="toc-page">&#160;&#160;{xml_text(block["page_label"])}</span>'
@@ -207,7 +241,7 @@ def build_epub(book, directory: Path, output: Path):
                 level = max(1, min(6, block.get("level") or 1))
                 body.append(f'<p class="index-entry" style="margin-left: {(level - 1)}em">{inline(block)}</p>')
             else:
-                body.append(f"<p>{inline(block)}</p>")
+                body.append(f"<p>{inline(block, note_ids)}</p>")
         if in_list:
             body.append(f"</{in_list}>")
         body.append("</section>")
@@ -232,7 +266,9 @@ def build_epub(book, directory: Path, output: Path):
     author = ''
     if metadata.get("author"):
         credit = book.get("metadata_detection", {}).get("author", {})
-        role = "edt" if credit.get("role") == "editor" and credit.get("value") == metadata["author"] else "aut"
+        role = "aut"
+        if credit.get("value") == metadata["author"]:
+            role = {"editor": "edt", "compiler": "com"}.get(credit.get("role"), "aut")
         author = (f'<dc:creator id="creator">{xml_text(metadata["author"])}</dc:creator>'
                   f'<meta refines="#creator" property="role" scheme="marc:relators">{role}</meta>')
     description = f'<dc:description>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''

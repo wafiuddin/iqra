@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import type { Block, Book } from './types';
 import './reader.css';
@@ -37,6 +37,21 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [measured, setMeasured] = useState(false);
   const [contentsReturn, setContentsReturn] = useState<{ chapterIndex: number; anchor: Anchor } | null>(null);
+  const [noteReturn, setNoteReturn] = useState<{ noteId: string; anchor: Anchor } | null>(null);
+  const noteIds = useMemo(() => {
+    const notes = new Set(chapter?.blocks.filter(b => b.type === 'footnote').map(b => b.id));
+    const seen = new Set<string>();
+    for (const block of chapter?.blocks || []) {
+      if (!block.runs || !['paragraph', 'heading', 'quote', 'list-item'].includes(block.type)) continue;
+      if (block.runs.map(run => run.text).join('') !== block.text) continue;
+      for (const run of block.runs) {
+        if (!run.superscript || !run.note_id) continue;
+        if (seen.has(run.note_id)) notes.delete(run.note_id);
+        seen.add(run.note_id);
+      }
+    }
+    return notes;
+  }, [chapter]);
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef(0);
@@ -105,8 +120,12 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
     observer.observe(view); return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
+    setNoteReturn(null);
+  }, [chapter?.id, sourceTarget?.request]);
+  useLayoutEffect(() => {
     if (!sourceTarget || !chapter) return;
-    const target = chapter.blocks.find(block => block.source_page >= sourceTarget.page) || chapter.blocks[chapter.blocks.length - 1];
+    const target = chapter.blocks.find(block => block.type !== 'footnote' && block.source_page >= sourceTarget.page)
+      || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
     if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
   }, [sourceTarget?.request]);
   useLayoutEffect(() => {
@@ -146,6 +165,18 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
     document.addEventListener('keydown', handleKey); return () => document.removeEventListener('keydown', handleKey);
   }, [turnPage, rtl, settingsOpen]);
   const changePreferences = (patch: Partial<Preferences>) => { setPreferences(current => ({ ...current, ...patch })); };
+  const jumpToAnchor = (anchor: Anchor) => {
+    anchorRef.current = anchor; targetEdge.current = null;
+    remember(`iqra-reading-${book.id}`, anchor);
+    paginate();
+    viewportRef.current?.focus({ preventScroll: true });
+  };
+  const followNote = (noteId: string) => {
+    if (!chapter || !noteIds.has(noteId)) return;
+    captureAnchor();
+    if (anchorRef.current) setNoteReturn({ noteId, anchor: anchorRef.current });
+    jumpToAnchor({ chapterId: chapter.id, blockId: noteId, offset: 0 });
+  };
   const followContents = (target: number) => {
     captureAnchor();
     if (anchorRef.current) setContentsReturn({ chapterIndex, anchor: { ...anchorRef.current } });
@@ -164,11 +195,13 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
   const atEnd = chapterIndex === (book.chapters?.length || 1) - 1 && page === pages - 1;
 
   return <div className="iqra-reader" aria-label="Paginated ebook reader">
-    {contentsReturn && <button className="reader-return" onClick={returnToContents}><ArrowLeft size={14}/>Back to contents</button>}
+    {noteReturn
+      ? <button className="reader-return" onClick={() => { jumpToAnchor(noteReturn.anchor); setNoteReturn(null); }}><ArrowLeft size={14}/>Back to text</button>
+      : contentsReturn && <button className="reader-return" onClick={returnToContents}><ArrowLeft size={14}/>Back to contents</button>}
     <div className="reading-toolbar"><span><span className="reading-dot"/>Reading preview</span><button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
-      <div className="ereader-display" style={{ '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment, '--reading-font': preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif' } as CSSProperties}>
+      <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment, '--reading-font': preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif' } as CSSProperties}>
         <div className="ereader-running-head" title={chapter.title}>{chapter.title}</div>
         <div className="ereader-viewport" ref={viewportRef} tabIndex={0} aria-label={`Chapter ${chapterIndex + 1}, page ${page + 1} of ${pages}. Use arrow keys to turn pages.`} onPointerDown={e => { gesture.current = (e.target as HTMLElement).closest('a, button') ? null : { x: e.clientX, y: e.clientY }; }} onPointerUp={e => {
           if (!gesture.current || !window.getSelection()?.isCollapsed) return;
@@ -179,9 +212,17 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
           if (fraction < .18) turnPage(rtl ? 1 : -1);
           else if (fraction > .82) turnPage(rtl ? -1 : 1);
         }} onPointerCancel={() => { gesture.current = null; }}>
-          <div ref={contentRef} className={`ereader-content paragraphs-${book.settings.paragraph_spacing}`} lang={book.metadata.language} style={{ transform: `translateX(${-page * dimensions.width}px)` }}>
+          <div ref={contentRef} className={`ereader-content paragraphs-${book.settings.paragraph_spacing}`} lang={book.metadata.language} style={{ transform: `translateX(${-page * dimensions.width}px)` }}
+            onFocus={event => {
+              // Tab can reach a link in another column. Keep the page counter
+              // and reading position in sync with keyboard focus.
+              const rect = event.target.getClientRects()[0];
+              if (!rect) return;
+              const column = columnForRect(rect);
+              if (column !== pageRef.current) goToPage(column);
+            }}>
             {chapter.blocks[0]?.type !== 'heading' && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtl ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
-            {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtl} onImageLoad={paginate} onNavigatePage={followContents}/>)}
+            {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtl} onImageLoad={paginate} onNavigatePage={followContents} noteIds={noteIds} onNote={followNote} activeNote={noteReturn?.noteId}/>)}
           </div>
         </div>
         <div className="ereader-page-footer" aria-live="polite"><span>Chapter {chapterIndex + 1} of {book.chapters?.length}</span><span data-testid="reader-page-position">{measured ? `Page ${page + 1} of ${pages}` : 'Laying out pages…'}</span></div>
@@ -192,10 +233,21 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
     <p className="reader-help">{chapter.blocks.some(block => block.type === 'toc-entry' && block.target_page) ? 'Tap a contents link to jump. Swipe or use ← → to turn pages.' : 'Tap an edge, swipe, or use ← → to turn pages. Your place is saved.'}</p>
   </div>;
 }
-function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage }: { block: Block; book: Book; rtl: boolean; onImageLoad: () => void; onNavigatePage: (page: number) => void }) {
+function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, noteIds, activeNote }: {
+  block: Block; book: Book; rtl: boolean; onImageLoad: () => void; onNavigatePage: (page: number) => void;
+  onNote: (id: string) => void; noteIds: Set<string>; activeNote?: string;
+}) {
   const attributes = { 'data-block-id': block.id, dir: rtl ? 'rtl' : 'ltr' };
-  const content = block.runs?.length ? block.runs.map((run, index) => <span key={index} style={{ fontWeight: run.bold ? 'bold' : undefined, fontStyle: run.italic ? 'italic' : undefined, verticalAlign: run.superscript ? 'super' : undefined, fontSize: run.superscript ? '.75em' : undefined }}>{run.text}</span>) : block.text;
-  if (block.type === 'image') return <figure {...attributes} className={block.image_role === 'publisher-mark' ? 'publisher-mark' : undefined}><img src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src || '')}`} alt={block.alt || 'Preserved PDF page'} onLoad={onImageLoad}/></figure>;
+  const content = block.runs?.length && block.runs.map(run => run.text).join('') === block.text ? block.runs.map((run, index) => {
+    const style = { fontWeight: run.bold ? 'bold' : undefined, fontStyle: run.italic ? 'italic' : undefined, verticalAlign: run.superscript ? 'super' : undefined, fontSize: run.superscript ? '.75em' : undefined };
+    const id = run.note_id;
+    if (run.superscript && id && noteIds.has(id) && block.type !== 'toc-entry') {
+      return <a key={index} className="reader-noteref" style={style} href={`#${id}`} aria-label={`Read note ${run.text}`} onClick={event => { event.preventDefault(); onNote(id); }}>{run.text}</a>;
+    }
+    return <span key={index} style={style}>{run.text}</span>;
+  }) : block.text;
+  if (block.type === 'footnote') return <aside {...attributes} id={block.id} className="reader-footnote" aria-current={activeNote === block.id || undefined}>{content}</aside>;
+  if (block.type === 'image') return <figure {...attributes} className={block.image_role === 'publisher-mark' ? 'publisher-mark' : block.text ? 'reader-plate' : undefined}><img src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src || '')}`} alt={block.alt || 'Preserved PDF page'} onLoad={onImageLoad}/>{block.text && <figcaption>{content}</figcaption>}</figure>;
   if (block.type === 'heading') {
     const chapterLabel = /^(chapter|part|book|section)\s+[\divxlc]+[.\s]*$/i.test(block.text.trim());
     return block.level === 1 ? <h1 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h1> : block.level === 2 ? <h2 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h2> : <h3 {...attributes}>{content}</h3>;

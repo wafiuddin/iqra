@@ -59,11 +59,12 @@ class Run(StrictModel):
     bold: bool = False
     italic: bool = False
     superscript: bool = False
+    note_id: Optional[str] = Field(default=None, pattern=r"^note-[0-9]{1,4}-[0-9]{1,4}$")
 
 
 class Block(StrictModel):
     id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
-    type: Literal["paragraph", "heading", "image", "quote", "list-item", "toc-entry", "index-entry"]
+    type: Literal["paragraph", "heading", "image", "quote", "list-item", "toc-entry", "index-entry", "footnote"]
     text: str = Field(default="", max_length=200000)
     source_page: int = Field(ge=1, le=1500)
     level: Optional[int] = Field(default=None, ge=1, le=6)

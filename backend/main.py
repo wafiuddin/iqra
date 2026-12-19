@@ -530,7 +530,7 @@ def update_book(book_id: str, update: BookUpdate):
                         raise HTTPException(422, "An image in this book no longer exists. Reprocess the source PDF.")
             book["chapters"] = chapters
             book["stats"]["chapters"] = len(chapters)
-            book["stats"]["words"] = sum(len(block.get("text", "").split()) for chapter in chapters for block in chapter["blocks"] if block["type"] != "image")
+            book["stats"]["words"] = sum(len(block.get("text", "").split()) for chapter in chapters for block in chapter["blocks"])
             book["stats"]["images"] = sum(block["type"] == "image" for chapter in chapters for block in chapter["blocks"])
         book.update(exports={}, validation={"status": "not_run", "engine": "", "messages": []}, error=None)
         save_book(book)
