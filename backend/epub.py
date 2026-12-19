@@ -300,6 +300,13 @@ def build_epub(book, directory: Path, output: Path):
         for block in chapter.get("blocks", []):
             page = block["source_page"]
             pages.setdefault(page, f"chapter-{index + 1}.xhtml#page-{page}")
+    # A source page can live entirely in a paragraph begun on an earlier page.
+    # Prefer its own block when present and otherwise link to the joined text.
+    for chapter in chapters:
+        for block in chapter["blocks"]:
+            start = block["source_page"]
+            for page in range(start + 1, block.get("source_end_page", start) + 1):
+                pages.setdefault(page, pages[start])
     marked_pages = set()
     for index, chapter in enumerate(chapters):
         filename = f"chapter-{index + 1}.xhtml"

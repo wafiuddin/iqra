@@ -1,0 +1,16 @@
+.retry-control, .retry-actions {display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.retry-control {padding:10px 14px;color:var(--muted);font-size:13px}
+.modal:has(.retry-panel) {width:1000px}
+.retry-panel {display:grid;gap:16px;margin-top:15px;font-size:14px;color:var(--ink);line-height:1.55}
+.retry-method {display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.retry-method fieldset {border:0;min-width:0;margin:0;padding:0}
+.retry-method :is(.field,fieldset) {flex:1 1 240px;min-width:0}
+.retry-method select {width:100%}
+.retry-method button {margin-top:23px}
+.retry-panes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.retry-panes h3 {font-size:15px;margin-bottom:8px}
+.retry-excerpt {max-height:40dvh;overflow:auto;padding:12px;background:var(--brand-tint);border-radius:10px;overflow-wrap:anywhere;font:16px/1.7 Georgia,serif}
+.retry-excerpt img {width:100%;display:block}
+.retry-excerpt p {margin-bottom:10px}
+.retry-panel [role=alert],.retry-warning {color:var(--accent);font-weight:600}
+@media(max-width:740px){.retry-panes{grid-template-columns:minmax(0,1fr)}.retry-excerpt{max-height:26dvh}.retry-method button{margin-top:0}.retry-panel{grid-template-columns:minmax(0,1fr)}}

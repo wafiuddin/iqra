@@ -21,9 +21,9 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import covers, editions
+from backend import covers, editions, page_retry
 from backend.demo import SAMPLES
-from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, Reprocess, Settings
+from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
                              book_dir, epubcheck_paths, now, ocr_languages, read_book,
                              save_book, tool_path)
@@ -36,6 +36,7 @@ pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="iqra-job")
 metadata_scan_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="iqra-metadata")
 lock = threading.RLock()
 jobs = {}
+retrying = set()
 SCAN_ACTIVE = {"queued", "processing"}
 
 
@@ -104,7 +105,7 @@ def get_book(book_id):
 
 
 def require_idle(book):
-    if book["status"] in BUSY or editions.exchanging(book):
+    if book["status"] in BUSY or book["id"] in retrying or editions.exchanging(book):
         raise HTTPException(409, "This book is being processed. Wait for it to finish.")
 
 
@@ -540,7 +541,7 @@ def update_book(book_id: str, update: BookUpdate):
             chapters = [chapter.model_dump(exclude_none=True) for chapter in update.chapters]
             for chapter in chapters:
                 for block in chapter["blocks"]:
-                    if block["source_page"] > book["stats"].get("total_pages", book["stats"]["pages"]):
+                    if block.get("source_end_page", block["source_page"]) > book["stats"].get("total_pages", book["stats"]["pages"]):
                         raise HTTPException(422, "A block references a page outside this PDF.")
                     if (block.get("target_page") or 0) > book["stats"].get("total_pages", book["stats"]["pages"]):
                         raise HTTPException(422, "A contents entry links to a page outside this PDF.")
@@ -553,6 +554,43 @@ def update_book(book_id: str, update: BookUpdate):
         book.update(exports={}, validation={"status": "not_run", "engine": "", "messages": []}, error=None)
         save_book(book)
         return book
+
+
+def retry_action(book_id, operation, *args):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        require_no_metadata_scan(book_id)
+        retrying.add(book_id)
+    try:
+        return operation(book, *args)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    except (OSError, subprocess.SubprocessError):
+        raise HTTPException(409, "The page could not be processed. Your saved book is unchanged.")
+    finally:
+        with lock:
+            retrying.discard(book_id)
+
+
+@app.post("/api/books/{book_id}/page-retry")
+def preview_retry(book_id: str, request: PageRetry):
+    def prepare(book):
+        if request.updated_at != book["updated_at"]:
+            raise ValueError("This book has changed. Reopen it before trying again.")
+        return page_retry.preview(book, request)
+    return retry_action(book_id, prepare)
+
+
+@app.post("/api/books/{book_id}/page-retry/{token}")
+def apply_retry(book_id: str, token: str):
+    return retry_action(book_id, page_retry.finish, token, True)
+
+
+@app.delete("/api/books/{book_id}/page-retry/{token}", status_code=204)
+def cancel_retry(book_id: str, token: str):
+    retry_action(book_id, page_retry.finish, token, False)
+    return Response(status_code=204)
 
 
 @app.post("/api/books/{book_id}/reprocess", status_code=202)

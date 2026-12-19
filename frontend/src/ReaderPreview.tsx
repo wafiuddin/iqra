@@ -183,7 +183,7 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
   }, [chapter?.id, sourceTarget?.request]);
   useLayoutEffect(() => {
     if (!sourceTarget || !chapter) return;
-    const target = chapter.blocks.find(block => block.type !== 'footnote' && block.source_page >= sourceTarget.page)
+    const target = chapter.blocks.find(block => block.type !== 'footnote' && (block.source_end_page ?? block.source_page) >= sourceTarget.page)
       || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
     if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
   }, [sourceTarget?.request]);
@@ -319,7 +319,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
   }
   if (block.type === 'quote') return <blockquote {...attributes}>{content}</blockquote>;
   if (block.type === 'toc-entry') {
-    const linked = block.target_page && book.chapters?.some(chapter => chapter.blocks.some(item => item.source_page === block.target_page));
+    const linked = block.target_page && book.chapters?.some(chapter => chapter.blocks.some(item => item.source_page <= block.target_page! && (item.source_end_page ?? item.source_page) >= block.target_page!));
     const row = <><span className="reader-toc-title">{content}</span>{block.page_label && <span className="reader-toc-page">{'\u00a0\u00a0'}<bdi>{block.page_label}</bdi></span>}</>;
     return <div {...attributes} className="reader-toc-entry" style={{ paddingInlineStart: `${(block.level || 1) - 1}em` }}>{linked ? <a className="reader-toc-row" href={`#source-page-${block.target_page}`} onClick={event => { event.preventDefault(); onNavigatePage(block.target_page!); }}>{row}</a> : <span className="reader-toc-row">{row}</span>}</div>;
   }

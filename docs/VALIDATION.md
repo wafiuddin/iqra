@@ -97,6 +97,8 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Illustrated prose** — All four English examples now match the authored paragraph breaks, down from nine extra breaks. All 16 exports passed, with 304 matching screen pairs. A synthetic case based on the earlier page 5 observation kept the italic phrase, artwork and final paragraph separate at 1440 and 390 px in Chrome. The private reference was not retested.
 
+**Retry a PDF page** — A real range import kept the corrections on pages 11 and 13 while page 12 changed to an image in both exports. A stale preview failed safely. Chrome checked an English OCR preview, cancellation, a page replacement and undo at 350 px.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

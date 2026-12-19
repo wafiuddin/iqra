@@ -86,6 +86,8 @@ Use the [e-reader checklist](docs/DEVICE_CHECKS.md) to create a local test set w
 
 Text wrapping around a side illustration can continue as one paragraph. Check the reading order in **Compare PDF**, especially with decorative layouts.
 
+In **Compare PDF**, select a page and choose **Retry page**. Compare saved text, the original PDF and a proposed reflow, OCR pass or full-page image. **Replace page** checks fresh downloads and saves one undo point. Cancel keeps the saved book. Joined text and linked notes are reviewed together. Older text editions need one rebuild to record these boundaries.
+
 ## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)

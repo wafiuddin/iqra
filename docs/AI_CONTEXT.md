@@ -124,6 +124,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Illustrated prose** — Require repeated line spacing and geometry evidence before joining a sentence alongside a picture. Preserve dialogue starts, real gaps, caption structure, original emphasis and dehyphenation settings. Do not apply this rule to OCR, multiple columns or Arabic prose. See `test_wrapped_prose.py`.
 
+**Retry a PDF page** — Track `source_end_page` on merged paragraphs and continued footnotes. Expand the review group over shared paragraphs and notes. Refuse empty, scattered or cross-chapter replacements and spans over eight pages. Keep unaffected blocks, metadata and settings unchanged. Preserve unambiguous contents destinations and never rescan the book for metadata during retry. Generate downloads in staging before publication. See `test_page_retry.py` and `browser/retry.spec.cjs`.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

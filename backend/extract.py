@@ -693,7 +693,7 @@ def _chapter_notes(notes, blocks, page_no, settings):
     return result
 
 
-def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: Optional[str] = None, source_name: Optional[str] = None) -> dict:
+def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: Optional[str] = None, source_name: Optional[str] = None, *, known_metadata=None) -> dict:
     assets = Path(assets_dir)
     assets.mkdir(parents=True, exist_ok=True)
     mode = settings.get("mode", "auto")
@@ -723,9 +723,13 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
 
         metadata = doc.metadata or {}
         from backend.metadata import detect_document_metadata
-        _progress(progress_path, 3, "Looking for the title and author")
-        metadata_detection = detect_document_metadata(doc, settings, source_name or Path(pdf_path).name,
-                                                      progress_path=progress_path, progress_range=(3, 5))
+        if known_metadata is None:
+            _progress(progress_path, 3, "Looking for the title and author")
+            metadata_detection = detect_document_metadata(doc, settings, source_name or Path(pdf_path).name,
+                                                          progress_path=progress_path, progress_range=(3, 5))
+        else:
+            # A page retry must not rescan the rest of the book for metadata.
+            metadata_detection = {k: {"value": known_metadata.get(k, "")} for k in ("title", "author")}
         result_metadata = {"title": metadata_detection["title"]["value"],
                            "author": metadata_detection["author"]["value"], "language": "en",
                            "description": _clean(metadata.get("subject") or "")}
@@ -1015,6 +1019,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         if continued:
                             previous_note["runs"] = _join_runs(previous_note["runs"], _group_runs(continued, settings),
                                                                settings.get("dehyphenate", True))
+                            previous_note["source_end_page"] = page_no
                             previous_note["text"] = _text(previous_note["runs"])
                             ordered_lines = ordered_lines[:-len(continued)]
                             note_top = continued[0]["bbox"][1]
@@ -1107,6 +1112,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size)) < 1):
                     previous_page_last["runs"] = _join_runs(previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []), settings.get("dehyphenate", True))
                     previous_page_last["text"] = _text(previous_page_last["runs"])
+                    previous_page_last["source_end_page"] = page_no
                     previous_page_last["_bottom"] = first.get("_bottom", 0)
                     previous_page_last["_size"] = first.get("_size", body_size)
                     previous_page_last["_rtl_full"] = first.get("_rtl_full", False)
@@ -1166,7 +1172,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
         if preserved_pages and preserved_pages + blank_pages == len(selected):
             _, viewer_direction = doc.xref_get_key(doc.pdf_catalog(), "ViewerPreferences/Direction")
             page_direction = {"/R2L": "rtl", "/L2R": "ltr"}.get(viewer_direction)
-        return {"metadata": result_metadata, "metadata_detection": metadata_detection, "page_progression": page_direction,
+        return {"source_spans": True, "metadata": result_metadata, "metadata_detection": metadata_detection, "page_progression": page_direction,
                 "stats": {"pages": len(selected), "total_pages": len(doc), "words": words, "chapters": len(chapters),
                  "images": total_images, "ocr_pages": ocr_pages, "preserved_pages": preserved_pages, "blank_pages": blank_pages},
                 "warnings": list(warnings.values()), "chapters": chapters}

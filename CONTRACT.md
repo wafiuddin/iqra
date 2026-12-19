@@ -100,3 +100,7 @@ A successful extraction assigns a new `Book.extraction_revision`. Older projects
 ## Illustrated prose
 
 Matching line spacing and a full text measure can continue a paragraph alongside a left or right illustration. This only applies to ordinary native text in a single column.
+
+## Retry a PDF page
+
+`POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.

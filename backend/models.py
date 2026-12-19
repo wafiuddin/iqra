@@ -68,6 +68,7 @@ class Block(StrictModel):
     type: Literal["paragraph", "heading", "image", "quote", "list-item", "toc-entry", "index-entry", "footnote"]
     text: str = Field(default="", max_length=200000)
     source_page: int = Field(ge=1, le=1500)
+    source_end_page: Optional[int] = Field(default=None, ge=1, le=1500)
     level: Optional[int] = Field(default=None, ge=1, le=6)
     page_label: Optional[str] = Field(default=None, max_length=100)
     target_page: Optional[int] = Field(default=None, ge=1, le=1500)
@@ -78,6 +79,8 @@ class Block(StrictModel):
 
     @model_validator(mode="after")
     def image_source(self):
+        if self.source_end_page and self.source_end_page < self.source_page:
+            raise ValueError("A paragraph cannot end before its first PDF page.")
         if self.type == "image" and not self.src:
             raise ValueError("Image blocks must reference an existing book image.")
         if self.image_role and self.type != "image":
@@ -139,3 +142,10 @@ class CoverSelection(StrictModel):
         if (self.cover_id is None) == (self.candidate_id is None):
             raise ValueError("Choose one cover suggestion.")
         return self
+
+
+class PageRetry(StrictModel):
+    page: int = Field(ge=1, le=1500)
+    mode: Literal["reflow", "ocr", "facsimile"]
+    ocr_language: str = Field(default="auto", max_length=120, pattern=r"^[A-Za-z_]+(?:\+[A-Za-z_]+)*$")
+    updated_at: str = Field(max_length=64)
