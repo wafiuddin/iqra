@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw
+from .contents_matching import match_printed_contents
 from .contents import CONTENTS_HEADING, extract_contents, extract_index
 from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
@@ -970,9 +971,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             note_top = None
             if semantic_contents and semantic_contents.get("blocks"):
                 page_blocks = semantic_contents["blocks"]
-                warn("contents_reconstructed", "Printed contents entries were made selectable. Verified PDF destinations are linked when included in the selected pages; printed page labels refer to the source edition.", page_no, "info")
-                if semantic_contents["linked"] < semantic_contents["entries"]:
-                    warn("contents_unlinked", "Some contents entries have no verified PDF destination. Their text and printed page labels are retained without guessing links.", page_no)
+                warn("contents_reconstructed", "Printed contents entries were made selectable. PDF links and confirmed headings point to included pages. Printed labels stay as in the source edition.", page_no, "info")
             elif semantic_index:
                 page_blocks = semantic_index
                 warn("index_reconstructed", "Index entries and subentries retain their source order and indentation. Printed page references remain references to the source edition.", page_no, "info")
@@ -1137,6 +1136,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     bool(note_top is not None and 0 <= note_top - bottom < body_size * 5))
         if not chapters or not any(c["blocks"] for c in chapters):
             raise ValueError("No readable pages were found in the selected page range.")
+        for page_no in match_printed_contents(chapters, pages, body_size, doc):
+            warn("contents_unlinked", "Some contents entries have no confirmed destination in this edition. Their titles and printed page labels remain readable.", page_no)
         contents_targets = {block["target_page"]: block["text"] for chapter in chapters for block in chapter["blocks"] if block["type"] == "toc-entry" and block.get("target_page")}
         for chapter in chapters:
             chapter["blocks"].extend(chapter.pop("_endnotes", []))

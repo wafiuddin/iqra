@@ -26,7 +26,7 @@ Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|
 - Chapter IDs are unique within a book. Block IDs are unique across all chapters. Page numbers are absolute and 1-based. Heading and indentation levels range from 1 to 6.
 - Store plain text. Preview and EPUB use formatted runs only when their concatenated text equals the block text. Editing a block's text in the studio clears its runs.
 - An image requires an asset basename in `src`. Its `text` is an optional visible caption and `alt` is the image description. Only images can have `image_role:'publisher-mark'`. The reader and exports render that logo compactly.
-- A contents entry keeps the printed folio in `page_label`. Extraction can set `target_page` from a PDF link or an unambiguous outline match. Preview and export link only to pages represented in the book. Index entries use `level` for indentation and retain the printed references as text.
+- A contents entry keeps the printed folio in `page_label`. Extraction can set `target_page` from a PDF link, an unambiguous outline match or a unique heading confirmed by printed numbering. Preview and export link only to pages represented in the book. Index entries use `level` for indentation and retain the printed references as text.
 - A numbered superscript run can carry `note_id` matching a `footnote` block ID, for example `note-12-3` for note 3 on PDF page 12. Each numeric part has 1–4 digits. Extraction appends matched notes to the chapter and keeps their original `source_page`. A link requires one matching superscript reference in the same chapter. Missing or ambiguous pairs keep their text without a broken link.
 
 exports: `{epub?:string, kepub?:string}` download URLs.

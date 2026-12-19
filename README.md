@@ -158,7 +158,7 @@ Check the original PDF for punctuation, diacritics, numbers and similar dotted l
 
 ## What “book quality” means here
 
-Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation and adjustable type. It preserves emphasis where detected. Printed contents become selectable rows when Iqra can recover their structure. Verified PDF links and unambiguous bookmarks supply destinations in both exports and the preview. Recognized indexes keep individual entries and subentry indentation.
+Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation and adjustable type. It preserves emphasis where detected. Printed contents become selectable rows when Iqra can recover their structure. Iqra follows PDF links and unique bookmarks. It can also match a unique heading if the printed number agrees or other headings confirm the same page offset. Uncertain destinations stay as plain text. Recognized indexes keep individual entries and subentry indentation.
 
 When a superscript number uniquely matches a small-print footnote on the page, Iqra moves the note to the end of the chapter. Select the number in the preview and use **Back to text** to return. Both exports include a return link on each matched note. Small corrections preserve nearby formatting and note links. If you change a reference, **Restore block text** brings back the saved paragraph and its links before you save. The text of an unmatched note stays available for review.
 

@@ -99,6 +99,8 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Retry a PDF page** — A real range import kept the corrections on pages 11 and 13 while page 12 changed to an image in both exports. A stale preview failed safely. Chrome checked an English OCR preview, cancellation, a page replacement and undo at 350 px.
 
+**Printed contents links** — Across 13 synthetic books and 48 printed entries, 19 recovered links matched the expected destination, 28 rows remained unlinked and one explicit link pointed outside the selected range and stayed inactive. No incorrect link appeared in this set.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.
