@@ -1,0 +1,112 @@
+/* Keep the book still while reading. All decorative motion ends on its own. */
+.page-edge { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell {
+    --settle: cubic-bezier(.2, .75, .25, 1);
+  }
+
+  /* The pivots are the shoulder and elbow in the mascot's SVG viewBox. */
+  .greeting .mascot-arm {
+    transform-origin: 160px 46px;
+    animation: raise-arm 820ms ease-in-out 120ms;
+  }
+
+  .greeting .mascot-forearm {
+    transform-origin: 175px 59px;
+    animation: wave 820ms ease-in-out 120ms;
+  }
+
+  .greeting .mascot-eyes {
+    transform-origin: 110px 72.5px;
+    animation: blink 135ms ease-in-out 430ms;
+  }
+
+  @keyframes raise-arm {
+    29%, 71% { transform: rotate(-36deg); }
+  }
+
+  @keyframes wave {
+    32%, 68% { transform: rotate(-163deg); }
+    50% { transform: rotate(-119deg); }
+  }
+
+  @keyframes blink {
+    50% { transform: scaleY(.15); }
+  }
+
+  .mascot-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 360ms var(--settle);
+  }
+
+  .mascot-star + .mascot-star { transition-delay: 65ms; }
+
+  .upload-symbol, .upload-symbol svg, .reader-settings-button svg:last-child {
+    transition: transform 200ms var(--settle);
+  }
+
+  .book-cover > img, .cover-placeholder {
+    transition: transform 220ms var(--settle);
+  }
+
+  @media (hover: hover) {
+    .button:hover:not(:disabled) { transform: translateY(-1px); }
+    .sample-invitation:hover .mascot-star { transform: rotate(90deg) scale(1.25); }
+    .book-open:enabled:hover .book-cover > :is(img, .cover-placeholder) { transform: translateY(-4px) rotate(-1.5deg); }
+    .dropzone:hover .upload-symbol { transform: translateY(-3px) rotate(0deg); }
+    .dropzone:hover .upload-symbol svg { transform: rotate(0deg); }
+  }
+
+  .sample-invitation:focus-within .mascot-star { transform: rotate(90deg) scale(1.25); }
+  .book-open:focus-visible .book-cover > :is(img, .cover-placeholder) { transform: translateY(-4px) rotate(-1.5deg); }
+  .dropzone:is(.dragging, :focus-within) .upload-symbol { transform: translateY(-3px) rotate(0deg); }
+  .dropzone:is(.dragging, :focus-within) .upload-symbol svg { transform: rotate(0deg); }
+  .button:not(:disabled):active { transform: translateY(1px); transition-duration: 70ms; }
+  .reader-settings-button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+
+  .modal-backdrop { animation: dim-backdrop 160ms ease-out; }
+  .modal, .reading-preferences { animation: appear 190ms var(--settle); }
+  .toast { animation: appear 170ms var(--settle); }
+
+  @keyframes dim-backdrop {
+    from { background-color: transparent; }
+  }
+
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+
+  .ereader-display { position: relative; }
+  .page-edge {
+    display: block;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 26px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(to left, var(--reader-text), transparent);
+    transform-origin: right;
+    animation: turn-edge 185ms ease-out;
+  }
+
+  .page-edge[data-side="left"] {
+    inset: 0 auto 0 0;
+    background: linear-gradient(to right, var(--reader-text), transparent);
+    transform-origin: left;
+  }
+
+  @keyframes turn-edge {
+    from { opacity: .18; transform: scaleX(1); }
+    to { opacity: 0; transform: scaleX(.12); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

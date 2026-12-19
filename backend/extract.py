@@ -1,0 +1,825 @@
+"""Conservative, local PDF extraction for editable, reflowable books.
+
+PDFs describe painted pages, not books. The engine therefore preserves uncertain
+pages and reports its decisions rather than silently throwing their content away.
+Only call this module in a worker process: MuPDF is not thread-safe.
+"""
+from __future__ import annotations
+
+import collections
+import os
+import re
+import unicodedata
+from pathlib import Path
+import json
+from typing import Any, Optional
+
+import pymupdf as fitz
+from PIL import Image, ImageDraw
+from .contents import CONTENTS_HEADING, extract_contents, extract_index
+from .structured_text import refine_structured_blocks
+from .branding import title_page_mark
+
+
+MAX_PAGES = 1500
+ROOT = Path(__file__).resolve().parent.parent
+CHAPTER_RE = re.compile(
+    r"^(?:(?:chapter|part|book|section|appendix)\s+(?:\d+|[ivxlcdm]+|[a-z]+)\b"
+    r"|prologue\b|epilogue\b|introduction$|foreword$|preface$|afterword$|acknowledg(?:e)?ments$)",
+    re.I,
+)
+BULLET_RE = re.compile(r"^[•●▪◦‣]\s+")
+
+
+def _area(rect: Any) -> float:
+    return max(0, rect.width) * max(0, rect.height)
+
+
+def _progress(path: Optional[str], percent: int, stage: str) -> None:
+    if not path:
+        return
+    target = Path(path)
+    temp = target.with_suffix(target.suffix + ".tmp")
+    temp.write_text(json.dumps({"progress": percent, "stage": stage}), encoding="utf-8")
+    temp.replace(target)
+
+
+def _clean(text: str) -> str:
+    # Preserve accents and semantic Unicode; expand only typographic ligatures.
+    text = text.translate(str.maketrans({"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl", "ﬅ": "st", "ﬆ": "st", "\u00ad": ""}))
+    return "".join(c for c in text if c in "\t\n" or unicodedata.category(c) not in {"Cc", "Cs"})
+
+
+def _runs_for_line(line: dict) -> list[dict]:
+    result = []
+    for span in line.get("spans", []):
+        text = _clean(span.get("text", ""))
+        if not text:
+            continue
+        flags = span.get("flags", 0)
+        result.append({"text": text, "bold": bool(flags & 16), "italic": bool(flags & 2), "superscript": bool(flags & 1)})
+    if result:
+        result[0]["text"] = result[0]["text"].lstrip()
+        result[-1]["text"] = result[-1]["text"].rstrip()
+    return [r for r in result if r["text"]]
+
+
+def _text(runs: list[dict]) -> str:
+    return "".join(r["text"] for r in runs)
+
+
+def _join_runs(left: list[dict], right: list[dict], dehyphenate: bool) -> list[dict]:
+    result = [dict(r) for r in left]
+    if not result:
+        return [dict(r) for r in right]
+    if not right:
+        return result
+    previous, following = _text(result), _text(right)
+    if dehyphenate and re.search(r"[^\W\d_]\-$", previous, re.UNICODE) and re.match(r"[^\W\d_]", following, re.UNICODE) and following[0].islower():
+        result[-1]["text"] = result[-1]["text"][:-1]
+    elif not previous.endswith(" "):
+        result.append({"text": " ", "bold": False, "italic": False})
+    result.extend(dict(r) for r in right)
+    merged = []
+    for run in result:
+        if merged and all(merged[-1].get(key, False) == run.get(key, False) for key in ("bold", "italic", "superscript")):
+            merged[-1]["text"] += run["text"]
+        else:
+            merged.append(run)
+    return merged
+
+
+def _lines(data: dict) -> list[dict]:
+    result = []
+    for block_no, block in enumerate(data.get("blocks", [])):
+        if block.get("type") != 0:
+            continue
+        for line_no, line in enumerate(block.get("lines", [])):
+            runs = _runs_for_line(line)
+            if not runs or not _text(runs).strip():
+                continue
+            weights = [(span.get("size", 12), len(span.get("text", ""))) for span in line.get("spans", [])]
+            size = sum(s * n for s, n in weights) / max(1, sum(n for _, n in weights))
+            bbox = tuple(line["bbox"])
+            previous = result[-1] if result and result[-1]["block"] == block_no else None
+            # Justification can make MuPDF split one visual line at a wide word
+            # space. Reunite adjacent fragments before paragraph reconstruction.
+            if (previous and abs(bbox[1] - previous["bbox"][1]) < max(1, size * .15)
+                and 0 <= bbox[0] - previous["bbox"][2] <= size * 1.5
+                and abs(size - previous["size"]) < size * .2):
+                previous["runs"] = _join_runs(previous["runs"], runs, False)
+                previous["text"] = _text(previous["runs"])
+                previous["bbox"] = (previous["bbox"][0], min(previous["bbox"][1], bbox[1]), bbox[2], max(previous["bbox"][3], bbox[3]))
+            else:
+                result.append({"text": _text(runs), "runs": runs, "bbox": bbox, "size": size,
+                               "block": block_no, "line": line_no, "dir": tuple(line.get("dir", (1, 0)))})
+    return result
+
+
+def _margin_key(text: str) -> str:
+    key = re.sub(r"\s+", " ", text).strip().casefold()
+    if re.fullmatch(r"page\s+\d+(?:\s*(?:of|/)\s*\d+)?", key) or re.search(r"\.(?:indd|idml|qxd)\b", key):
+        return re.sub(r"\d+", "#", key)
+    return key
+
+
+def _margin_region(line: dict, height: float, width: Optional[float] = None) -> Optional[str]:
+    if width and line["bbox"][2] < width * .06:
+        return "left"
+    if width and line["bbox"][0] > width * .94:
+        return "right"
+    return "top" if line["bbox"][3] < height * .16 else "bottom" if line["bbox"][1] > height * .84 else None
+
+
+def _core_text(line: dict, page: Any) -> bool:
+    x0, y0, x1, y1 = line["bbox"]
+    return (x1 > page.rect.width * .06 and x0 < page.rect.width * .94
+            and y0 > page.rect.height * .025 and y1 < page.rect.height * .92
+            and abs(line.get("dir", (1, 0))[1]) < .15)
+
+
+def _content_drawings(page: Any, lines: Optional[list[dict]] = None) -> list[dict]:
+    """Exclude off-page press marks and vector paths already explained by text."""
+    content = fitz.Rect(page.rect.width * .035, page.rect.height * .025, page.rect.width * .965, page.rect.height * .92)
+    result = []
+    for drawing in page.get_drawings():
+        rect = fitz.Rect(drawing["rect"])
+        if ((rect + (-.5, -.5, .5, .5)) & content).is_empty:
+            continue
+        # Imposition/trim frames extend past all four edges; they are not artwork.
+        if rect.x0 < 0 and rect.x1 > page.rect.width and rect.y0 < 0 and rect.y1 > page.rect.height * .95:
+            continue
+        if lines and _area(rect):
+            overlaps = [_area(rect & fitz.Rect(line["bbox"])) for line in lines]
+            if max(overlaps, default=0) > _area(rect) * .74 or (sum(overlaps) > _area(rect) * .58 and sum(a > 0 for a in overlaps) >= 3):
+                continue
+        result.append(drawing)
+    return result
+
+
+def _recognize_page(page: Any, native_lines: list[dict], flags: int, language: str, tessdata: Path) -> list[dict]:
+    # Shared multi-pass recognition recovers large outlined display titles which
+    # Tesseract's full-page segmentation can miss. Native prose is kept verbatim.
+    from .metadata import _ocr_lines
+    recognized = _ocr_lines(page, flags, language, tessdata)
+    merged = [dict(line) for line in native_lines]
+    for index, line in enumerate(recognized):
+        if not _core_text(line, page):
+            continue
+        rect = fitz.Rect(line["bbox"])
+        if any(_area(rect & fitz.Rect(existing["bbox"])) > _area(rect) * .45 for existing in native_lines):
+            continue
+        text = _clean(line["text"])
+        # A clean native running title may supply an exact whitespace-only
+        # correction for an outlined title (e.g. two proper names fused by OCR).
+        # Never substitute different letters or guess a word from a dictionary.
+        compact = re.sub(r"\s+", "", text).casefold()
+        if len(compact) >= 12:
+            for existing in native_lines:
+                original = existing["text"]
+                positions = [i for i, char in enumerate(original) if not char.isspace()]
+                native_compact = "".join(original[i] for i in positions).casefold()
+                offset = native_compact.find(compact)
+                if offset >= 0 and offset + len(compact) <= len(positions):
+                    left, right = positions[offset], positions[offset + len(compact) - 1] + 1
+                    if (left == 0 or not original[left - 1].isalnum()) and (right == len(original) or not original[right].isalnum()):
+                        text = original[left:right]
+                        break
+        merged.append({"text": text, "runs": [{"text": text, "bold": False, "italic": False}],
+                       "bbox": tuple(line["bbox"]), "size": line["size"], "block": 100000 + index,
+                       "line": 0, "dir": tuple(line.get("dir", (1, 0)))})
+    return sorted(merged, key=lambda line: (round(line["bbox"][1], 1), line["bbox"][0]))
+
+
+def _margin_position(line: dict, height: float) -> float:
+    return round((line["bbox"][1] + line["bbox"][3]) / (2 * height), 2)
+
+
+def _verse_layout(lines: list[dict], width: float) -> bool:
+    """Recognize centered stanzas, avoiding left-aligned prose and dialogue.
+
+    Four or more nearby lines must have a stable center but differing lengths.
+    A single centered heading and a justified paragraph do not meet that test.
+    Left-aligned poetry is only inferred when an explicit poem/song label exists.
+    """
+    groups: list[list[dict]] = []
+    candidates = [line for line in lines if 4 < len(line["text"]) <= 110 and line["bbox"][2] - line["bbox"][0] < width * .8]
+    for line in candidates:
+        center = (line["bbox"][0] + line["bbox"][2]) / 2
+        for group in groups:
+            first = group[0]
+            first_center = (first["bbox"][0] + first["bbox"][2]) / 2
+            if abs(center - first_center) < max(2, first["size"] * .25) and abs(line["size"] - first["size"]) < first["size"] * .15:
+                group.append(line)
+                break
+        else:
+            groups.append([line])
+    for group in groups:
+        ordered = sorted(group, key=lambda item: item["bbox"][1])
+        for offset in range(len(ordered) - 3):
+            stanza = ordered[offset:offset + 4]
+            size = stanza[0]["size"]
+            if (all(0 < b["bbox"][1] - a["bbox"][1] < size * 2.7 for a, b in zip(stanza, stanza[1:]))
+                and max(item["bbox"][0] for item in stanza) - min(item["bbox"][0] for item in stanza) > max(7, size * .9)):
+                return True
+    labelled = any(re.fullmatch(r"(?:a\s+)?(?:poem|poetry|verse|song|stanza)(?:\s+\d+)?", line["text"].strip(), re.I) for line in lines)
+    return labelled and sum(4 < len(line["text"]) < 75 for line in lines) >= 5
+
+
+def _render(page: Any, path: Path, max_side: int, clip: Optional[Any] = None) -> None:
+    # Avoid enormous bitmaps for oversized pages and never upscale tiny pages excessively.
+    bounds = fitz.Rect(clip) if clip else page.rect
+    scale = min(3.0, max_side / max(bounds.width, bounds.height, 1))
+    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, colorspace=fitz.csRGB, alpha=False)
+    pix.save(str(path), jpg_quality=88)
+
+
+def _column_layout(lines: list[dict], width: float) -> Optional[tuple[float, float]]:
+    middle = width / 2
+    left = [l for l in lines if l["bbox"][2] < middle + width * .015 and len(l["text"]) > 12]
+    right = [l for l in lines if l["bbox"][0] > middle - width * .015 and len(l["text"]) > 12]
+    if len(left) < 4 or len(right) < 4:
+        return None
+    left_end = max(l["bbox"][2] for l in left)
+    right_start = min(l["bbox"][0] for l in right)
+    if right_start - left_end < width * .025:
+        return None
+    top = max(min(l["bbox"][1] for l in left), min(l["bbox"][1] for l in right))
+    bottom = min(max(l["bbox"][3] for l in left), max(l["bbox"][3] for l in right))
+    if bottom - top < 50:
+        return None
+    return ((left_end + right_start) / 2, top)
+
+
+def _ordered_lines(lines: list[dict], columns: Optional[tuple[float, float]]) -> list[dict]:
+    if not columns:
+        ordered = sorted(lines, key=lambda line: (round(line["bbox"][1], 1), line["bbox"][0]))
+        groups: dict[int, list[dict]] = collections.defaultdict(list)
+        for line in lines:
+            groups[line["block"]].append(line)
+        labelled_rows = {}
+        for block_no, group in groups.items():
+            # In a labelled row (date + description), PDF block order keeps a
+            # multi-line date together. Sorting each line by y interleaves it
+            # into the description and changes the reading order.
+            if any(len(left["text"]) <= 32 and len(right["text"]) > 20
+                   and left["bbox"][2] + 8 < right["bbox"][0]
+                   and abs(left["bbox"][1] - right["bbox"][1]) < 2
+                   for left in group for right in group):
+                labelled_rows[block_no] = sorted(group, key=lambda line: line["line"])
+        for left_no, left in groups.items():
+            if not left or max(len(line["text"]) for line in left) > 32:
+                continue
+            for right_no, right in groups.items():
+                if (left_no != right_no and right and max(len(line["text"]) for line in right) > 20
+                    and max(line["bbox"][2] for line in left) + 8 < min(line["bbox"][0] for line in right)
+                    and abs(min(line["bbox"][1] for line in left) - min(line["bbox"][1] for line in right)) < 2):
+                    bundle = sorted(left, key=lambda line: line["line"]) + sorted(right, key=lambda line: line["line"])
+                    labelled_rows[left_no] = bundle
+                    labelled_rows[right_no] = bundle
+                    break
+        result = []
+        emitted = set()
+        for line in ordered:
+            if line["block"] not in labelled_rows:
+                result.append(line)
+            elif line["block"] not in emitted:
+                result.extend(labelled_rows[line["block"]])
+                emitted.update(item["block"] for item in labelled_rows[line["block"]])
+        return result
+    middle, top = columns
+    # Wide headings above the columns precede both; wide material below follows.
+    column_lines = [l for l in lines if l["bbox"][2] <= middle or l["bbox"][0] >= middle]
+    bottom = max((l["bbox"][3] for l in column_lines), default=top)
+    def key(line: dict) -> tuple:
+        x0, y0, x1, y1 = line["bbox"]
+        if y1 <= top + 2 and x0 < middle < x1:
+            section = 0
+        elif x1 <= middle:
+            section = 1
+        elif x0 >= middle:
+            section = 2
+        else:
+            section = 3 if y0 >= bottom - 2 else 0
+        return section, y0, x0
+    return sorted(lines, key=key)
+
+
+def _complex_reasons(page: Any, lines: list[dict], columns: Optional[tuple[float, float]], recognized_vectors: bool = False,
+                     retained_artwork: Optional[list] = None) -> list[str]:
+    reasons = []
+    if any(abs(l["dir"][1]) > .1 for l in lines):
+        reasons.append("rotated or vertical text")
+    if _verse_layout(lines, page.rect.width):
+        reasons.append("verse or centered stanza layout")
+    text = " ".join(l["text"] for l in lines)
+    if any(unicodedata.bidirectional(char) in ("R", "AL") for char in text):
+        reasons.append("right-to-left text requiring reading-order review")
+    if text.count("\ufffd") > max(2, len(text) * .01):
+        reasons.append("unreliable character encoding")
+    math_symbols = sum(text.count(c) for c in "∫∑∏√≠≈≤≥∂∞∇∈⊂∪∩")
+    if math_symbols >= 3:
+        reasons.append("mathematical notation")
+    drawings = _content_drawings(page, lines if recognized_vectors else None)
+    if retained_artwork:
+        drawings = [drawing for drawing in drawings if not any(rect.contains(fitz.Rect(drawing["rect"])) for rect in retained_artwork)]
+    substantial = [d for d in drawings if fitz.Rect(d["rect"]).width > 12 or fitz.Rect(d["rect"]).height > 12]
+    large_art = [d for d in substantial if fitz.Rect(d["rect"]).width > 35 and fitz.Rect(d["rect"]).height > 35
+                 and _area(page.rect) * .015 < _area(fitz.Rect(d["rect"])) < _area(page.rect) * .80]
+    if large_art:
+        reasons.append("vector illustration")
+    if len(substantial) >= 12:
+        reasons.append("vector artwork or a ruled table")
+    # Tables with only a few rules are still significant. Detection is conservative.
+    rules = sum(1 for d in substantial for item in d.get("items", []) if item[0] in ("l", "re"))
+    if 4 <= rules and len(substantial) < 12:
+        try:
+            if page.find_tables().tables:
+                reasons.append("tabular data")
+        except Exception:
+            reasons.append("drawing layout requiring review")
+    if columns:
+        middle, top = columns
+        crossing = [l for l in lines if l["bbox"][0] < middle - 15 and l["bbox"][2] > middle + 15 and l["bbox"][1] > top + 25]
+        if crossing:
+            reasons.append("interleaved columns")
+    # Heavy fragmentation is common in equations, borderless tables, and positioned labels.
+    small = [l for l in lines if len(l["text"].strip()) <= 12]
+    if len(lines) >= 18 and len(small) / len(lines) > .65:
+        reasons.append("fragmented layout")
+    return list(dict.fromkeys(reasons))
+
+
+def _scan_has_artwork(page: Any, lines: list[dict]) -> bool:
+    """Check for substantial dark content outside OCR text boxes.
+
+    This is a preservation heuristic, not an assertion that a scan has no art.
+    Color and low-contrast illustrations can evade it; OCR review remains required.
+    """
+    scale = 800 / max(page.rect.width, page.rect.height, 1)
+    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
+    image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+    original_ink = sum(image.histogram()[:150])
+    if original_ink == 0:
+        return False
+    draw = ImageDraw.Draw(image)
+    border = max(2, int(min(pix.width, pix.height) * .025))
+    draw.rectangle((0, 0, pix.width, border), fill=255)
+    draw.rectangle((0, pix.height - border, pix.width, pix.height), fill=255)
+    draw.rectangle((0, 0, border, pix.height), fill=255)
+    draw.rectangle((pix.width - border, 0, pix.width, pix.height), fill=255)
+    for line in lines:
+        x0, y0, x1, y1 = line["bbox"]
+        draw.rectangle((max(0, x0 * scale - 2), max(0, y0 * scale - 2), x1 * scale + 2, y1 * scale + 2), fill=255)
+    remaining = sum(image.histogram()[:150])
+    return remaining > pix.width * pix.height * .012 and remaining > original_ink * .22
+
+
+def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dict, columns: Optional[tuple[float, float]] = None) -> list[dict]:
+    blocks = []
+    previous = None
+    body_lines = [line for line in lines if line["size"] < body_size * 1.2]
+    def body_margin(line: dict) -> float:
+        region = body_lines
+        if columns:
+            middle = columns[0]
+            region = [candidate for candidate in body_lines if (candidate["bbox"][0] >= middle) == (line["bbox"][0] >= middle)]
+        return min((candidate["bbox"][0] for candidate in region), default=line["bbox"][0])
+    for line in lines:
+        text = line["text"].strip()
+        line_runs = [dict(run) for run in line["runs"]]
+        words = len(text.split())
+        is_chapter = bool(CHAPTER_RE.match(text)) and words <= 16 and len(text) < 130 and line["size"] >= body_size * 1.18
+        large = line["size"] >= body_size * 1.24 and words <= 20 and len(text) < 160
+        bold = sum(len(r["text"]) for r in line["runs"] if r.get("bold")) > len(text) * .8
+        heading = large or is_chapter or (bold and words <= 10 and line["size"] >= body_size * 1.04)
+        kind = "heading" if heading else "list-item" if BULLET_RE.match(text) else "paragraph"
+        if kind == "list-item":
+            marker = BULLET_RE.match(text)
+            remove = marker.end()
+            text = text[remove:]
+            while line_runs and remove:
+                count = min(remove, len(line_runs[0]["text"]))
+                line_runs[0]["text"] = line_runs[0]["text"][count:]
+                remove -= count
+                if not line_runs[0]["text"]:
+                    line_runs.pop(0)
+        level = 1 if is_chapter or line["size"] >= body_size * 1.5 else 2
+        if previous is not None and blocks and kind == "heading" and blocks[-1]["type"] == "heading":
+            gap = line["bbox"][1] - previous["bbox"][3]
+            center = (line["bbox"][0] + line["bbox"][2]) / 2
+            previous_center = (previous["bbox"][0] + previous["bbox"][2]) / 2
+            aligned = abs(line["bbox"][0] - previous["bbox"][0]) < 12 or abs(center - previous_center) < 12
+            if (aligned and -.4 * line["size"] <= gap < line["size"] * .75
+                and abs(line["size"] - previous["size"]) < line["size"] * .16
+                and len(blocks[-1]["text"]) + len(text) < 250):
+                blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, False)
+                blocks[-1]["text"] = _text(blocks[-1]["runs"])
+                blocks[-1]["_bottom"] = line["bbox"][3]
+                previous = line
+                continue
+        paragraph_break = True
+        if previous is not None and blocks:
+            gap = line["bbox"][1] - previous["bbox"][3]
+            same_column = abs(line["bbox"][0] - previous["bbox"][0]) < body_size * 3
+            indentation = line["bbox"][0] - previous["bbox"][0]
+            same_block = line["block"] == previous["block"]
+            ends_sentence = bool(re.search(r"[.!?][\"'”’)]?$", previous["text"]))
+            close_blocks = (0 <= gap < body_size * .6 and abs(line["size"] - previous["size"]) < body_size * .2
+                            and (not ends_sentence or text[:1].islower()))
+            # Within the same text block, an indented first line or larger gap signals a paragraph.
+            indented_start = (indentation > body_size * .75 or line["bbox"][0] - body_margin(line) > body_size * .75) and ends_sentence
+            new_speaker = text.startswith(("‘", "“", '"', "'")) and ends_sentence and previous["text"].endswith(("’", "”", '"', "'"))
+            paragraph_break = not ((same_block or close_blocks) and same_column and kind == "paragraph" and blocks[-1]["type"] == "paragraph"
+                                   and gap < max(5, body_size * .65) and not indented_start and not new_speaker)
+        if not paragraph_break:
+            blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, settings.get("dehyphenate", True))
+            blocks[-1]["text"] = _text(blocks[-1]["runs"])
+            blocks[-1]["_bottom"] = line["bbox"][3]
+        else:
+            block = {"id": "", "type": kind, "text": text, "runs": line_runs, "source_page": page_no,
+                     "_top": line["bbox"][1], "_bottom": line["bbox"][3], "_left": line["bbox"][0], "_size": line["size"]}
+            if kind == "heading":
+                block["level"] = level
+            blocks.append(block)
+        previous = line
+    return blocks
+
+
+def _image_block(src: str, page: int, alt: str, top: float = 0) -> dict:
+    return {"id": "", "type": "image", "text": "", "source_page": page, "src": src, "alt": alt,
+            "_top": top, "_bottom": top, "_left": 0}
+
+
+def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: Optional[str] = None, source_name: Optional[str] = None) -> dict:
+    assets = Path(assets_dir)
+    assets.mkdir(parents=True, exist_ok=True)
+    mode = settings.get("mode", "auto")
+    if mode not in ("auto", "reflow", "facsimile"):
+        raise ValueError("Choose automatic, reflow, or preserve-layout conversion.")
+    try:
+        doc = fitz.open(pdf_path)
+    except Exception as exc:
+        raise ValueError("This file could not be opened as a PDF. Check that it is a complete, valid PDF.") from exc
+    try:
+        if not doc.is_pdf:
+            raise ValueError("Only PDF documents can be imported.")
+        if doc.needs_pass or doc.is_encrypted or (doc.metadata or {}).get("encryption"):
+            raise ValueError("This PDF is encrypted or password-protected. Export an unprotected copy from its authorized source first.")
+        if not 0 < len(doc) <= MAX_PAGES:
+            raise ValueError(f"Use a PDF with 1–{MAX_PAGES} pages. Split larger books before importing.")
+        start = int(settings.get("start_page", 1))
+        end = int(settings.get("end_page") or len(doc))
+        if not 1 <= start <= end <= len(doc):
+            raise ValueError(f"Page range must be between 1 and {len(doc)}, with the start no later than the end.")
+        selected = list(range(start - 1, end))
+        warnings: dict[str, dict] = {}
+        def warn(code: str, message: str, page: Optional[int] = None, severity: str = "warning") -> None:
+            item = warnings.setdefault(code, {"code": code, "message": message, "pages": [], "severity": severity})
+            if page is not None and page not in item["pages"]:
+                item["pages"].append(page)
+
+        metadata = doc.metadata or {}
+        from backend.metadata import detect_document_metadata
+        _progress(progress_path, 3, "Looking for the title and author")
+        metadata_detection = detect_document_metadata(doc, settings, source_name or Path(pdf_path).name,
+                                                      progress_path=progress_path, progress_range=(3, 5))
+        result_metadata = {"title": metadata_detection["title"]["value"],
+                           "author": metadata_detection["author"]["value"], "language": "en",
+                           "description": _clean(metadata.get("subject") or "")}
+        try:
+            kind, language = doc.xref_get_key(doc.pdf_catalog(), "Lang")
+            if kind == "string" and re.fullmatch(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*", language):
+                result_metadata["language"] = language
+        except Exception:
+            pass
+        if start != 1 or end != len(doc):
+            warn("page_range", f"Only source pages {start}–{end} are included in this edition.", severity="info")
+        tessdata = Path(os.environ.get("TESSDATA_PREFIX", str(ROOT / ".tools" / "tessdata")))
+        languages = settings.get("ocr_language", "eng")
+        if not re.fullmatch(r"[a-zA-Z0-9_]+(?:\+[a-zA-Z0-9_]+)*", languages):
+            raise ValueError("Choose valid installed OCR language codes, such as eng or eng+msa.")
+        ocr_ready = all((tessdata / f"{language}.traineddata").is_file() for language in languages.split("+"))
+        cover_page = settings.get("cover_page", 1)
+        if cover_page is not None:
+            if not 1 <= int(cover_page) <= len(doc):
+                raise ValueError(f"Cover page must be between 1 and {len(doc)}.")
+            _render(doc[int(cover_page) - 1], assets / "cover.jpg", 1800)
+
+        # First pass retains text geometry only; embedded raster bytes stay on disk/in the PDF.
+        pages = []
+        font_counts: collections.Counter = collections.Counter()
+        margin_pages: dict[tuple, set] = collections.defaultdict(set)
+        folio_progressions: dict[tuple, set] = collections.defaultdict(set)
+        ocr_pages = 0
+        text_flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+        for index, page_index in enumerate(selected):
+            page = doc[page_index]
+            page_no = page_index + 1
+            _progress(progress_path, 5 + int(index / len(selected) * 42), f"Reading page {index + 1} of {len(selected)}")
+            _render(page, assets / f"source-{page_no}.jpg", 1000)
+            data = page.get_text("dict", flags=text_flags, sort=False)
+            lines = _lines(data)
+            native_text = " ".join(l["text"] for l in lines)
+            core_native = " ".join(l["text"] for l in lines if _core_text(l, page))
+            image_infos = page.get_image_info()
+            image_area = sum(_area(fitz.Rect(i["bbox"]) & page.rect) for i in image_infos)
+            has_page_image = any(_area(fitz.Rect(i["bbox"])) > _area(page.rect) * .5 for i in image_infos) or image_area > _area(page.rect) * .7
+            body_drawings = _content_drawings(page)
+            outlined_text = len(core_native.strip()) < 80 and any(_area(d["rect"]) > 15 for d in body_drawings)
+            needs_ocr = (has_page_image or outlined_text) and len(core_native.strip()) < 80
+            bad_encoding = native_text.count("\ufffd") > max(2, len(native_text) * .01)
+            did_ocr = False
+            ocr_failed = False
+            should_ocr = mode != "facsimile" and (settings.get("ocr") == "always" or (settings.get("ocr", "auto") == "auto" and (needs_ocr or bad_encoding)))
+            if should_ocr:
+                if ocr_ready:
+                    try:
+                        _progress(progress_path, 5 + int(index / len(selected) * 42), f"Recognizing text on page {page_no}")
+                        lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines, text_flags, languages, tessdata)
+                        did_ocr = True
+                        ocr_pages += 1
+                        warn("ocr_review", "Text recognition (OCR) was used on these pages. Check the recognized text against the PDF; this is a review reminder, not a conversion error.", page_no)
+                    except Exception:
+                        ocr_failed = True
+                        warn("ocr_failed", "Text recognition failed on these pages. Their original appearance is preserved so content is not silently discarded.", page_no)
+                else:
+                    ocr_failed = True
+                    warn("ocr_unavailable", "The selected OCR language data is not installed. Unreadable pages are preserved as images; install the language data and reprocess for selectable text.", page_no)
+            if needs_ocr and settings.get("ocr") == "off" and mode != "facsimile":
+                warn("ocr_disabled", "OCR is disabled. Scanned pages are preserved as images; their text cannot reflow.", page_no)
+            for line in lines:
+                if _core_text(line, page):
+                    font_counts[round(line["size"] * 2) / 2] += len(line["text"])
+                y0, y1 = line["bbox"][1], line["bbox"][3]
+                region = _margin_region(line, page.rect.height, page.rect.width)
+                if region and len(line["text"]) < 500:
+                    margin_pages[(region, _margin_key(line["text"]), _margin_position(line, page.rect.height))].add(page_no)
+                    # Equal-sized print folios can sit well inside the paper
+                    # edge. Repeated positions plus a constant page offset are
+                    # stronger evidence than font size alone. Keep year labels
+                    # and other numbers outside the document's plausible range.
+                    if region in ("top", "bottom") and re.fullmatch(r"\d{1,4}", line["text"].strip()):
+                        number = int(line["text"].strip())
+                        if 1 <= number <= len(doc):
+                            folio_progressions[(region, _margin_position(line, page.rect.height), number - page_no)].add(page_no)
+            pages.append({"number": page_no, "width": page.rect.width, "height": page.rect.height, "lines": lines,
+                          "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
+                          "contents_heading": any(CONTENTS_HEADING.fullmatch(line["text"].strip()) for line in lines),
+                          "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
+        body_size = font_counts.most_common(1)[0][0] if font_counts else 12
+        # Running headings often change by chapter, so a percentage of the whole
+        # book misses them. Require repeated text at the same vertical position.
+        repeat_threshold = 3
+        repeated = {key for key, numbers in margin_pages.items() if len(numbers) >= repeat_threshold}
+        sequential_folios = {key for key, numbers in folio_progressions.items() if len(numbers) >= 3}
+        outline: dict[int, str] = {}
+        if settings.get("detect_chapters", True):
+            toc = doc.get_toc()
+            # Use the shallowest outline level present, preserving the book's intended chapters.
+            in_range = [item for item in toc if start <= item[2] <= end and item[1].strip()]
+            level = min((item[0] for item in in_range), default=1)
+            for item in in_range:
+                if item[0] == level:
+                    outline.setdefault(item[2], _clean(item[1]))
+        chapters = []
+        current = None
+        preserved_pages = 0
+        blank_pages = 0
+        total_images = 0
+        block_number = 0
+        previous_page_last = None
+        previous_contents = False
+        for index, info in enumerate(pages):
+            page_no = info["number"]
+            page = doc[page_no - 1]
+            _progress(progress_path, 49 + int(index / len(pages) * 43), f"Building reading order · page {page_no}")
+            lines = []
+            removed = False
+            for line in info["lines"]:
+                y0, y1 = line["bbox"][1], line["bbox"][3]
+                region = _margin_region(line, info["height"], info["width"])
+                page_number = region and bool(re.fullmatch(r"[\s–—\-]*(?:\d{1,4}|[ivxlcdm]{1,8})[\s–—\-]*", line["text"], re.I))
+                # A large chapter opening near the page edge is content, even if
+                # its digits normalize to the same key as other chapter openings.
+                margin_sized = line["size"] <= body_size * 1.08
+                near_edge = y1 < info["height"] * .10 or y0 > info["height"] * .90
+                sequential_folio = bool(re.fullmatch(r"\d{1,4}", line["text"].strip()) and
+                    (region, _margin_position(line, info["height"]), int(line["text"].strip()) - page_no) in sequential_folios)
+                page_number = page_number and (near_edge or line["size"] < body_size * .98 or sequential_folio)
+                numbered_margin_row = region in ("top", "bottom") and any(
+                    candidate is not line and abs(candidate["bbox"][1] - y0) < max(2, body_size * .3)
+                    and re.fullmatch(r"[\s–—\-]*(?:\d{1,4}|[ivxlcdm]{1,8})[\s–—\-]*", candidate["text"], re.I)
+                    and candidate["size"] < body_size * .98 for candidate in info["lines"])
+                # Deeper running headings need additional visual evidence. Do
+                # not remove repeated ordinary prose simply near the page top.
+                header_style = near_edge or region in ("left", "right") or line["size"] < body_size * .98 or line["text"].isupper()
+                repeated_key = (region, _margin_key(line["text"]), _margin_position(line, info["height"]))
+                production_footer = region == "bottom" and line["size"] < body_size * .8 and (
+                    re.search(r"\.(?:indd|idml|qxd)\b", line["text"], re.I)
+                    or re.fullmatch(r"\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\s+\d{1,2}:\d{2}(?:\s*[ap]m)?", line["text"], re.I))
+                if settings.get("remove_headers", True) and margin_sized and (page_number or numbered_margin_row or production_footer or (header_style and repeated_key in repeated)):
+                    removed = True
+                    continue
+                lines.append(line)
+            if removed:
+                warn("headers_removed", "Repeated running headers, footers, or marginal page numbers were removed. Turn off cleanup if these contain content you want to keep.", page_no, "info")
+            recognition_lines = lines
+            branding = title_page_mark(page, lines, _content_drawings(page), body_size,
+                                       recognized=info["ocr"], page_image=info["page_image"]) if mode != "facsimile" else None
+            if branding:
+                lines = [line for line in lines if line not in branding["lines"]]
+            if mode != "facsimile" and settings.get("remove_headers", True) and not lines and not info["images"] and not _content_drawings(page):
+                blank_pages += 1
+                warn("blank_pages_omitted", "Pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
+                previous_page_last = None
+                continue
+            columns = _column_layout(lines, info["width"])
+            semantic_contents = extract_contents(doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents) if mode != "facsimile" else None
+            semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=info["index_heading"], columns=columns, dehyphenate=settings.get("dehyphenate", True)) if mode != "facsimile" and not semantic_contents else None
+            reasons = _complex_reasons(page, lines, columns, info["ocr"], [branding["rect"]] if branding else None) if mode != "facsimile" else []
+            scan_artwork = bool(mode != "facsimile" and (info["ocr"] or info["page_image"]) and recognition_lines and _scan_has_artwork(page, recognition_lines))
+            if scan_artwork:
+                reasons.append("scan artwork outside recognized text")
+            embedded_artwork = any(
+                fitz.Rect(item["bbox"]).width >= 6 and fitz.Rect(item["bbox"]).height >= 6
+                and not ((info["ocr"] or info["page_image"]) and not scan_artwork
+                         and _area(fitz.Rect(item["bbox"])) > _area(page.rect) * .5)
+                for item in info["images"])
+            semantic_unsafe = (info["ocr_failed"] or (info["scan"] and not info["ocr"])
+                               or embedded_artwork or any(reason != "fragmented layout" for reason in reasons))
+            if semantic_unsafe and (semantic_contents or semantic_index):
+                semantic_contents = {"fallback": "Contents share a page with artwork or uncertain reading order. The original layout is retained in automatic mode."} if semantic_contents else None
+                semantic_index = None
+                if embedded_artwork:
+                    reasons.append("illustration alongside structured text")
+            previous_contents = bool(semantic_contents and semantic_contents.get("blocks"))
+            if semantic_contents and semantic_contents.get("fallback"):
+                reasons.append("contents requiring layout preservation")
+                warn("contents_review", semantic_contents["fallback"], page_no)
+            if "verse or centered stanza layout" in reasons:
+                warn("verse_review", "Centered or labelled verse was detected. Automatic mode preserves its page layout; explicit reflow may join lines and lose stanza breaks.", page_no)
+            if mode != "facsimile" and page.get_links() and not (semantic_contents and semantic_contents.get("blocks")):
+                warn("links_review", "The PDF contains links. Visible text is retained, but PDF destinations are not reconstructed as ebook links. Check references and footnotes before export.", page_no)
+            if mode != "facsimile" and any(unicodedata.bidirectional(c) in ("R", "AL") for line in lines for c in line["text"]):
+                warn("rtl_review", "Right-to-left text was detected. Automatic mode preserves these pages because PDF glyph order may differ from reading order. Explicit reflow requires careful review of word order and punctuation.", page_no)
+            if columns and not semantic_index and not (semantic_contents and semantic_contents.get("blocks")):
+                warn("columns", "Multiple text columns were detected. Review their reading order against the original page.", page_no)
+            if any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65 for l in lines):
+                warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
+            empty = not any(l["text"].strip() for l in lines)
+            preserve = mode == "facsimile" or info["ocr_failed"] or (info["scan"] and not info["ocr"]) or empty or (mode == "auto" and bool(reasons))
+            if semantic_contents and semantic_contents.get("blocks"):
+                page_blocks = semantic_contents["blocks"]
+                warn("contents_reconstructed", "Printed contents entries were made selectable. Verified PDF destinations are linked when included in the selected pages; printed page labels refer to the source edition.", page_no, "info")
+                if semantic_contents["linked"] < semantic_contents["entries"]:
+                    warn("contents_unlinked", "Some contents entries have no verified PDF destination. Their text and printed page labels are retained without guessing links.", page_no)
+            elif semantic_index:
+                page_blocks = semantic_index
+                warn("index_reconstructed", "Index entries and subentries retain their source order and indentation. Printed page references remain references to the source edition.", page_no, "info")
+            elif preserve:
+                src = f"page-{page_no}.jpg"
+                content_clip = None
+                if removed and mode != "facsimile" and not info["page_image"] and lines:
+                    # Preserve the body layout without baking cleaned production
+                    # slugs and overlapping running footers back into the ebook.
+                    body_rects = [fitz.Rect(line["bbox"]) for line in lines]
+                    body_rects += [fitz.Rect(drawing["rect"]) for drawing in _content_drawings(page)]
+                    body_rects += [fitz.Rect(image["bbox"]) for image in info["images"]]
+                    bounds = fitz.Rect(body_rects[0])
+                    for rect in body_rects[1:]:
+                        bounds |= rect
+                    content_clip = (bounds + (-8, -8, 8, 8)) & page.rect
+                    warn("preserved_margins_cropped", "Preserved layout pages were cropped to their content after running-margin cleanup. Full original pages remain in the source preview.", page_no, "info")
+                _render(page, assets / src, 1800, content_clip)
+                page_blocks = [_image_block(src, page_no, f"Original PDF page {page_no}")]
+                preserved_pages += 1
+                total_images += 1
+                if mode != "facsimile":
+                    detail = ", ".join(reasons) or ("unreadable or image-only content" if empty or info["scan"] else "uncertain text recognition")
+                    warn("preserved_pages", "Some pages are preserved as images to protect their content and layout. They do not have resizable or selectable text. Inspect the source preview to decide whether to try reflow.", page_no)
+                    warn(f"layout_{page_no}", f"Page {page_no} preserved: {detail}.", page_no, "info")
+            else:
+                ordered_lines = _ordered_lines(lines, columns)
+                page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns)
+                page_blocks = refine_structured_blocks(page_blocks, ordered_lines, info["width"], body_size, settings, columns)
+                if reasons:
+                    warn("complex_reflow", "Reflow was explicitly requested for complex pages. Verse line breaks, equations, diagrams, tables, or reading order may change; use automatic or preserve-layout mode if needed.", page_no)
+                # Scan backgrounds are not useful illustrations after full-page OCR.
+                if settings.get("include_images", True) and not info["ocr"]:
+                    for image_index, image_info in enumerate(info["images"]):
+                        rect = fitz.Rect(image_info["bbox"]) & page.rect
+                        if rect.is_empty or rect.width < 6 or rect.height < 6:
+                            continue
+                        if info["page_image"] and _area(rect) > _area(page.rect) * .5 and lines:
+                            warn("scan_background_removed", "Full-page raster backgrounds behind an existing text layer were omitted to avoid duplicating every page. Compare the source preview for any unrecognized illustrations; preserve-layout mode retains them.", page_no, "info")
+                            continue
+                        src = f"image-{page_no}-{image_index + 1}.jpg"
+                        scale = min(3.0, 1600 / max(rect.width, rect.height, 1))
+                        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=rect, colorspace=fitz.csRGB, alpha=False)
+                        pix.save(str(assets / src), jpg_quality=90)
+                        image_block = _image_block(src, page_no, f"Illustration from source page {page_no}", rect.y0)
+                        image_block["_left"] = rect.x0
+                        if columns:
+                            middle, _ = columns
+                            insert_at = next((i for i, b in enumerate(page_blocks) if
+                                             (b.get("_left", 0) >= middle) == (rect.x0 >= middle) and b.get("_top", 0) > rect.y0), len(page_blocks))
+                        else:
+                            insert_at = next((i for i, b in enumerate(page_blocks) if b.get("_top", 0) > rect.y0), len(page_blocks))
+                        page_blocks.insert(insert_at, image_block)
+                        total_images += 1
+                elif info["images"] and not info["ocr"]:
+                    warn("images_excluded", "Embedded images were excluded by your conversion setting.", page_no)
+                if info["ocr"] and info["images"]:
+                    warn("scan_illustrations", "OCR pages use recognized text. Illustrations embedded in the scanned page are not separated automatically; use preserve-layout mode to retain every visual detail.", page_no)
+                if branding:
+                    rect = branding["rect"]
+                    if settings.get("include_images", True):
+                        src = f"publisher-mark-{page_no}.png"
+                        scale = min(5.0, 1200 / max(rect.width, rect.height, 1))
+                        page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=rect, colorspace=fitz.csRGB, alpha=False).save(str(assets / src))
+                        mark = _image_block(src, page_no, "Publisher logo: " + branding["text"], rect.y0)
+                        mark["image_role"] = "publisher-mark"
+                        total_images += 1
+                        warn("publisher_mark_preserved", "A title-page publisher mark was retained as original artwork instead of being treated as a text heading.", page_no, "info")
+                    else:
+                        mark = {"id": "", "type": "paragraph", "text": branding["text"], "source_page": page_no,
+                                "_top": rect.y0, "_bottom": rect.y1}
+                        warn("images_excluded", "Embedded images were excluded by your conversion setting.", page_no)
+                    insert_at = next((i for i, block in enumerate(page_blocks) if block.get("_top", 0) > rect.y0), len(page_blocks))
+                    page_blocks.insert(insert_at, mark)
+            new_title = outline.get(page_no)
+            if current is None or new_title:
+                current = {"id": f"chapter-{len(chapters) + 1}", "title": new_title or result_metadata["title"], "source_page": page_no, "blocks": []}
+                chapters.append(current)
+                previous_page_last = None
+            if not page_blocks:
+                continue
+            # Join only unmistakable prose continuation across a page boundary.
+            first = page_blocks[0]
+            if (previous_page_last and not new_title and first["type"] == "paragraph" and previous_page_last["type"] == "paragraph"
+                and not first.get("_structured") and not previous_page_last.get("_structured")):
+                prev_text = previous_page_last["text"]
+                matching_body = [line for line in lines if abs(line["size"] - first.get("_size", body_size)) < 1]
+                body_left = min((line["bbox"][0] for line in matching_body), default=0)
+                # A proper noun can begin a continued sentence. Require a long
+                # preceding paragraph plus an established, unindented body edge.
+                capital_continuation = (first["text"][:1].isupper() and len(prev_text.split()) >= 10 and not columns
+                    and len(matching_body) >= 3 and abs(first.get("_left", 0) - body_left) < max(2, body_size * .2))
+                if ((first["text"][:1].islower() or capital_continuation) and not re.search(r"[.!?:;][\"'”’)]?$", prev_text)
+                    and first.get("_top", 9999) < info["height"] * .28 and previous_page_last.get("_near_bottom")
+                    and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size)) < 1):
+                    previous_page_last["runs"] = _join_runs(previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []), settings.get("dehyphenate", True))
+                    previous_page_last["text"] = _text(previous_page_last["runs"])
+                    previous_page_last["_bottom"] = first.get("_bottom", 0)
+                    previous_page_last["_size"] = first.get("_size", body_size)
+                    page_blocks.pop(0)
+            for block in page_blocks:
+                if (not outline and settings.get("detect_chapters", True) and block["type"] == "heading" and block.get("level") == 1 and block.get("_top", 0) < info["height"] * .5):
+                    has_prose = any(b["type"] in ("paragraph", "list-item") for b in current["blocks"])
+                    if has_prose or (current["blocks"] and current["source_page"] != page_no):
+                        current = {"id": f"chapter-{len(chapters) + 1}", "title": block["text"], "source_page": page_no, "blocks": []}
+                        chapters.append(current)
+                    elif not current["blocks"]:
+                        current["title"] = block["text"]
+                block_number += 1
+                block["id"] = f"block-{block_number}"
+                current["blocks"].append(block)
+            previous_page_last = current["blocks"][-1] if current["blocks"] else None
+            if previous_page_last:
+                previous_page_last["_near_bottom"] = previous_page_last.get("_bottom", 0) > info["height"] * .72
+        if not chapters or not any(c["blocks"] for c in chapters):
+            raise ValueError("No readable pages were found in the selected page range.")
+        contents_targets = {block["target_page"]: block["text"] for chapter in chapters for block in chapter["blocks"] if block["type"] == "toc-entry" and block.get("target_page")}
+        for chapter in chapters:
+            printed_title = contents_targets.get(chapter["source_page"])
+            if printed_title and printed_title.casefold() == chapter["title"].casefold():
+                chapter["title"] = printed_title
+                for block in chapter["blocks"][:3]:
+                    if block["type"] == "heading" and block["text"].casefold() == printed_title.casefold():
+                        block["text"] = printed_title
+                        if block.get("runs"):
+                            offset = 0
+                            for run in block["runs"]:
+                                size = len(run["text"])
+                                run["text"] = printed_title[offset:offset + size]
+                                offset += size
+        if mode == "facsimile":
+            warn("facsimile", "Every page is an image preserving the PDF appearance. Text will not resize, search, or support dictionary lookup. Small print may require zooming on an e-reader.", severity="info")
+        if len(chapters) == 1 and len(selected) > 10:
+            warn("chapters_review", "No reliable chapter boundaries were found. Review the contents before export; the book currently has one section.")
+        words = 0
+        for chapter in chapters:
+            for block in chapter["blocks"]:
+                words += len(block.get("text", "").split())
+                for key in list(block):
+                    if key.startswith("_"):
+                        del block[key]
+                if block.get("runs") and not any(run.get("bold") or run.get("italic") or run.get("superscript") for run in block["runs"]):
+                    block.pop("runs")
+        _progress(progress_path, 98, "Preparing your reading preview")
+        return {"metadata": result_metadata, "metadata_detection": metadata_detection, "stats": {"pages": len(selected), "total_pages": len(doc), "words": words, "chapters": len(chapters),
+                 "images": total_images, "ocr_pages": ocr_pages, "preserved_pages": preserved_pages, "blank_pages": blank_pages},
+                "warnings": list(warnings.values()), "chapters": chapters}
+    finally:
+        doc.close()

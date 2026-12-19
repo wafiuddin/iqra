@@ -1,0 +1,347 @@
+"""Build semantic EPUB 3 books, then delegate Kobo transforms to kepubify."""
+from __future__ import annotations
+
+import mimetypes
+import re
+import subprocess
+import tempfile
+import uuid
+import zipfile
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree as ET
+
+from backend.storage import epubcheck_paths, tool_path
+
+XHTML = "http://www.w3.org/1999/xhtml"
+EPUB = "http://www.idpf.org/2007/ops"
+OPF = "http://www.idpf.org/2007/opf"
+
+
+def xml_text(value):
+    # PDF text can include characters forbidden by XML 1.0.
+    value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", str(value))
+    return escape(value, quote=True)
+
+
+def document(title, body, language="en", extra=""):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
+            f'<html xmlns="{XHTML}" xmlns:epub="{EPUB}" lang="{xml_text(language)}" xml:lang="{xml_text(language)}">'
+            f'<head><title>{xml_text(title)}</title><meta charset="utf-8"/>'
+            f'<link rel="stylesheet" type="text/css" href="styles.css"/>{extra}</head><body>{body}</body></html>')
+
+
+def inline(block):
+    runs = block.get("runs")
+    if runs and "".join(r.get("text", "") for r in runs) == block.get("text", ""):
+        result = []
+        for run in runs:
+            text = xml_text(run.get("text", ""))
+            if run.get("italic"):
+                text = f"<em>{text}</em>"
+            if run.get("bold"):
+                text = f"<strong>{text}</strong>"
+            if run.get("superscript"):
+                text = f"<sup>{text}</sup>"
+            result.append(text)
+        return "".join(result)
+    return xml_text(block.get("text", ""))
+
+
+def book_css(settings):
+    spacing = settings.get("paragraph_spacing", "indented")
+    indent, margin = ("1.3em", "0") if spacing == "indented" else ("0", "0.65em")
+    family = "sans-serif" if settings.get("font_family") == "sans-serif" else "serif"
+    alignment = "left" if settings.get("alignment") == "left" else "justify"
+    height = max(1.1, min(2.2, float(settings.get("line_height", 1.55))))
+    return f"""@charset "UTF-8";
+html {{ margin: 0; padding: 0; }}
+body {{ margin: 0 3%; padding: 0; font-family: {family}; line-height: {height}; }}
+p {{ margin: 0 0 {margin}; text-indent: {indent}; text-align: {alignment}; orphans: 2; widows: 2; }}
+h1, h2, h3, h4, h5, h6 {{ text-align: left; text-indent: 0; line-height: 1.25; font-weight: normal; page-break-after: avoid; break-after: avoid; }}
+h1 {{ margin: 2em 0 1.5em; font-size: 1.8em; }}
+h2 {{ margin: 1.4em 0 0.7em; font-size: 1.35em; }}
+h3, h4, h5, h6 {{ margin: 1.2em 0 0.5em; font-size: 1.1em; }}
+h1 + p, h2 + p, h3 + p, figure + p, blockquote + p {{ text-indent: 0; }}
+figure {{ margin: 1.2em 0; text-align: center; page-break-inside: avoid; }}
+img {{ max-width: 100%; max-height: 95vh; width: auto; height: auto; object-fit: contain; }}
+figcaption {{ font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
+.publisher-mark {{ display: block; float: none; clear: both; margin-top: 1.4em; margin-bottom: 1.4em; }}
+.publisher-mark img {{ width: 60%; max-width: 12em; height: auto; }}
+blockquote {{ margin: 1em 5%; }}
+blockquote p {{ text-indent: 0; }}
+ul {{ padding-left: 1.4em; }}
+li {{ margin-bottom: 0.35em; }}
+sup {{ font-size: 0.75em; line-height: 0; vertical-align: super; }}
+.cover {{ margin: 0; padding: 0; text-align: center; }}
+.cover img {{ max-height: 98vh; }}
+.pagebreak {{ display: none; }}
+nav ol {{ list-style-type: none; padding-left: 1em; }}
+nav li {{ margin: 0.6em 0; }}
+a {{ color: inherit; }}
+.print-contents {{ list-style: none; padding: 0; margin: 1em 0; }}
+.toc-entry {{ text-indent: 0; text-align: start; margin: 0 0 .8em; break-inside: avoid; page-break-inside: avoid; }}
+.toc-row {{ display: block; text-decoration: none; }}
+.toc-title {{ display: inline; }}
+.toc-page {{ display: inline; font-size: .9em; white-space: nowrap; }}
+.index-entry {{ text-indent: -1em; padding-left: 1em; text-align: start; margin: 0 0 .15em; break-inside: avoid; page-break-inside: avoid; }}
+"""
+
+
+def build_epub(book, directory: Path, output: Path):
+    metadata = book["metadata"]
+    language = metadata.get("language", "en")
+    chapters = book.get("chapters", [])
+    if not chapters or not any(ch.get("blocks") for ch in chapters):
+        raise ValueError("This book has no content to export. Reprocess it or add content first.")
+    files = {"EPUB/styles.css": book_css(book["settings"])}
+    manifest = [('css', 'styles.css', 'text/css', '')]
+    spine = []
+    pages = {}
+    nav_items = []
+    assets = directory / "assets"
+    images = {}
+    cover = assets / "cover.jpg"
+    selected_cover = book.get("cover", {})
+    online_cover = selected_cover.get("source") in {"openlibrary", "google", "upload"}
+    if online_cover and not cover.is_file():
+        raise ValueError("Your selected cover image is missing. Choose it again or restore the PDF cover before exporting.")
+    has_cover = (online_cover or book["settings"].get("cover_page") is not None) and cover.is_file()
+    # A preserved source cover already has its own document. Remove only the exact
+    # full-page image, never edited text or other illustrations from that page.
+    if has_cover and not online_cover:
+        cover_source = f"page-{book['settings']['cover_page']}.jpg"
+        remaining = []
+        for chapter in chapters:
+            blocks = [block for block in chapter["blocks"] if not (
+                block["type"] == "image" and block.get("src") == cover_source)]
+            if blocks:
+                remaining.append({**chapter, "blocks": blocks})
+        if remaining:
+            chapters = remaining
+        else:
+            # A one-page book can use its ordinary chapter as its visible cover.
+            has_cover = False
+
+    def add_image(name, is_cover=False):
+        if name in images:
+            return images[name]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)", name):
+            raise ValueError("Invalid image reference in book content.")
+        source = assets / name
+        if not source.is_file():
+            raise ValueError(f"Missing book image: {name}. Reprocess the source PDF.")
+        target = f"images/{name}"
+        files[f"EPUB/{target}"] = source.read_bytes()
+        manifest.append((f"image-{len(images)}", target, mimetypes.guess_type(name)[0] or "image/jpeg", "cover-image" if is_cover else ""))
+        images[name] = target
+        return target
+
+    if has_cover:
+        target = add_image("cover.jpg", True)
+        files["EPUB/cover.xhtml"] = document(metadata["title"], f'<section class="cover" epub:type="cover"><img src="{target}" alt="{xml_text(metadata["title"])} cover"/></section>', language)
+        manifest.append(("cover-page", "cover.xhtml", "application/xhtml+xml", ""))
+        spine.append("cover-page")
+
+    # Resolve forward links only to pages actually included in the reading spine.
+    # A selected page range may omit the destination; retain its printed label.
+    for index, chapter in enumerate(chapters):
+        for block in chapter.get("blocks", []):
+            page = block["source_page"]
+            pages.setdefault(page, f"chapter-{index + 1}.xhtml#page-{page}")
+    marked_pages = set()
+    for index, chapter in enumerate(chapters):
+        filename = f"chapter-{index + 1}.xhtml"
+        title = chapter["title"]
+        nav_items.append((title, filename))
+        blocks = chapter.get("blocks", [])
+        # A standalone facsimile page should not gain an invented heading above it.
+        image_only = bool(blocks) and all(b["type"] == "image" for b in blocks)
+        body = [f'<section epub:type="chapter" id="chapter-{index + 1}">']
+        normalized_title = " ".join(title.split()).casefold()
+        has_opening_heading = (bool(blocks) and blocks[0]["type"] == "heading") or any(
+            block["type"] == "heading" and " ".join(block.get("text", "").split()).casefold() == normalized_title
+            for block in blocks[:4])
+        if not has_opening_heading and not image_only:
+            body.append(f"<h1>{xml_text(title)}</h1>")
+        in_list = None
+        for block in blocks:
+            kind = block["type"]
+            page = block["source_page"]
+            # Page markers must stay outside ul (only li children are allowed).
+            list_tag = "ul" if kind == "list-item" else "ol" if kind == "toc-entry" else None
+            if in_list and (list_tag != in_list or page not in marked_pages):
+                body.append(f"</{in_list}>")
+                in_list = None
+            if page not in marked_pages:
+                anchor = f"page-{page}"
+                marked_pages.add(page)
+                body.append(f'<span id="{anchor}" class="pagebreak" epub:type="pagebreak" role="doc-pagebreak" aria-label="{page}"/>')
+            if list_tag and not in_list:
+                body.append('<ol class="print-contents">' if list_tag == "ol" else "<ul>")
+                in_list = list_tag
+            if kind == "image":
+                source = add_image(block["src"])
+                alt = block.get("alt") or f"Illustration from source page {page}"
+                style = ' class="publisher-mark"' if block.get("image_role") == "publisher-mark" else ""
+                body.append(f'<figure{style}><img src="{source}" alt="{xml_text(alt)}"/></figure>')
+            elif kind == "heading":
+                level = max(1, min(6, block.get("level") or 2))
+                body.append(f"<h{level}>{inline(block)}</h{level}>")
+            elif kind == "quote":
+                body.append(f"<blockquote><p>{inline(block)}</p></blockquote>")
+            elif kind == "list-item":
+                body.append(f"<li>{inline(block)}</li>")
+            elif kind == "toc-entry":
+                level = max(1, min(6, block.get("level") or 1))
+                label = (f'<span class="toc-page">&#160;&#160;{xml_text(block["page_label"])}</span>'
+                         if block.get("page_label") else "")
+                row = f'<span class="toc-title">{inline(block)}</span>{label}'
+                target = pages.get(block.get("target_page"))
+                row = (f'<a class="toc-row" href="{target}">{row}</a>' if target
+                       else f'<span class="toc-row">{row}</span>')
+                body.append(f'<li class="toc-entry" style="margin-left: {(level - 1)}em">{row}</li>')
+            elif kind == "index-entry":
+                level = max(1, min(6, block.get("level") or 1))
+                body.append(f'<p class="index-entry" style="margin-left: {(level - 1)}em">{inline(block)}</p>')
+            else:
+                body.append(f"<p>{inline(block)}</p>")
+        if in_list:
+            body.append(f"</{in_list}>")
+        body.append("</section>")
+        files[f"EPUB/{filename}"] = document(title, "".join(body), language)
+        manifest.append((f"chapter-{index + 1}", filename, "application/xhtml+xml", ""))
+        spine.append(f"chapter-{index + 1}")
+
+    toc = ''.join(f'<li><a href="{url}">{xml_text(title)}</a></li>' for title, url in nav_items)
+    page_list = ''.join(f'<li><a href="{url}">{page}</a></li>' for page, url in sorted(pages.items()))
+    landmarks = (('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>') if has_cover else '')
+    landmarks += f'<li><a epub:type="bodymatter" href="{nav_items[0][1]}">Start reading</a></li>'
+    nav = f'<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>{toc}</ol></nav><nav epub:type="page-list" hidden="hidden"><h2>Source pages</h2><ol>{page_list}</ol></nav><nav epub:type="landmarks" hidden="hidden"><h2>Guide</h2><ol>{landmarks}</ol></nav>'
+    files["EPUB/nav.xhtml"] = document("Contents", nav, language)
+    manifest.append(("nav", "nav.xhtml", "application/xhtml+xml", "nav"))
+    uid = f"urn:uuid:{uuid.UUID(book['id'])}"
+    ncx_points = ''.join(f'<navPoint id="nav-{i}" playOrder="{i}"><navLabel><text>{xml_text(title)}</text></navLabel><content src="{url}"/></navPoint>' for i, (title, url) in enumerate(nav_items, 1))
+    files["EPUB/toc.ncx"] = f'<?xml version="1.0" encoding="utf-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="{uid}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>{xml_text(metadata["title"])}</text></docTitle><navMap>{ncx_points}</navMap></ncx>'
+    manifest.append(("ncx", "toc.ncx", "application/x-dtbncx+xml", ""))
+    manifest_xml = ''.join(f'<item id="{id_}" href="{url}" media-type="{mime}"' + (f' properties="{properties}"' if properties else '') + '/>' for id_, url, mime, properties in manifest)
+    spine_xml = ''.join(f'<itemref idref="{item}"/>' for item in spine)
+    modified = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    author = ''
+    if metadata.get("author"):
+        credit = book.get("metadata_detection", {}).get("author", {})
+        role = "edt" if credit.get("role") == "editor" and credit.get("value") == metadata["author"] else "aut"
+        author = (f'<dc:creator id="creator">{xml_text(metadata["author"])}</dc:creator>'
+                  f'<meta refines="#creator" property="role" scheme="marc:relators">{role}</meta>')
+    description = f'<dc:description>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''
+    files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta><meta property="rendition:layout">reflowable</meta></metadata><manifest>{manifest_xml}</manifest><spine toc="ncx">{spine_xml}</spine></package>'
+    files["META-INF/container.xml"] = '<?xml version="1.0" encoding="utf-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for filename, content in files.items():
+            archive.writestr(filename, content)
+    return output
+
+
+def validate_structure(path: Path):
+    errors = []
+    try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+            if members[0].filename != "mimetype" or members[0].compress_type != zipfile.ZIP_STORED or archive.read("mimetype") != b"application/epub+zip":
+                errors.append("EPUB mimetype must be first, uncompressed, and correct.")
+            names = set(archive.namelist())
+            if len(names) != len(members):
+                errors.append("Duplicate archive entries.")
+            roots = {}
+            ids = {}
+            for name in names:
+                if name.endswith((".xml", ".opf", ".xhtml", ".ncx")):
+                    root = ET.fromstring(archive.read(name))
+                    roots[name] = root
+                    all_ids = [e.attrib["id"] for e in root.iter() if "id" in e.attrib]
+                    ids[name] = set(all_ids)
+                    if len(all_ids) != len(ids[name]):
+                        errors.append(f"Duplicate IDs in {name}.")
+            container = roots["META-INF/container.xml"]
+            package_path = next(e.attrib["full-path"] for e in container.iter() if e.tag.endswith("rootfile"))
+            package = roots[package_path]
+            manifest = {e.attrib["id"]: e for e in package.findall(f"{{{OPF}}}manifest/{{{OPF}}}item")}
+            if not any("nav" in e.attrib.get("properties", "").split() for e in manifest.values()):
+                errors.append("Missing EPUB navigation document.")
+            for item in package.findall(f"{{{OPF}}}spine/{{{OPF}}}itemref"):
+                if item.attrib["idref"] not in manifest:
+                    errors.append("Spine references a missing item.")
+            import posixpath
+            for name, root in roots.items():
+                for element in root.iter():
+                    for attribute in ("href", "src"):
+                        if attribute not in element.attrib:
+                            continue
+                        link = urlsplit(element.attrib[attribute])
+                        if link.scheme or link.netloc:
+                            errors.append(f"External resource in {name}.")
+                            continue
+                        target = posixpath.normpath(str(PurePosixPath(name).parent / unquote(link.path))) if link.path else name
+                        if target not in names:
+                            errors.append(f"Missing resource {target}.")
+                        elif link.fragment and target in ids and unquote(link.fragment) not in ids[target]:
+                            errors.append(f"Broken link in {name}.")
+            if archive.testzip():
+                errors.append("Corrupt archive member.")
+    except (ValueError, KeyError, IndexError, StopIteration, ET.ParseError, zipfile.BadZipFile) as exc:
+        errors.append(f"Invalid EPUB structure: {exc}")
+    return errors
+
+
+def validate_epub(path: Path):
+    errors = validate_structure(path)
+    if errors:
+        return {"status": "failed", "engine": "Structural checks", "messages": errors}
+    paths = epubcheck_paths()
+    if not paths:
+        return {"status": "passed", "engine": "Structural checks", "messages": ["Archive, XML, navigation and internal links passed. EPUBCheck is not installed; full standards validation was not run."]}
+    java, jar = paths
+    try:
+        result = subprocess.run([java, "-Xmx512m", "-jar", jar, str(path)], capture_output=True, text=True, timeout=180)
+        output = (result.stdout + "\n" + result.stderr).strip()
+        messages = [line.replace(str(path), path.name) for line in output.splitlines() if line.strip()]
+        return {"status": "passed" if result.returncode == 0 else "failed", "engine": "EPUBCheck", "messages": messages[-30:] or ["EPUBCheck completed."]}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"status": "failed", "engine": "EPUBCheck", "messages": [f"Could not complete standards validation: {exc}"]}
+
+
+def build_kepub(epub: Path, output: Path, report=None):
+    binary = tool_path("kepubify")
+    if not binary:
+        raise ValueError("KEPUB conversion needs kepubify. Run python scripts/bootstrap_tools.py, then try again.")
+    with tempfile.TemporaryDirectory(prefix="kepub-", dir=str(output.parent)) as temporary:
+        target = Path(temporary) / "converted.kepub.epub"
+        result = subprocess.run([binary, "--output", str(target), str(epub)], capture_output=True, text=True, timeout=180)
+        if result.returncode != 0 or not target.is_file():
+            raise ValueError("KEPUB conversion failed: " + (result.stderr or result.stdout)[-1500:])
+        # kepubify 4.0.4 can add a layout-fix title page with an empty XHTML
+        # <title> for books without artwork. Keep its Kobo layout fix, but give
+        # that document a valid title before running the unchanged validator.
+        patched = Path(temporary) / "titled.kepub.epub"
+        with zipfile.ZipFile(target) as source, zipfile.ZipFile(patched, "w") as destination:
+            for member in source.infolist():
+                data = source.read(member.filename)
+                if member.filename.endswith("kepubify-titlepage-dummy.xhtml"):
+                    data = re.sub(rb"<title(?:\s[^>]*)?>\s*</title>|<title\s*/>", b"<title>Title page</title>", data, count=1)
+                destination.writestr(member, data)
+        patched.replace(target)
+        validation = validate_epub(target)
+        if report is not None:
+            report.update(validation)
+        if validation["status"] != "passed":
+            raise ValueError("KEPUB output failed validation: " + "; ".join(validation["messages"]))
+        with zipfile.ZipFile(target) as archive:
+            xhtml = [archive.read(n) for n in archive.namelist() if n.endswith(".xhtml")]
+            if not any(b"koboSpan" in data for data in xhtml):
+                raise ValueError("Required KEPUB reading-position spans are missing from the converted book.")
+        target.replace(output)
+    return output

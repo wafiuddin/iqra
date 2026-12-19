@@ -1,0 +1,165 @@
+# Iqra · اقرأ
+
+**Turn PDFs into EPUB and KEPUB books for your e-reader.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then read the result side by side with the original. Your library, edits, and exports stay local.
+
+![Iqra library with PDF import and the built-in sample book](docs/iqra.png)
+
+- **Convert** selectable text, scanned pages, and illustrated books. Automatic mode reflows text and preserves difficult layouts as images.
+- **Review** the chapter list, compare pages, and correct text in the browser. Try the paper, sepia, and night themes.
+- **Personalize** the cover, title, author, and reading style. Choose a PDF page, upload an image, or look for a cover online.
+- **Export** EPUB, KEPUB, or both. Iqra checks the files and saves your project so you can revise it later.
+
+## Quick start
+
+Use Python 3.9–3.13, Node.js 20.19+ or 22.12+, npm, and curl. From the repository directory, run the setup script once.
+
+```sh
+./setup.sh
+```
+
+On macOS, double-click `start.command` in Finder or run `./start.command`. On Linux, start the local server with the following command.
+
+```sh
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8787
+```
+
+Open [Iqra in your browser](http://127.0.0.1:8787). Choose **Try a sample book** to explore without a PDF. Keep the terminal open while using Iqra and press `Ctrl+C` to stop it.
+
+<details>
+<summary>Manual setup and conversion tools</summary>
+
+To choose a specific Python interpreter, replace `python3` in the first command with its path.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
+.venv/bin/python scripts/bootstrap_tools.py --with-validation
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Setup downloads the dependencies and conversion tools to the project directory. This includes a local Java runtime when needed for validation. After setup, conversion and metadata detection work offline. Online cover searches are optional.
+
+- **PyMuPDF** for PDF extraction, page rendering, and Tesseract OCR integration.
+- **Tesseract English data** for recognizing scanned text; no separate Tesseract executable is required by the bundled PDF engine.
+- **[kepubify 4.0.4](https://github.com/pgaskin/kepubify/releases/tag/v4.0.4)** for the actual KEPUB transformation, including its required reading-position spans.
+- **[EPUBCheck 5.4.0](https://github.com/w3c/epubcheck/releases/tag/v5.4.0)** for EPUB standards validation, plus structural checks for archive contents, XML, navigation, and internal references.
+
+Without EPUBCheck installed, exports receive structural checks only; the report states which engine ran. Without kepubify, EPUB export remains available and KEPUB export explains the missing tool.
+
+</details>
+
+## Make a book
+
+1. Drop a PDF into the library, or try *The Moonlight Post Office*, an original short story about a squirrel delivering a letter to the moon.
+2. Wait for Iqra to extract the content and prepare both ebook formats. Read a few pages in the preview; title, author, chapters, and ordinary page cleanup are handled automatically.
+3. Open **Export book** to choose EPUB, KEPUB, or both formats. The **Download KEPUB** shortcut downloads the KEPUB file directly. Editing remains optional; changed content can be saved and exported again.
+
+![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)
+
+The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or swipes. Text size, typeface, margins, line spacing, and paper/sepia/night themes are adjustable. It saves your reading position in this browser and keeps a text anchor when repaginating. Reader controls change the preview; your e-reader supplies its own reading controls. **Compare PDF** keeps the original source available.
+
+Reprocessing rebuilds the content and downloads from the original PDF. Metadata you edited is retained; chapter/text edits are replaced, so reprocess before detailed editing.
+
+**EPUB** is widely supported by e-readers and reading apps. **KEPUB** is for compatible devices. Iqra uses kepubify to produce the `.kepub.epub` file.
+
+Check your e-reader's supported formats and transfer instructions before sending a book. If the device supports USB transfer, connect it, copy the compatible file into its library, then safely eject the drive. Keep the full `.kepub.epub` extension when transferring KEPUB. Check a few chapters on your device; a desktop preview cannot reproduce every firmware or screen behavior.
+
+## Title, author, and cover suggestions
+
+New imports detect the title and author from usable embedded PDF metadata and printed page content. Detection checks the opening pages first, then continues through later pages when details are still missing; it is not limited to the first three pages. Generic document labels are ignored where possible. Detection can use local OCR for scanned or outlined text when the selected language data is installed. Each suggestion includes its source, confidence, and source page when applicable. An editor credit is labelled as an editor rather than presented as proven authorship. This is evidence-based inference, so review the result: the author stays empty when no convincing author information is found.
+
+For books already in your library, **Detect from PDF** starts a local background search of the original source. Book details shows the current stage and number of pages checked; you can leave the tab and return while it continues. The result reports how far the search reached and whether it found both fields, reached the end, or stopped early. It does not replace your saved title, author, text, or chapters. Apply the suggestions you want, then save your book details. Reprocessing preserves metadata you have edited.
+
+Very slow scans can stop at a time limit, and OCR can miss unusual lettering or damaged pages. The reported page count makes an incomplete search visible. If the app stops during a search, reopen it and select **Detect from PDF** to try again. You can edit book details while the search runs; rebuilding, exporting, and deleting wait until it finishes.
+
+Online covers are optional and requested explicitly from **Book details → Choose a cover**. Search Open Library, then choose an edition. If a strict query has no matches, Iqra retries the main title without the author automatically. Results can refer to a different edition; a cover suggestion is not proof of an exact edition match. No result or a network failure leaves your existing cover intact.
+
+Only the search fields and cover requests go to [Open Library](https://openlibrary.org/dev/docs/api/search); the PDF and extracted pages are never uploaded. Iqra caches searches and downloaded images, saves the selected cover locally, and embeds it in both EPUB and KEPUB exports. The selection survives reprocessing. You can restore the selected PDF cover page, or no cover when the cover-page setting is empty. Selecting or restoring a cover invalidates older exports; export again to include the new selection.
+
+**Google Images** opens a search in a new browser tab. Save an image you want, then use **Upload cover** to add a JPG, PNG, or WebP image up to 8 MB. Uploaded images stay local, are normalized to JPEG, survive rebuilding, and are included in both ebooks. Source links remain visible for catalog covers.
+
+Google Images receives the title and author in the search link only when you open it. The app does not scrape image results or require a search account for local conversion. Previously saved cover images remain available locally.
+
+## Conversion modes
+
+| Mode | Best for | Behavior |
+| --- | --- | --- |
+| Automatic | Mixed books and general use | Reflows text; preserves detected difficult pages as images and reports them. |
+| Reflow | Novels and mostly text documents | Prioritizes adjustable text, paragraph cleanup, and detected chapters. Complex content may need correction. |
+| Preserve layout | Comics, illustrated books, diagrams, or difficult scans | Places rendered page images into the ebook so the page appearance survives. Text in those images cannot resize, search, or use the dictionary. |
+
+Preserve-layout output is an EPUB containing page images, not a specialist fixed-layout or comic-panel format. Automatic mode uses conservative heuristics, not a guarantee that every difficult page is detected. Always inspect the quality notes and a representative selection of pages.
+
+## Scans and languages
+
+English OCR data is included in the default setup. Text already embedded in a PDF is extracted without OCR. Install additional OCR languages when needed:
+
+```sh
+.venv/bin/python scripts/bootstrap_tools.py --languages eng,msa,chi_sim,chi_tra
+```
+
+Use [Tesseract language codes](https://github.com/tesseract-ocr/tessdata_fast), for example `eng` (English), `msa` (Malay), `chi_sim` (Simplified Chinese), or `chi_tra` (Traditional Chinese). Select the matching installed language in the app, or use combined codes such as `eng+msa` where supported. The book's metadata language uses a separate language tag such as `en`, `ms`, or `zh-Hans`.
+
+OCR is slower than text extraction and can misread punctuation, names, and similar-looking characters. Missing OCR models or unsuccessful recognition produce page-image fallbacks and warnings instead of silently discarding the page. Low-resolution, skewed, handwritten, mixed-script, and unusually formatted scans may need preserve-layout mode or manual correction. Right-to-left reading order and vertical writing are not independently validated.
+
+## What “book quality” means here
+
+Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation, restrained typography, and preserved emphasis where detected. Font sizes remain relative so readers can adjust them on the device. Printed contents with recoverable structure become selectable rows; verified PDF destinations become links in both exports and the preview. Recognized indexes keep individual entries and subentry indentation. It never invents missing prose.
+
+A PDF contains printed positions rather than the original book structure. Headers, paragraph boundaries, columns, line-end hyphens, and chapter headings therefore require inference. Tables, equations, footnotes, hyperlinks, complex illustrations, and scan artwork may need manual review or layout preservation. Footnote text can be retained, but interactive footnote linking is not reconstructed. Images receive generic page-based descriptions that can be edited; this is not an accessibility certification.
+
+No converter can promise a publisher-quality, fully reflowable result for every PDF without editorial review. EPUBCheck verifies format conformance; it does not verify reading order, OCR accuracy, visual quality, or fidelity to the source.
+
+## Storage and limits
+
+- Files and edits live in `.data/books/`, including the source PDF, extracted assets, project JSON, and exports.
+- The library survives app restarts. Deleting a book in the app removes its local project files; downloaded copies are separate.
+- Uploads are limited to 100 MiB and 1,500 pages. Split larger books before importing.
+- Password-protected and encrypted PDFs are rejected. Export an unprotected copy from the authorized source application first.
+- Page range and cover selection refer to PDF page numbers, starting from 1.
+- Source previews use reduced-resolution images. Preserved export pages use higher-resolution images capped at 1,800 pixels on the longest side; very fine print may need zooming.
+- Conversion jobs run locally and can take time for large scans. This is a local desktop-style service, not a multi-user hosted deployment.
+
+Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and `frontend/node_modules/` can be rebuilt from the setup instructions. Additional configuration: `IQRA_DATA_DIR` changes the project-data location (`FOLIO_DATA_DIR` remains supported for existing setups), `TESSDATA_PREFIX` points to alternative OCR language data, `EPUBCHECK_JAR` selects a validator JAR, and `JAVA_HOME` selects a Java runtime.
+
+## Development and verification
+
+The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the 55 contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include paper, sepia, and night reading themes, text, controls, and focus indicators.
+
+The [اقرأ logo](frontend/public/iqra-wordmark.svg) uses outlined [Amiri Bold](https://github.com/aliftype/amiri) lettering with custom spacing for the vowel marks. The footer, reader frame, and browser icon use a simpler version for small sizes. The artwork works offline without a font download. To regenerate the SVGs and inline paths, run `.venv/bin/python scripts/build_wordmark.py /path/to/Amiri-Bold.ttf`. The [Amiri license](frontend/public/licenses/amiri-OFL.txt) ships with the app.
+
+The sample book waves once when it comes into view. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to turn off these effects and interface transitions. The [motion styles](frontend/src/motion.css) apply only to the app and have no effect on exported ebooks.
+
+Run the backend and frontend separately for development:
+
+```sh
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8787
+```
+
+In a second terminal:
+
+```sh
+npm --prefix frontend run dev
+```
+
+The frontend development server proxies `/api` to the backend. A production frontend build is served directly by FastAPI at port 8787.
+
+```sh
+.venv/bin/python -m pytest -q tests
+npm --prefix frontend run build
+```
+
+With Iqra running, use `npm --prefix frontend run test:browser` for browser checks. The tests use Google Chrome on macOS when available. Otherwise install Chromium with `cd frontend && npx playwright install chromium`. The browser tests create temporary projects in the running library and write screenshots to `test-results/`.
+
+The tests cover text and image retention, running headers, selected page ranges, real raster OCR, image fallbacks, layout-preserving export, protected-PDF rejection, metadata/navigation, escaped edits, missing image failures, EPUBCheck conformance, and actual KEPUB transformation with text preservation. OCR, KEPUB, and EPUBCheck tests explicitly skip when the relevant local tools are absent.
+
+Metadata and cover tests also check printed/OCR title and author suggestions, preservation of edited details, catalog errors and caching, selected cover persistence through rebuilding, exact cover-image inclusion in both exports, and restoring the PDF cover. Browser discovery tests use controlled catalog responses; a separate live Open Library lookup and export check is recorded in the validation report.
+
+Progressive metadata tests use original synthetic PDFs with title/author evidence on page 12 and a missing-author case that must reach the final page. API tests also cover scan progress, interrupted searches, concurrent edits, conflicting jobs, and fresh results after reprocessing. Browser tests check progress after a reload, explicit application, incomplete or failed searches, and the distinction between an author and an editor credit.
+
+See [the validation report](docs/VALIDATION.md) for a real 77-page illustrated-book audit, measured text retention, and remaining editorial limitations.
+
+The implementation is split between `backend/extract.py` (PDF interpretation), `backend/epub.py` (packaging and validation), the FastAPI service, and `frontend/` (React/TypeScript studio). `CONTRACT.md` records the API and document model.
+
+Third-party tools retain their own licenses. In particular, review [PyMuPDF's AGPL/commercial licensing](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright) before redistributing Iqra or operating it as a service.

@@ -1,0 +1,68 @@
+# Iqra implementation contract
+
+Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk storage in `.data/books/{id}`. No cloud calls for conversion.
+
+## Document JSON
+
+Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, cover?}`.
+status: `queued | processing | ready | exporting | error`.
+metadata: `{title, author, language, description}`.
+settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'eng', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
+mode: `auto | reflow | facsimile`. ocr: `auto | always | off`.
+stats: `{pages, total_pages, words, chapters, images, ocr_pages, preserved_pages, blank_pages?}`. pages counts selected pages; total_pages counts the original PDF pages. blank_pages counts omitted pages containing no reading content. Source-page controls use the selected absolute page range.
+warnings: `[{code, message, pages:number[], severity:'info'|'warning'}]`.
+chapters: `[{id, title, source_page, blocks:Block[]}]`.
+Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|'index-entry', text, source_page, level?, page_label?, target_page?, src?, alt?, image_role?, runs?:[{text,bold?,italic?,superscript?}]}`. src is an asset basename, never a filesystem path. Headings levels 1-6. Text is plain text, not HTML. For image blocks `text` may be empty. Optional `image_role:'publisher-mark'` identifies an original publisher-logo crop and is valid only on an image; preview and exports render it compactly, without treating its lettering as a heading. Pages are 1-based. Contents entries keep the printed folio in `page_label`; `target_page` is set only for a verified internal PDF destination. Export and preview link only to destinations present in the extracted book; missing destinations remain plain text. Index entries use `level` for source indentation and preserve their printed references without guessing hyperlinks.
+exports: `{epub?:string, kepub?:string}` download URLs.
+validation: `{status:'not_run'|'passed'|'failed', engine:string, messages:string[]}`.
+
+## Extraction module (backend/extract.py)
+
+`extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None) -> dict` returning `{metadata, stats, warnings, chapters}`.
+Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.jpg` source previews. OCR uses `.tools/tessdata` from project root; `TESSDATA_PREFIX` may override. Write progress JSON `{progress:int,stage:str}` atomically to progress_path when given. Reject encrypted/password PDFs clearly; do not remove protections. Maximum PDF page count 1500. Render image fallbacks capped at 1800px longest side. Use UUID/string-safe IDs. Metadata title may fall back to filename stem. Errors raise ValueError with a useful message. Can use PyMuPDF (import pymupdf or fitz), Pillow, stdlib.
+
+## API
+
+- GET /api/health => `{status:'ok', kepubify:bool, ocr:bool, ocr_languages:string[], epubcheck:bool}`
+- GET /api/books => Book[] (chapters omitted for list)
+- POST /api/books multipart `file` PDF, optional `settings` JSON => Book (202), extraction and automatic export start
+- POST /api/demo => Book (202), generated original sample PDF; extraction and automatic export start
+- GET /api/books/{id} => full Book; poll while queued/processing/exporting
+- PUT /api/books/{id} JSON `{metadata?,settings?,chapters?}` => Book, saves edits; invalidates exports
+- POST /api/books/{id}/reprocess JSON `{settings: {...}}` => Book (202); replaces extracted chapters, retains edited metadata and custom cover, regenerates downloads automatically
+- POST /api/books/{id}/export JSON `{format:'epub'|'kepub'|'both'}` => Book (202), updates exports when ready
+- DELETE /api/books/{id} => 204; reject busy books
+- GET /api/books/{id}/assets/{filename} => image asset
+- GET /api/books/{id}/source => PDF
+- GET /api/books/{id}/download/{format} => attachment
+
+Imports, demo creation, and reprocessing transition through extraction to `exporting` before becoming `ready`. Automatic export prepares EPUB and KEPUB when kepubify is installed, or EPUB alone otherwise. The result includes fresh download URLs and validation. Saving edits or changing a cover invalidates existing downloads; those actions do not automatically regenerate them. The explicit export endpoint saves the next edition.
+
+Errors use `{detail:string}`. PDF upload limit 100 MiB. Frontend /api proxy to localhost:8787. Production FastAPI serves frontend/dist. Bind loopback only.
+
+Iqra uses an Arabic-only اقرأ SVG logo, serif headings, and responsive layouts with ivory, mist blue, deep blue, and apricot. Use “e-reader” in device instructions and label downloads by format (EPUB or KEPUB).
+
+## Metadata and cover discovery additions
+
+`Book.metadata_detection` (optional on existing projects): `{title:DetectedField,author:DetectedField,search?:MetadataSearch}`. `DetectedField` is `{value:string,source:'pdf_metadata'|'page_text'|'ocr'|'filename'|'none',confidence:'high'|'medium'|'low',page?:number,evidence?:string,role?:'editor'}`. Editor credits are explicitly labelled in the UI. Initial import applies detected values automatically; reprocessing preserves user-edited metadata. Do not guess an author without evidence.
+
+`MetadataSearch` is `{pages_scanned:number,total_pages:number,complete:boolean,stop_reason:'found'|'end'|'budget',message?:string}`. Detection continues through later pages until credible details are found, the document ends, or the 180-second processing budget is reached. It uses local OCR when enabled and needed, including outlined text with readable marginal text.
+
+`MetadataScan` is `{status:'idle'|'queued'|'processing'|'ready'|'error',stage:string,progress:number,pages_scanned:number,total_pages:number,result?:MetadataDetection,error?:string}`. Scan state is durable in `metadata-scan.json`, progress in `metadata-scan-progress.json`. Interrupted scans are marked as errors on restart. Scanning allows ordinary edits and preserves metadata, chapters, settings, and exports. Deletion, reprocessing, and exporting return 409 while a scan is active.
+
+`Book.cover` (optional on legacy books): `{source:'pdf'|'openlibrary'|'upload'|'none',page?:number,cover_id?:number,candidate_id?:string,filename?:string,title?:string,author?:string,source_url?:string}`. `cover_id` is an Open Library numeric ID; new `candidate_id` values are `openlibrary:{cover_id}`. Uploaded covers have a sanitized filename. Selected pixels are served from `assets/cover.jpg`; custom covers are also retained as `custom-cover.jpg`, with the PDF cover backed up separately. Catalog and uploaded covers survive reprocessing even when `settings.cover_page` is null. Legacy `source:'google'` and its old candidate ID remain readable solely to reuse existing local pixels; no new requests or selections for that provider are supported. PDF originals remain unchanged.
+
+- POST `/api/books/{id}/metadata-scan` => `MetadataScan` (202). Starts an isolated background scan or returns the active scan. Does not change the main book status.
+- GET `/api/books/{id}/metadata-scan` => `MetadataScan`. Returns `idle` when no scan exists. Frontend polls active scans and resumes polling when the tab reopens.
+- POST `/api/books/{id}/detect-metadata` => `MetadataDetection`. Synchronous compatibility endpoint using the same detector. Returns suggestions without changing saved metadata/chapters. Frontend applies suggested values to draft when requested and saves normally.
+- POST `/api/books/{id}/cover-search` JSON `{title:string,author?:string}` => `{provider:'Open Library',candidates:CoverCandidate[],message?:string}`. Explicit user action only; opening the picker makes no catalog request. Zero results trigger a retry using the main title before `:` without the author; network/provider errors return the normal API error response and are not retried this way. Only query text and fixed catalog parameters are sent; no PDF content is uploaded. Identical successful queries are cached per book for six hours. Search cache version 3 rejects older caches so removed-provider results cannot be returned or selected; this does not delete saved cover pixels.
+- GET `/api/books/{id}/cover-candidates/{candidate_id}` => JPEG preview. URL-encode the candidate ID, for example `openlibrary%3A42`. Numeric Open Library IDs remain accepted. Only candidates in this book's current version-3 search cache can be fetched.
+- POST `/api/books/{id}/cover` JSON `{candidate_id:string}` or legacy `{cover_id:number}` => full updated Book. Supply exactly one ID. Downloads the selected cover, saves locally, and invalidates exports. Saved metadata, chapters, and settings stay unchanged.
+- POST `/api/books/{id}/cover/upload` multipart `file` => full updated Book. Accepts JPG, PNG, or WebP up to 8 MiB. Validates actual image content and dimensions, applies orientation, flattens transparency onto white, and stores an RGB JPEG capped at 1800 × 2400 pixels. Upload is local, preserves metadata/chapters/settings, and invalidates exports. No external image URL import is accepted.
+- POST `/api/books/{id}/cover/reset` => full updated Book. Restore selected PDF page (or no cover if cover_page is null), invalidate exports.
+
+`CoverCandidate` is `{candidate_id:string,source:'openlibrary',provider:'Open Library',cover_id:number,title:string,author:string,year:number|null,source_url:string,thumbnail_url:string}`. Thumbnails use local API paths. Source links point to Open Library work records. A response message explains a broader fallback query or no matches.
+
+Catalog image requests use fixed Open Library HTTPS endpoints with validated IDs and restricted redirects. Images are bounded to 8 MiB and 24 million pixels before normalization. The **Google Images** button opens an encoded title/author search in a new tab; it does not scrape image results. Users can save an image and add it through the local upload endpoint. No Google catalog API or API-key configuration is used.
+
+Cover selection/upload/reset must preserve unsaved draft metadata, typography, and chapter edits in the UI (merge only cover+updated_at+exports+validation+error into matching book state). Detect-metadata must not overwrite edited title/author without an explicit apply action. Searches show loading, no-results, and network failures; the editable query defaults to the current draft title/author. Privacy copy distinguishes local PDF conversion and image upload from optional catalog lookups and external Google Images navigation.

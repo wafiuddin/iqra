@@ -1,0 +1,493 @@
+{
+  "standard": "WCAG 2.2, linearized sRGB relative luminance",
+  "formula": "(max(L1,L2)+0.05)/(min(L1,L2)+0.05)",
+  "command": "node frontend/scripts/audit-palette.mjs",
+  "palette": {
+    "canvas": "#FBF8F2",
+    "surface": "#FFFDFA",
+    "brand-soft": "#DDEAF0",
+    "brand-tint": "#EFF5F7",
+    "ink": "#243B4B",
+    "muted": "#465B68",
+    "primary": "#264F68",
+    "accent": "#88441F",
+    "accent-soft": "#F2C8A5",
+    "accent-tint": "#FCF0E3",
+    "brand-active": "#C7DCE7",
+    "line": "#CCD9DE",
+    "control-border": "#607681",
+    "white": "#FFFFFF"
+  },
+  "reader": {
+    "paper": {
+      "background": "#FFFDF5",
+      "body": "#283743",
+      "secondary": "#56616B"
+    },
+    "sepia": {
+      "background": "#F0E3C9",
+      "body": "#3C3328",
+      "secondary": "#655644"
+    },
+    "night": {
+      "background": "#202E3A",
+      "body": "#F1F5F7",
+      "secondary": "#BDCED8"
+    }
+  },
+  "scope": "Computed from current CSS tokens. Checks opaque text, controls, and focus colors on all defined surfaces. Decorative separators, shadows, artwork, and disabled controls are excluded. Browser checks verify representative composed UI states separately.",
+  "design": {
+    "distribution": "60% warm ivory canvas, 30% mist-blue panels, 10% deep-blue and apricot emphasis; an intended visual balance, not a measured pixel ratio.",
+    "branding": "Outlined Arabic SVG: 118×88 desktop, 72×56 at widths up to 1000px; 37×30 on the reader bezel.",
+    "browserReview": [
+      "Library and studio at 1440px and 390px",
+      "Arabic wordmark fits without clipping or a Latin companion label",
+      "Keyboard focus remains visible on controls and all three reading themes",
+      "Cover modal, conversion states, and primary button hover retain readable contrast",
+      "Reader publisher artwork remains compact and between the author credit and publication details"
+    ]
+  },
+  "checks": [
+    {
+      "foreground": "ink",
+      "background": "canvas",
+      "ratio": 10.993,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "canvas",
+      "ratio": 6.7,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "canvas",
+      "ratio": 8.252,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "canvas",
+      "ratio": 6.847,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "canvas",
+      "ratio": 4.497,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "canvas",
+      "ratio": 8.252,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "surface",
+      "ratio": 11.476,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "surface",
+      "ratio": 6.995,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "surface",
+      "ratio": 8.615,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "surface",
+      "ratio": 7.148,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "surface",
+      "ratio": 4.694,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "surface",
+      "ratio": 8.615,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "brand-soft",
+      "ratio": 9.489,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "brand-soft",
+      "ratio": 5.784,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-soft",
+      "ratio": 7.124,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "brand-soft",
+      "ratio": 5.91,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "brand-soft",
+      "ratio": 3.882,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-soft",
+      "ratio": 7.124,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "brand-tint",
+      "ratio": 10.584,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "brand-tint",
+      "ratio": 6.451,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-tint",
+      "ratio": 7.945,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "brand-tint",
+      "ratio": 6.592,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "brand-tint",
+      "ratio": 4.329,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-tint",
+      "ratio": 7.945,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "brand-active",
+      "ratio": 8.223,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "brand-active",
+      "ratio": 5.012,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-active",
+      "ratio": 6.173,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "brand-active",
+      "ratio": 5.122,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "brand-active",
+      "ratio": 3.364,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "brand-active",
+      "ratio": 6.173,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "accent-soft",
+      "ratio": 7.536,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "accent-soft",
+      "ratio": 4.593,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "accent-soft",
+      "ratio": 5.657,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "accent-soft",
+      "ratio": 4.693,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "accent-soft",
+      "ratio": 3.082,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "accent-soft",
+      "ratio": 5.657,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "accent-tint",
+      "ratio": 10.383,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "accent-tint",
+      "ratio": 6.329,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "accent-tint",
+      "ratio": 7.795,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "accent",
+      "background": "accent-tint",
+      "ratio": 6.467,
+      "minimum": 4.5,
+      "purpose": "Normal text",
+      "passes": true
+    },
+    {
+      "foreground": "control-border",
+      "background": "accent-tint",
+      "ratio": 4.247,
+      "minimum": 3,
+      "purpose": "Control boundary",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "accent-tint",
+      "ratio": 7.795,
+      "minimum": 3,
+      "purpose": "Keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "white",
+      "background": "primary",
+      "ratio": 8.747,
+      "minimum": 4.5,
+      "purpose": "Primary button text",
+      "passes": true
+    },
+    {
+      "foreground": "white",
+      "background": "primary-hover",
+      "ratio": 11.234,
+      "minimum": 4.5,
+      "purpose": "Primary button hover text",
+      "passes": true
+    },
+    {
+      "foreground": "error",
+      "background": "accent-tint",
+      "ratio": 6.432,
+      "minimum": 4.5,
+      "purpose": "Discovery error text",
+      "passes": true
+    },
+    {
+      "foreground": "bezel-text",
+      "background": "reader-shell",
+      "ratio": 10.219,
+      "minimum": 4.5,
+      "purpose": "Reader branding",
+      "passes": true
+    },
+    {
+      "foreground": "paper-body",
+      "background": "paper",
+      "ratio": 12.004,
+      "minimum": 7,
+      "purpose": "Reading text",
+      "passes": true
+    },
+    {
+      "foreground": "paper-secondary",
+      "background": "paper",
+      "ratio": 6.215,
+      "minimum": 4.5,
+      "purpose": "Running head and footer",
+      "passes": true
+    },
+    {
+      "foreground": "paper-secondary",
+      "background": "paper",
+      "ratio": 6.215,
+      "minimum": 3,
+      "purpose": "Reader keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "sepia-body",
+      "background": "sepia",
+      "ratio": 9.748,
+      "minimum": 7,
+      "purpose": "Reading text",
+      "passes": true
+    },
+    {
+      "foreground": "sepia-secondary",
+      "background": "sepia",
+      "ratio": 5.572,
+      "minimum": 4.5,
+      "purpose": "Running head and footer",
+      "passes": true
+    },
+    {
+      "foreground": "sepia-secondary",
+      "background": "sepia",
+      "ratio": 5.572,
+      "minimum": 3,
+      "purpose": "Reader keyboard focus indicator",
+      "passes": true
+    },
+    {
+      "foreground": "night-body",
+      "background": "night",
+      "ratio": 12.651,
+      "minimum": 7,
+      "purpose": "Reading text",
+      "passes": true
+    },
+    {
+      "foreground": "night-secondary",
+      "background": "night",
+      "ratio": 8.58,
+      "minimum": 4.5,
+      "purpose": "Running head and footer",
+      "passes": true
+    },
+    {
+      "foreground": "night-secondary",
+      "background": "night",
+      "ratio": 8.58,
+      "minimum": 3,
+      "purpose": "Reader keyboard focus indicator",
+      "passes": true
+    }
+  ],
+  "all_pass": true
+}

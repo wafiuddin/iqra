@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Settings2, X } from 'lucide-react';
+import type { Block, Book } from './types';
+import './reader.css';
+import IqraLogo from './IqraLogo';
+
+type Anchor = { chapterId: string; blockId: string; offset: number };
+type Preferences = { fontSize: number; margin: number; lineHeight: number; font: 'serif' | 'sans-serif'; theme: 'paper' | 'sepia' | 'night' };
+const initialPreferences: Preferences = { fontSize: 19, margin: 28, lineHeight: 1.6, font: 'serif', theme: 'paper' };
+function readJSON(key: string) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+function remember(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Reading still works if browser storage is unavailable. */ } }
+export function savedChapter(book: Book): number {
+  const saved = readJSON(`iqra-reading-${book.id}`) as Anchor | null;
+  return Math.max(0, book.chapters?.findIndex(c => c.id === saved?.chapterId) ?? 0);
+}
+function savedPreferences(): Preferences {
+  const saved = readJSON('iqra-reader-preferences') || {};
+  return { fontSize: Math.max(14, Math.min(32, Number(saved.fontSize) || 19)), margin: Math.max(12, Math.min(52, Number(saved.margin) || 28)), lineHeight: Math.max(1.3, Math.min(2, Number(saved.lineHeight) || 1.6)), font: saved.font === 'sans-serif' ? 'sans-serif' : 'serif', theme: ['paper', 'sepia', 'night'].includes(saved.theme) ? saved.theme : 'paper' };
+}
+function textNodes(element: Element): Text[] {
+  const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); const nodes: Text[] = [];
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.textContent?.length) nodes.push(node as Text);
+  return nodes;
+}
+function pointRange(node: Text, offset: number) {
+  const range = document.createRange(); const start = Math.min(Math.max(0, offset), Math.max(0, node.length - 1));
+  range.setStart(node, start); range.setEnd(node, Math.min(node.length, start + 1)); return range;
+}
+
+export default function ReaderPreview({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget }: { book: Book; chapterIndex: number; onChapterChange: (index: number) => void; onNavigatePage: (page: number) => void; sourceTarget?: { page: number; request: number } }) {
+  const chapter = book.chapters?.[chapterIndex];
+  const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [turn, setTurn] = useState<{ id: number; side: 'left' | 'right' }>();
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [measured, setMeasured] = useState(false);
+  const [contentsReturn, setContentsReturn] = useState<{ chapterIndex: number; anchor: Anchor } | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef(0);
+  const previousChapter = useRef('');
+  const targetEdge = useRef<'first' | 'last' | null>(null);
+  const anchorRef = useRef<Anchor | null>(readJSON(`iqra-reading-${book.id}`));
+  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const restoreTimer = useRef(0);
+  const rtl = /^(ar|fa|he|ur)(-|$)/i.test(book.metadata.language);
+
+  // CSS columns paginate the rendered text, including inline emphasis and images.
+  // Anchors store a character offset rather than a page number, so resizing keeps your place.
+  const columnForRect = useCallback((rect: DOMRect) => {
+    const view = viewportRef.current; if (!view || !view.clientWidth) return 0;
+    return Math.max(0, Math.floor((rect.left - view.getBoundingClientRect().left + pageRef.current * view.clientWidth + 1) / view.clientWidth));
+  }, []);
+  const captureAnchor = useCallback(() => {
+    const content = contentRef.current; if (!content || !chapter) return;
+    for (const block of content.querySelectorAll<HTMLElement>('[data-block-id]')) {
+      let preceding = 0;
+      const nodes = textNodes(block);
+      for (const node of nodes) {
+        const last = pointRange(node, node.length - 1).getBoundingClientRect();
+        if (columnForRect(last) < pageRef.current) { preceding += node.length; continue; }
+        let lo = 0, hi = Math.max(0, node.length - 1);
+        while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (columnForRect(pointRange(node, mid).getBoundingClientRect()) < pageRef.current) lo = mid + 1; else hi = mid; }
+        anchorRef.current = { chapterId: chapter.id, blockId: block.dataset.blockId!, offset: preceding + lo };
+        remember(`iqra-reading-${book.id}`, anchorRef.current); return;
+      }
+      if (!nodes.length && columnForRect(block.getBoundingClientRect()) >= pageRef.current) {
+        anchorRef.current = { chapterId: chapter.id, blockId: block.dataset.blockId!, offset: 0 };
+        remember(`iqra-reading-${book.id}`, anchorRef.current); return;
+      }
+    }
+  }, [book.id, chapter, columnForRect]);
+
+  const paginate = useCallback(() => {
+    const content = contentRef.current, view = viewportRef.current;
+    if (!content || !view || !view.clientWidth || !chapter) return;
+    const count = Math.max(1, Math.round(content.scrollWidth / view.clientWidth));
+    let target = 0;
+    let restoredAnchor = false;
+    const isNewChapter = previousChapter.current !== chapter.id;
+    if (isNewChapter && targetEdge.current) { target = targetEdge.current === 'last' ? count - 1 : 0; targetEdge.current = null; anchorRef.current = null; }
+    else if (anchorRef.current?.chapterId === chapter.id) {
+      const anchor = anchorRef.current;
+      const block = Array.from(content.querySelectorAll<HTMLElement>('[data-block-id]')).find(element => element.dataset.blockId === anchor.blockId);
+      if (block) {
+        restoredAnchor = true;
+        let remaining = anchor.offset; const nodes = textNodes(block); let rect = block.getBoundingClientRect();
+        for (let i = 0; i < nodes.length; i++) { const node = nodes[i]; if (remaining < node.length || i === nodes.length - 1) { rect = pointRange(node, remaining).getBoundingClientRect(); break; } remaining -= node.length; }
+        target = columnForRect(rect);
+      }
+    } else if (!isNewChapter) target = pageRef.current;
+    previousChapter.current = chapter.id;
+    target = Math.max(0, Math.min(count - 1, target));
+    pageRef.current = target; content.style.transform = `translateX(${-target * view.clientWidth}px)`;
+    setPages(count); setPage(target); setMeasured(true);
+    window.cancelAnimationFrame(restoreTimer.current);
+    if (!restoredAnchor) restoreTimer.current = window.requestAnimationFrame(captureAnchor);
+  }, [chapter, columnForRect, captureAnchor]);
+
+  useLayoutEffect(() => {
+    const view = viewportRef.current; if (!view) return;
+    const observer = new ResizeObserver(() => { setDimensions({ width: view.clientWidth, height: view.clientHeight }); });
+    observer.observe(view); return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (!sourceTarget || !chapter) return;
+    const target = chapter.blocks.find(block => block.source_page >= sourceTarget.page) || chapter.blocks[chapter.blocks.length - 1];
+    if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
+  }, [sourceTarget?.request]);
+  useLayoutEffect(() => {
+    setMeasured(false); paginate();
+    let live = true;
+    void document.fonts.ready.then(() => { if (live) paginate(); });
+    return () => { live = false; window.cancelAnimationFrame(restoreTimer.current); };
+  }, [dimensions, preferences, chapter, paginate]);
+  useEffect(() => { remember('iqra-reader-preferences', preferences); }, [preferences]);
+  const goToPage = useCallback((target: number) => {
+    const value = Math.max(0, Math.min(pages - 1, target)); pageRef.current = value; setPage(value);
+    if (contentRef.current && viewportRef.current) contentRef.current.style.transform = `translateX(${-value * viewportRef.current.clientWidth}px)`;
+    captureAnchor();
+  }, [pages, captureAnchor]);
+  const turnPage = useCallback((direction: 1 | -1) => {
+    const target = page + direction;
+    if (target >= 0 && target < pages) {
+      goToPage(target);
+    } else {
+      const nextChapter = chapterIndex + direction;
+      if (nextChapter < 0 || nextChapter >= (book.chapters?.length ?? 0)) return;
+      targetEdge.current = direction === 1 ? 'first' : 'last';
+      onChapterChange(nextChapter);
+    }
+    // Only explicit turns get a shadow. Never animate the columns used for measuring text.
+    const side = (direction === 1) !== rtl ? 'right' : 'left';
+    setTurn(last => ({ id: (last?.id ?? 0) + 1, side }));
+  }, [page, pages, goToPage, chapterIndex, book.chapters?.length, onChapterChange, rtl]);
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.querySelector('[aria-modal="true"]') || settingsOpen) return;
+      const target = event.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') || event.key === 'PageDown') { event.preventDefault(); turnPage(1); }
+      if (event.key === (rtl ? 'ArrowRight' : 'ArrowLeft') || event.key === 'PageUp') { event.preventDefault(); turnPage(-1); }
+    };
+    document.addEventListener('keydown', handleKey); return () => document.removeEventListener('keydown', handleKey);
+  }, [turnPage, rtl, settingsOpen]);
+  const changePreferences = (patch: Partial<Preferences>) => { setPreferences(current => ({ ...current, ...patch })); };
+  const followContents = (target: number) => {
+    captureAnchor();
+    if (anchorRef.current) setContentsReturn({ chapterIndex, anchor: { ...anchorRef.current } });
+    onNavigatePage(target);
+    viewportRef.current?.focus({ preventScroll: true });
+  };
+  const returnToContents = () => {
+    if (!contentsReturn) return;
+    anchorRef.current = contentsReturn.anchor; targetEdge.current = null;
+    remember(`iqra-reading-${book.id}`, contentsReturn.anchor);
+    if (contentsReturn.chapterIndex === chapterIndex) paginate(); else onChapterChange(contentsReturn.chapterIndex);
+    setContentsReturn(null); viewportRef.current?.focus({ preventScroll: true });
+  };
+  if (!chapter) return <div className="no-content">No reading content yet.</div>;
+  const atStart = chapterIndex === 0 && page === 0;
+  const atEnd = chapterIndex === (book.chapters?.length || 1) - 1 && page === pages - 1;
+
+  return <div className="iqra-reader" aria-label="Paginated ebook reader">
+    {contentsReturn && <button className="reader-return" onClick={returnToContents}><ArrowLeft size={14}/>Back to contents</button>}
+    <div className="reading-toolbar"><span><span className="reading-dot"/>Reading preview</span><button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
+    {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
+    <div className={`ereader-shell reader-theme-${preferences.theme}`}>
+      <div className="ereader-display" style={{ '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment, '--reading-font': preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif' } as CSSProperties}>
+        <div className="ereader-running-head" title={chapter.title}>{chapter.title}</div>
+        <div className="ereader-viewport" ref={viewportRef} tabIndex={0} aria-label={`Chapter ${chapterIndex + 1}, page ${page + 1} of ${pages}. Use arrow keys to turn pages.`} onPointerDown={e => { gesture.current = (e.target as HTMLElement).closest('a, button') ? null : { x: e.clientX, y: e.clientY }; }} onPointerUp={e => {
+          if (!gesture.current || !window.getSelection()?.isCollapsed) return;
+          const dx = e.clientX - gesture.current.x, dy = e.clientY - gesture.current.y; gesture.current = null;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) { turnPage((dx < 0) !== rtl ? 1 : -1); return; }
+          if (Math.abs(dx) > 8 || Math.abs(dy) > 8) return;
+          const rect = e.currentTarget.getBoundingClientRect(), fraction = (e.clientX - rect.left) / rect.width;
+          if (fraction < .18) turnPage(rtl ? 1 : -1);
+          else if (fraction > .82) turnPage(rtl ? -1 : 1);
+        }} onPointerCancel={() => { gesture.current = null; }}>
+          <div ref={contentRef} className={`ereader-content paragraphs-${book.settings.paragraph_spacing}`} lang={book.metadata.language} style={{ transform: `translateX(${-page * dimensions.width}px)` }}>
+            {chapter.blocks[0]?.type !== 'heading' && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtl ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
+            {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtl} onImageLoad={paginate} onNavigatePage={followContents}/>)}
+          </div>
+        </div>
+        <div className="ereader-page-footer" aria-live="polite"><span>Chapter {chapterIndex + 1} of {book.chapters?.length}</span><span data-testid="reader-page-position">{measured ? `Page ${page + 1} of ${pages}` : 'Laying out pages…'}</span></div>
+        {turn && <span key={turn.id} className="page-edge" data-side={turn.side} aria-hidden="true"/>}
+      </div><div className="ereader-bezel"><IqraLogo compact/><span>ONE PAGE AT A TIME</span></div>
+    </div>
+    <div className="page-turn-controls"><button className="page-turn" aria-label="Previous page" disabled={atStart} onClick={() => turnPage(-1)}><ArrowLeft size={18}/><span>Previous</span></button><div className="chapter-progress"><label htmlFor="chapter-progress">{Math.round((page + 1) / pages * 100)}% of chapter</label><input id="chapter-progress" aria-label="Chapter reading progress" type="range" min={1} max={pages} value={page + 1} disabled={pages === 1} onChange={e => goToPage(Number(e.target.value) - 1)}/></div><button className="page-turn" aria-label="Next page" disabled={atEnd} onClick={() => turnPage(1)}><span>Next</span><ArrowRight size={18}/></button></div>
+    <p className="reader-help">{chapter.blocks.some(block => block.type === 'toc-entry' && block.target_page) ? 'Tap a contents link to jump. Swipe or use ← → to turn pages.' : 'Tap an edge, swipe, or use ← → to turn pages. Your place is saved.'}</p>
+  </div>;
+}
+function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage }: { block: Block; book: Book; rtl: boolean; onImageLoad: () => void; onNavigatePage: (page: number) => void }) {
+  const attributes = { 'data-block-id': block.id, dir: rtl ? 'rtl' : 'ltr' };
+  const content = block.runs?.length ? block.runs.map((run, index) => <span key={index} style={{ fontWeight: run.bold ? 'bold' : undefined, fontStyle: run.italic ? 'italic' : undefined, verticalAlign: run.superscript ? 'super' : undefined, fontSize: run.superscript ? '.75em' : undefined }}>{run.text}</span>) : block.text;
+  if (block.type === 'image') return <figure {...attributes} className={block.image_role === 'publisher-mark' ? 'publisher-mark' : undefined}><img src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src || '')}`} alt={block.alt || 'Preserved PDF page'} onLoad={onImageLoad}/></figure>;
+  if (block.type === 'heading') {
+    const chapterLabel = /^(chapter|part|book|section)\s+[\divxlc]+[.\s]*$/i.test(block.text.trim());
+    return block.level === 1 ? <h1 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h1> : block.level === 2 ? <h2 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h2> : <h3 {...attributes}>{content}</h3>;
+  }
+  if (block.type === 'quote') return <blockquote {...attributes}>{content}</blockquote>;
+  if (block.type === 'toc-entry') {
+    const linked = block.target_page && book.chapters?.some(chapter => chapter.blocks.some(item => item.source_page === block.target_page));
+    const row = <><span className="reader-toc-title">{content}</span>{block.page_label && <span className="reader-toc-page">{'\u00a0\u00a0'}{block.page_label}</span>}</>;
+    return <div {...attributes} className="reader-toc-entry" style={{ paddingInlineStart: `${(block.level || 1) - 1}em` }}>{linked ? <a className="reader-toc-row" href={`#source-page-${block.target_page}`} onClick={event => { event.preventDefault(); onNavigatePage(block.target_page!); }}>{row}</a> : <span className="reader-toc-row">{row}</span>}</div>;
+  }
+  if (block.type === 'index-entry') return <div {...attributes} className="reader-index-entry" style={{ paddingInlineStart: `${block.level || 1}em` }}>{content}</div>;
+  return <p {...attributes} className={block.type === 'list-item' ? 'reader-list-item' : undefined}>{content}</p>;
+}
