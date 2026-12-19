@@ -62,6 +62,29 @@ def arabic_reader(directory):
     return recognize
 
 
+def _page_language(lines):
+    """Compare whole-page language evidence when both readers are enabled."""
+    sample = ' '.join(r['jawi'][0] for _, r in lines if r['jawi'][1] >= .70)
+    words = set(re.findall(r'\w+', sample))
+    marks = re.findall('[ڤڠڽݢڬۏ]', sample)
+    malay = words & {'يڠ', 'دان', 'دالم', 'اونتوق', 'دڠن', 'ملايو', 'جاوي', 'بوکو', 'ساي'}
+    if len(malay) >= 2 or (marks and malay):
+        return 'jawi'
+    if len(marks) < 2:
+        return 'ara'
+
+    # A repeated letter confusion (e.g. Arabic ghain read as Jawi nga)
+    # can outvote a whole page of Arabic. Check the competing model for
+    # distinct Arabic forms before accepting a single kind of Jawi mark.
+    if len(set(marks)) == 1:
+        arabic = ' '.join(r['ara'][0] for _, r in lines if r['ara'][1] >= .70)
+        forms = {w for w in re.findall(r'\w+', arabic)
+                 if len(w) >= 3 and (w.startswith('ال') or w.endswith(('ة', 'ى')))}
+        if len(forms) > 2 * len(marks):
+            return 'ara'
+    return 'jawi'
+
+
 def read_page(image, readers):
     mask = image.point(lambda v: 255 if v < 165 else 0)
     lines = []
@@ -92,22 +115,20 @@ def read_page(image, readers):
             results[code] = read(ImageOps.expand(crop, padding, 255))
         lines.append((box, results))
 
-    code = next(iter(readers))
-    if len(readers) == 2:
-        # Many words and letters are shared. Require positive Jawi evidence
-        # before choosing the Malay model over Arabic for a whole page.
-        sample = ' '.join(results['jawi'][0] for _, results in lines if results['jawi'][1] >= .70)
-        marks = re.findall('[ڤڠڽݢڬۏ]', sample)
-        words = set(re.findall(r'\w+', sample)) & {'يڠ', 'دان', 'دالم', 'اونتوق', 'دڠن', 'ملايو', 'جاوي', 'بوکو', 'ساي'}
-        code = 'jawi' if len(marks) >= 2 or (marks and words) or len(words) >= 2 else 'ara'
+    code = _page_language(lines) if len(readers) == 2 else next(iter(readers))
     output = []
+    low_confidence = []
     for box, results in lines:
         text, confidence = results[code]
-        if not text or confidence < (.70 if code == 'jawi' else .40):
+        if not text:
             uncertain = True
-        if text:
-            output.append((box, text))
-    return {'code': code, 'lines': output, 'uncertain': uncertain}
+            continue
+        # Keep confidence attached to the line. A poorly recognized folio
+        # outside the reading area should not veto all the prose above it.
+        if confidence < (.70 if code == 'jawi' else .40):
+            low_confidence.append(len(output))
+        output.append((box, text))
+    return {'code': code, 'lines': output, 'uncertain': uncertain, 'low_confidence': low_confidence}
 
 
 def main():

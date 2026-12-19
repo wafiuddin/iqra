@@ -160,3 +160,113 @@ test('mobile library and studio fit the viewport', async ({ page, request }) => 
     await request.delete('/api/books/' + id);
   }
 });
+
+for (const [sample, language, direction, category] of [
+  ['arabic', 'ar', 'rtl', 'Arabic & Jawi'], ['jawi', 'ms-Arab', 'rtl', 'Arabic & Jawi'],
+  ['comic', 'en', 'ltr', 'Comics & manga'], ['manga', 'en', 'rtl', 'Comics & manga'],
+]) {
+  test(`${sample} opens the converted example, tracks the PDF and keeps a local copy`, async ({ page, request }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const created = await visitFreshShelf(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Samples').click();
+    await button(category).click();
+    const card = page.locator(`.sample-card[data-color="${sample}"]`);
+    await expect.poll(() => card.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(300);
+    await card.click();
+    try {
+      const source = page.getByRole('spinbutton', { name: 'Source page' });
+      await expect(source).toHaveValue('2', { timeout: 60000 });
+      const id = new URL(page.url()).hash.slice(1);
+      expect(created.has(id)).toBe(true);
+      const book = await (await request.get('/api/books/' + id)).json();
+      expect(book.sample).toBe(sample);
+      expect(book.metadata.language).toBe(language);
+      expect(book.validation.status).toBe('passed');
+      const links = page.getByRole('navigation', { name: 'Sample downloads' });
+      for (const [label, endpoint] of [['Source PDF', '/api/books/' + id + '/source'], ['EPUB', book.exports.epub], ['KEPUB', book.exports.kepub]]) {
+        const link = links.getByRole('link', { name: label, exact: true });
+        await expect(link).toHaveAttribute('href', endpoint);
+        const pending = page.waitForEvent('download');
+        await link.click();
+        const download = await pending;
+        expect(await download.failure()).toBeNull();
+        expect(fs.readFileSync(await download.path()).equals(await (await request.get(endpoint)).body())).toBe(true);
+      }
+      await expect(page.locator('.iqra-reader')).toHaveAttribute('data-reading-direction', direction);
+      const fixed = language === 'en';
+      for (const number of [1, 2, 3, 4]) {
+        await source.fill(String(number));
+        const preview = page.locator('.source-image img');
+        await expect(preview).toHaveAttribute('alt', 'Original PDF page ' + number);
+        await expect.poll(() => preview.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+        expect(await preview.evaluate(img => {
+          const frame = img.closest('.source-image').getBoundingClientRect();
+          const sheet = img.getBoundingClientRect();
+          return sheet.bottom <= frame.bottom && sheet.right <= frame.right;
+        })).toBe(true);
+        if (fixed) {
+          const image = page.locator('.sheet-view img');
+          await expect(image).toHaveAttribute('src', new RegExp('page-' + number + '[.]jpg'));
+          await expect.poll(() => image.evaluate(img => img.naturalHeight)).toBe(1800);
+          await expect(image).toHaveCSS('object-fit', 'contain');
+          await expect(page.getByTestId('reader-page-position')).toHaveText('Page ' + number + ' of 4');
+        } else if (number > 1) {
+          const body = page.locator('.ereader-content');
+          await expect(body).toHaveAttribute('lang', language);
+          await expect(body.locator('h1')).toHaveAttribute('dir', 'rtl');
+          const actual = await body.locator('[data-block-id]').allTextContents();
+          expect(actual).toEqual(book.chapters[number - 1].blocks.map(block => block.text));
+          await expect(page.locator('.ereader-page-footer')).toContainText('Chapter ' + (number-1) + ' of 3');
+        }
+      }
+      await source.fill('2');
+      if (fixed) {
+        await page.keyboard.press('Tab');
+        await page.locator('.ereader-viewport').focus();
+        await page.keyboard.press(direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+        await expect(source).toHaveValue('3');
+        await button('Zoom in').click();
+        await expect(page.locator('.sheet-view')).toHaveClass(/zoomed/);
+        await expect.poll(() => page.locator('.sheet-view').evaluate(v => v.scrollWidth / v.clientWidth)).toBeGreaterThan(1.8);
+        await page.keyboard.press('Escape');
+        await expect(button('Zoom in')).toBeVisible();
+        await page.reload();
+        await expect(page.getByTestId('reader-page-position')).toHaveText('Page 3 of 4');
+        await button('Compare PDF').click();
+        await expect(source).toHaveValue('3');
+      }
+      await button('Reader').click();
+      await page.setViewportSize({ width: 320, height: 720 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      expect(await page.locator('.ereader-viewport').evaluate(view =>
+        view.getBoundingClientRect().bottom <= document.querySelector('.ereader-page-footer').getBoundingClientRect().top + 1)).toBe(true);
+      if (fixed) {
+        const sheet = page.locator('.sheet-view');
+        await sheet.scrollIntoViewIfNeeded();
+        const box = await sheet.boundingBox();
+        await sheet.click({ position: { x: box.width * (direction === 'rtl' ? .1 : .9), y: box.height / 2 } });
+        await expect(page.getByTestId('reader-page-position')).toHaveText('Page 4 of 4');
+        await page.getByRole('tab', { name: 'Book details' }).click();
+        await page.getByRole('combobox', { name: /Page turns/ }).selectOption(direction === 'rtl' ? 'ltr' : 'rtl');
+        await button('Save book details').click();
+        await expect(page.getByText('All changes saved.', { exact: true })).toBeVisible();
+        await page.getByRole('tab', { name: 'Reading preview' }).click();
+        await expect(page.locator('.iqra-reader')).toHaveAttribute('data-reading-direction', direction === 'rtl' ? 'ltr' : 'rtl');
+        await expect(page.locator('.sample-outcome')).toContainText(direction === 'rtl' ? 'Left to right' : 'Right to left');
+        await expect(page.locator('.sample-outcome')).not.toContainText(direction === 'rtl' ? 'Right to left' : 'Left to right');
+        await expect(links.getByRole('link')).toHaveCount(1);
+      }
+      await button('Back to your library').click();
+      await button('Samples').click();
+      await card.click();
+      await expect(page.getByRole('tab', { name: 'Reading preview' })).toBeVisible();
+      expect(new URL(page.url()).hash).toBe('#' + id);
+      expect(created.size).toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      for (const id of created) await request.delete('/api/books/' + id);
+    }
+  });
+}

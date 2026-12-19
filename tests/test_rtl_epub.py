@@ -138,6 +138,15 @@ def test_rtl_layout_preserves_mixed_text_cover_and_navigation(tmp_path, language
         assert archive.read('EPUB/images/illustration.png') == (tmp_path / 'assets/illustration.png').read_bytes()
     # Format validation alone cannot prove physical placement. An independent
     # EPUB renderer must align short RTL lines right and a Latin paragraph left.
+    rendered = rendered_lines(path)
+    for value in ('باب ساتو', JAWI, ARABIC):
+        assert rendered[value][0] > 480 * .4
+        assert rendered[value][2] > 480 * .85
+    latin = next(bounds for value, bounds in rendered.items() if value.startswith('A Latin paragraph'))
+    assert latin[0] < 480 * .2
+
+
+def rendered_lines(path):
     rendered = {}
     with pymupdf.open(path) as reader:
         reader.layout(width=480, height=640, fontsize=14)
@@ -146,11 +155,29 @@ def test_rtl_layout_preserves_mixed_text_cover_and_navigation(tmp_path, language
                 for line in block.get('lines', []):
                     value = ''.join(span['text'] for span in line['spans'])
                     rendered[value] = line['bbox']
-    for value in ('باب ساتو', JAWI, ARABIC):
-        assert rendered[value][0] > 480 * .4
-        assert rendered[value][2] > 480 * .85
-    latin = next(bounds for value, bounds in rendered.items() if value.startswith('A Latin paragraph'))
-    assert latin[0] < 480 * .2
+    return rendered
+
+
+def test_default_alignment_keeps_short_rtl_paragraphs_right_and_latin_left(tmp_path):
+    # Some readers justify Arabic prose but place the final line at the left
+    # margin, even when every paragraph has the correct base direction.
+    book = synthetic_book(tmp_path, 'ms-Arab', cover=False)
+    book['settings'] = Settings(cover_page=None).model_dump()
+    assert book['settings']['alignment'] == 'justify'
+    chapter = book['chapters'][1]
+    texts = ['ڤراهو کچيل ميرا.', 'في عام 2025.', 'Note 2026.']
+    chapter['blocks'] = [{'id': f'para-{n}', 'type': 'paragraph', 'text': value, 'source_page': 2}
+                         for n, value in enumerate(texts)]
+    book['chapters'] = [chapter]
+    epub = build_epub(book, tmp_path, tmp_path / 'aligned.epub')
+    editions = [epub]
+    if tool_path('kepubify'):
+        editions.append(build_kepub(epub, tmp_path / 'aligned.kepub.epub'))
+    for path in editions:
+        bounds = rendered_lines(path)
+        for value in texts[:2]:
+            assert bounds[value][2] > 480 * .8, (path.name, value, bounds[value])
+        assert bounds[texts[-1]][0] < 480 * .2
 
 
 @pytest.mark.parametrize('language', ['en', 'ms', 'ms-Latn', 'ar-Latn'])
@@ -189,3 +216,21 @@ def test_real_epub_and_kepub_validation_retains_rtl_unicode_and_links(tmp_path, 
         assert ' '.join(text(source.find(X + 'body')).split()) == ' '.join(text(after[name].find(X + 'body')).split())
         assert [link.get('href') for link in source.iter(X + 'a')] == [link.get('href') for link in after[name].iter(X + 'a')]
     assert any('koboSpan' in node.get('class', '') for root in after.values() for node in root.iter())
+
+
+def test_page_turn_override_preserves_arabic_language_and_embedded_font(tmp_path):
+    book = synthetic_book(tmp_path, 'ar')
+    book['settings']['page_direction'] = 'ltr'
+    book['page_progression'] = 'rtl'
+    epub = build_epub(book, tmp_path, tmp_path / 'manual.epub')
+    paths = [epub]
+    if tool_path('kepubify'):
+        paths.append(build_kepub(epub, tmp_path / 'manual.kepub.epub'))
+    for path in paths:
+        documents, package, css = contents(path)
+        assert package.find(O + 'spine').get('page-progression-direction') == 'ltr'
+        assert documents['EPUB/chapter-2.xhtml'].get('dir') == 'rtl'
+        font = package.find('.//{*}item[@media-type="font/otf"]')
+        with zipfile.ZipFile(path) as archive:
+            assert archive.read('EPUB/' + font.get('href')).startswith(b'OTTO')
+        assert font.get('href') in css and 'SIL OPEN FONT LICENSE' in css

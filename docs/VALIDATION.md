@@ -14,6 +14,34 @@ node frontend/scripts/audit-palette.mjs
 
 Follow [Browser tests in a separate library](AI_CONTEXT.md#browser-tests-in-a-separate-library) to isolate test projects. Playwright uses the macOS installation of Google Chrome when available or its own Chromium build. Missing OCR data, kepubify, or EPUBCheck can cause the corresponding Python tests to skip. Check the test summary.
 
+## Built-in sample books
+
+Use **Samples → Arabic & Jawi** or **Comics & manga**. The four original example PDFs have a cover and three interior sheets each. The comparisons use Automatic mode with local OCR, EPUBCheck and kepubify installed. They exercise the same conversion path as an import.
+
+| Source | Observed result in the current conversion |
+| --- | --- |
+| Arabic · بستان الغيوم | 243 editable words, including headings. All 3 headings and 12 paragraphs matched the authored text in the saved book and both exports. |
+| Malay Jawi · ڤراهو کچيل ميرا | 188 editable words, including headings. All 3 headings and 12 paragraphs matched, including the distinctive Jawi letters. |
+| Color comic · Bolt and the Last Star | Four intact sheets in left-to-right order. All dialogue stayed inside its panels. |
+| Monochrome manga · The Paper Crane | Four intact sheets in right-to-left reading order. The English dialogue and the PDF’s physical page sequence stayed unchanged. |
+
+The searchable stories used no OCR. Their first pages remained images and the body text reflowed. The graphics had no OCR pass over speech bubbles. Each illustrated sheet was checked against the PDF in 12 regions with mean absolute difference under 5 per RGB channel on a 0–255 scale. For each of the four books, EPUB and KEPUB produced identical grayscale screens in MuPDF at 320 × 700, 600 × 800, 720 × 480 and 758 × 1024. The tests also measure page bounds, horizontal centering and proportions. Some engines leave extra white space below the art on tall screens.
+
+The four new PDFs were opened in Chrome with the PDF beside the reader, then checked at phone width. Simulated swipes advanced all four books. Zoom opened the comic at the left edge and the manga at the right edge.
+
+The first cover check at 758 × 1024 exposed a blank opening screen even though EPUBCheck passed. After isolating cover styles from text spacing, all eight built-in books, including the four earlier English stories, opened with a complete cover in both formats. The cover check used the four sizes above plus 360 × 740, 480 × 640, 1072 × 1448 and 1264 × 1680. All 16 downloads passed EPUBCheck without errors or warnings. No physical e-reader was used. Reader firmware can apply different margins and typography.
+
+### OCR comparison on flattened copies
+
+Each story was rendered at 200 dpi in grayscale and placed in a PDF with its original metadata and bookmarks but no selectable text. Automatic recognition recovered one heading and four paragraphs on each interior page. The percentages below are character sequence similarities between each printed chapter and the joined output, computed by `difflib.SequenceMatcher` with `autojunk=False`. These figures describe these pages only.
+
+| Text | Page 2 | Page 3 | Page 4 |
+| --- | ---: | ---: | ---: |
+| Arabic | 98.45% | 98.87% | 99.33% |
+| Jawi | 98.74% | 98.82% | 97.81% |
+
+On the second Arabic chapter, repeated recognition of غ as ڠ previously selected the wrong model and produced 95.38% similarity. The revised selection checks competing evidence across the page. Punctuation and dotted letters still need review. These four additional exports passed EPUBCheck and retained the recognized paragraphs. See `tests/test_demo_rtl.py` and `tests/test_illustrated_editions.py` for reproducible checks.
+
 ## Printed Arabic and Malay Jawi
 
 The fixtures in `tests/test_rtl_ocr.py` render original text to pixels and place the images in PDFs with no selectable text. Each scan runs with Automatic and with its specific language selected. Separate title pages follow two blank pages and check that Iqra finds an explicit author credit in the scan.

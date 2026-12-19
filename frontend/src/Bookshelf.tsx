@@ -23,14 +23,19 @@ type Props = {
   onDelete: (book: Book) => void;
 };
 
-const samples = [
+type Sample = { id: string; title: string; description: string; cover: string; format?: string; detail?: string; lang?: string };
+const samples: Sample[] = [
   { id: 'moon', title: 'The Moonlight Post Office', description: 'A squirrel, a lost letter and a delivery to the moon.', cover: new URL('./brand/samples/moon.svg', import.meta.url).href },
   { id: 'tide', title: 'The Pocket Ocean', description: 'A tiny boat in Lina’s pocket needs a lighthouse to guide it home.', cover: new URL('./brand/samples/tide.svg', import.meta.url).href },
   { id: 'cloud', title: 'A Map of the Clouds', description: 'Nora and her grandfather chase a missing mountain by balloon.', cover: new URL('./brand/samples/cloud.svg', import.meta.url).href },
   { id: 'garden', title: 'The Midnight Garden', description: 'At midnight, a cat takes Sami to hear the flowers sing.', cover: new URL('./brand/samples/garden.svg', import.meta.url).href },
+  { id: 'arabic', title: 'بستان الغيوم', lang: 'ar', format: 'Arabic', description: 'The Orchard of Clouds · Zahra grows a rain cloud on her rooftop.', cover: new URL('./brand/samples/arabic.jpg', import.meta.url).href },
+  { id: 'jawi', title: 'ڤراهو کچيل ميرا', lang: 'ms-Arab', format: 'Malay · Jawi', description: 'Perahu Kecil Mira · Fireflies guide a paper boat across the river.', cover: new URL('./brand/samples/jawi.jpg', import.meta.url).href },
+  { id: 'comic', title: 'Bolt and the Last Star', format: 'Comic', detail: 'Color', description: 'A little robot chases a runaway star across the night sky.', cover: new URL('./brand/samples/comic.jpg', import.meta.url).href },
+  { id: 'manga', title: 'The Paper Crane', format: 'Manga', detail: 'Right to left', description: 'A fox follows a paper bird through a moonlit storm.', cover: new URL('./brand/samples/manga.jpg', import.meta.url).href },
 ];
 
-type Sample = typeof samples[number];
+export const formatOf = (id?: string) => samples.find(sample => sample.id === id)?.format;
 type Selection = Book | Sample;
 const titleOf = (item: Selection) => 'metadata' in item ? item.metadata.title || item.filename : item.title;
 
@@ -143,7 +148,7 @@ function BookCard({ book, color, disabled, favorite, onFavorite, onOpen, onDelet
     <button className="book-open" disabled={disabled} aria-label={`Open ${title}`} onClick={() => onOpen(book.id)}>
       <Cover key={book.updated_at} item={book}/>
       <span className="book-copy">
-        <strong dir="auto" title={title}>{title}</strong>
+        <strong dir="auto" lang={book.metadata.language} title={title}>{title}</strong>
         <span className="book-author" dir="auto">{book.metadata.author || 'Author not set'}</span>
       </span>
       <span className="book-info">
@@ -184,13 +189,19 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete }: Pr
   const searchBox = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState<Selection | null>(null);
   const showSamples = shelf === 'samples' || (shelf === 'all' && !books.length);
+  const [category, setCategory] = useState('All');
+  const visibleSamples = samples.filter(sample => {
+    if (category === 'Arabic & Jawi') return sample.lang;
+    if (category === 'Comics & manga') return sample.format && !sample.lang;
+    return category === 'All' || !sample.format;
+  });
   const heading = shelf === 'favorites' ? 'Favorites' : showSamples ? 'Sample books' : 'Your bookshelf';
   const Heading = shelf === 'all' ? 'h2' : 'h1';
   const colors = new Map(books.map((b, i) => [b.id, b.sample || samples[i % samples.length].id]));
   const collection = books.filter(b => shelf === 'all' || favorites.includes(b.id));
   const term = search.trim().toLocaleLowerCase();
   const results = collection.filter(b => [b.metadata.title, b.metadata.author, b.filename].some(value => value.toLocaleLowerCase().includes(term))).sort(sortBy(order));
-  const choices: Selection[] = showSamples ? samples : results.filter(b => b.status === 'ready' && !b.error);
+  const choices: Selection[] = showSamples ? visibleSamples : results.filter(b => b.status === 'ready' && !b.error);
   function surprise() {
     const other = choices.filter(b => b.id !== pick?.id);
     if (other.length) setPick(other[Math.floor(Math.random() * other.length)]);
@@ -224,11 +235,16 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete }: Pr
       </div>
     </div>
     {showSamples ? <>
-      <p className="sample-intro">Pick a story to read, edit or export as an ebook.</p>
-      <div className="sample-grid">{samples.map(sample =>
+      <p className="sample-intro">Open a sample to compare the PDF with your ebook and download both formats.</p>
+      <div className="sample-categories" role="group" aria-label="Sample categories">
+        {['All', 'Short stories', 'Arabic & Jawi', 'Comics & manga'].map(label =>
+          <button key={label} aria-pressed={category === label} onClick={() => setCategory(label)}>{label}</button>)}
+      </div>
+      <div className="sample-grid">{visibleSamples.map(sample =>
         <button className="sample-card" data-color={sample.id} disabled={!!action} key={sample.id} onClick={() => onSample(sample.id)}>
           <Cover item={sample}/>
-          <span className="book-copy"><strong>{sample.title}</strong><ArrowRight size={17}/></span>
+          <span className="sample-format">{sample.format || 'Short story'}{sample.detail && ` · ${sample.detail}`}</span>
+          <span className="book-copy"><strong dir="auto" lang={sample.lang || 'en'}>{sample.title}</strong><ArrowRight size={17}/></span>
           <span className="sample-description">{sample.description}</span>
         </button>)}</div>
     </> : results.length ?

@@ -55,10 +55,67 @@
   font-kerning: normal;
   font-variant-ligatures: common-ligatures;
 }
-.iqra-reader[data-reading-direction=rtl] .ereader-running-head {
+/* Leave room for Naskh vowel marks at a column break. A heading's top
+   margin can collapse entirely when it starts a new reader screen. */
+.ereader-content :is(h1,h2,h3)[dir=rtl] { line-height: 1.8; }
+.ereader-content:has([dir=rtl]) {
+  padding-block: max(.14em, calc((1.8 - var(--reading-leading)) * .5em));
+}
+.ereader-running-head[dir=rtl] {
   font-family: var(--reading-font);
   letter-spacing: normal;
   font-size: 13px;
 }
 .ereader-content .reader-footnote[dir=rtl][aria-current] { box-shadow: 3px 0 var(--reader-secondary); }
 .reader-toc-page bdi,.reader-noteref bdi { unicode-bidi: isolate; }
+
+@font-face {
+  font-family: "Iqra Naskh";
+  src: url("/fonts/NotoNaskhArabic-Regular.otf") format("opentype");
+  font-display: swap;
+}
+.book-heading h1:dir(rtl), .chapter bdi:dir(rtl), .chapter-title-input:dir(rtl) {
+  font-family: "Iqra Naskh", serif;
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+.chapter bdi:dir(rtl) { font-size: 16px; }
+.page-reader .ereader-display { grid-template-rows: 30px minmax(0, 1fr) 30px; }
+.page-reader .sheet-view { background: white; }
+.sheet-view img { width: 100%; height: 100%; display: block; object-fit: contain; user-select: none; }
+.sheet-view.zoomed { overflow: auto; touch-action: auto; overscroll-behavior: contain; }
+.sheet-view.zoomed img { width: 200%; max-width: none; height: auto; }
+
+.sample-outcome, .sample-outcome > div, .sample-outcome nav, .sample-outcome a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+}
+.sample-outcome {
+  justify-content: space-between;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  background: var(--brand-tint);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sample-outcome strong { color: var(--ink); }
+.sample-outcome nav { gap: 7px; }
+.sample-outcome a { font-size: 12px; font-weight: 600; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 9px 13px; }
+.sample-outcome a:hover { border-color: var(--primary); }
+@media (max-width: 520px) {
+  .sample-outcome { padding: 13px 10px; font-size: 12px; }
+  .sample-outcome > div { gap: 5px 12px; }
+  .sample-outcome a { padding: 9px 8px; font-size: 11px; gap: 3px; }
+  .sample-outcome a:not(:first-child) svg { display: none; }
+}
+
+/* Fit the entire PDF beside the e-reader, including the last panel. */
+.source-image:has(.source-sheet) { min-height: 0; max-height: none; overflow: visible; }
+.source-sheet { display: flex; justify-content: center; align-items: center; min-width: 0; cursor: zoom-in; }
+.source-sheet img { width: auto; height: auto; max-width: 100%; max-height: 548px; box-shadow: 0 2px 7px #243b4b15; }
+@media (max-width: 1200px) { .source-sheet img { max-height: 518px; } }
+@media (max-width: 1000px) { .source-sheet img { max-height: min(65vh, 520px); } }

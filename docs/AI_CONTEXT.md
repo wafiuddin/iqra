@@ -7,7 +7,7 @@ Use the [README](../README.md) for setup and user features, the [contract](../CO
 ## Start with the reader's problem
 
 1. Identify the affected PDF pages, conversion settings and symptom. Check whether it appears in the source, saved blocks, preview, EPUB, KEPUB or several of them.
-2. Reproduce with the built-in *The Moonlight Post Office* or a small synthetic PDF. For a private sample, work on a local copy. Reprocessing replaces chapter and text edits.
+2. Reproduce with the closest [built-in sample](#built-in-comparisons) or a small synthetic PDF. For a private sample, work on a local copy. Reprocessing replaces chapter and text edits.
 3. Fix the earliest stage where the result diverges. Use evidence such as text position, type size, repeated patterns and verified destinations. Avoid hard-coding a particular book, page number, publisher or name.
 4. Add a regression test for the failure and a nearby case that should stay unchanged. Check the affected outputs and describe any remaining uncertainty.
 
@@ -18,10 +18,11 @@ The studio uses React, TypeScript and Vite. The Python backend uses FastAPI, Pyd
 | Concern | Start here | What to check |
 | --- | --- | --- |
 | Library, import, job state, edits | `backend/main.py`, `backend/storage.py`, `backend/worker.py` | Server lock, worker isolation, progress, recovery, stale exports |
-| Bookshelf and samples | `frontend/src/Bookshelf.tsx`, `frontend/src/LibraryScene.tsx`, `frontend/src/library.css`, `backend/demo.py` | Match sample IDs to the shared SVGs in `frontend/src/brand/samples/`. Check favorites, filtered picks and saved views in `tests/browser/library.spec.cjs` and extraction in `tests/test_library_samples.py`. |
+| Bookshelf and samples | `frontend/src/Bookshelf.tsx`, `frontend/src/LibraryScene.tsx`, `frontend/src/library.css`, `backend/demo.py` | Match sample IDs to the locally generated covers in `frontend/src/brand/samples/`. Check favorites, filtered picks and saved views in `tests/browser/library.spec.cjs` and extraction in `tests/test_library_samples.py`. |
 | PDF interpretation | `backend/extract.py`, `backend/print_layout.py` | Native lines, OCR, margins, page order, plates, notes and page-image fallbacks |
 | OCR languages | `scripts/bootstrap_tools.py`, `backend/storage.py` | Automatic recognition uses installed English, Malay, Indonesian, Arabic and Jawi models. Both metadata and body OCR honor saved language choices. |
-| Arabic and Malay Jawi | `backend/rtl_ocr.py`, `backend/rtl_worker.py` | A local helper reads line crops using Tesseract or the pinned Budaya Lab Kraken model. Keep logical Unicode order. The preview and both exports honor `ar` and `ms-Arab`. Preserve uncertain layouts. |
+| Arabic and Malay Jawi | `backend/native_rtl.py`, `backend/rtl_ocr.py`, `backend/rtl_worker.py` | A local helper reads line crops using Tesseract or the pinned Budaya Lab Kraken model. Keep logical Unicode order. The preview and both exports honor `ar` and `ms-Arab`. Preserve uncertain layouts. |
+| Graphic books and sample PDFs | `backend/demo_graphic.py`, `backend/demo_rtl.py`, `backend/artwork/`, `scripts/build_sample_covers.py` | Compare source, extracted blocks, preview and both exports. Exercise native lettering and the rasterized middle sheet. |
 | Book structure | `backend/contents.py`, `backend/structured_text.py`, `backend/branding.py` | Printed contents, indexes, dates, lists, references and publisher artwork |
 | Credits and covers | `backend/metadata.py`, `backend/covers.py`, `frontend/src/BookDiscovery.tsx` | Evidence, scan progress, user choices and network boundaries |
 | Shared data and editor | `backend/models.py`, `frontend/src/types.ts`, `frontend/src/api.ts`, `frontend/src/App.tsx` | Strict request models, older books, draft state and saves |
@@ -48,16 +49,68 @@ Poll the book detail endpoint for chapters and job progress. The library list om
 
 ## Conversion decisions to preserve
 
-| When the PDF contains… | Expected behavior and regression case |
-| --- | --- |
-| A half-title, late byline or outlined title | Keep searching until credible details, the end of the document or the time budget. Preserve wrapped subtitles and distinguish authors, editors and compilers. Keep publisher logos as artwork. |
-| A mix of prose, scans and complex art | Prefer reliable native text, use local OCR when needed and preserve uncertain layouts as images in automatic mode. Explain OCR uncertainty and identify affected pages. A lower warning count alone is a poor measure of quality. |
-| Repeated headings and changing page numbers | Check repeated position and style. Preserve a contents label or wrapped index number sharing a baseline with another entry. A white mask over hidden text needs evidence that the rendered sheet is blank. |
-| Printed contents and indexes | Keep the printed label separate from the 1-based PDF destination and the current reader screen. Verify links against PDF destinations or unambiguous bookmarks. Leave unresolved or excluded targets readable. Preserve index column order and hanging indents. |
-| Notes interrupting a sentence | Match superscripts to numbered small print. Keep continuations with their note, retain the body's reading order and support return navigation. Test an edit or chapter split that breaks the pairing. |
-| Plates, timelines and references | Check upright orientation, caption pairing and the order of dates and events. Preserve ordinary prose near a caption. Keep bibliography entries separate and check wrapped addresses. |
+This is the conversion regression history. Each row pairs an observed failure or edge case with the behavior a fix must preserve. Test names refer to files under `tests/`. Keep every applicable row in play when working on a new book. A passing validator alone cannot detect missing text or artwork.
 
-For example, if the last index entry disappears, inspect the lines **before and after margin removal**. A correct index parser cannot recover a row that cleanup discarded. Exercise the full extraction path with a synthetic two-column page and a real footer, as in [the linked-layout tests](../tests/test_linked_layouts.py).
+**When fixing another PDF**, add the symptom, evidence, fallback and regression test here. Run the existing cases that share the affected code as well as the new case. If a rule has to change, explain why, keep a fixture for the earlier failure and check the new behavior against both sources. Never tune a rule to a sample name, filename, publisher, language tag alone or fixed page number.
+
+### Earlier fixes for title pages, scans and print layouts
+
+| Failure to guard against | What must survive | Regression tests |
+| --- | --- | --- |
+| Empty opening sheets, a half-title or plausible title with a missing author stopped discovery too early | Search past page 3, including page 12 and end-of-file cases. Use credible embedded values, recover outlined text even above a readable footer and report a timed-out search as incomplete. Keep low-confidence guesses distinct. A later chapter or preface sentence cannot displace a credible title. | `test_metadata.py`, `test_metadata_scan.py`, `test_rtl_metadata.py` |
+| Narrow subtitle fragments disappeared or the editor became the author | Join wrapped title lines using printed position and type, including short connectors and overlapping font boxes. Keep explicit authorship ahead of compiler credits. Preserve editor or compiler roles through export until the name changes. | `test_subtitle_metadata.py`, `test_epub.py`, `browser/editor-credit.spec.cjs` |
+| A publisher wordmark became a chapter heading or byline | Keep an outlined title-page logo as one publisher image with its original aspect ratio and role. Allow ordinary native publisher text. Respect the image switch and whole-page preservation. | `test_press_ready_pdf.py`, `test_publisher_mark.py` |
+| OCR damaged good text or silently lost a page | Prefer reliable embedded words. Honor explicit OCR mode and language for metadata and body. Use the installed automatic subset of English, Malay, Indonesian, Arabic and Jawi. Preserve unreadable sheets if recognition is off, unavailable, uncertain or fails. Keep page-specific `ocr_review` reminders distinct from engine failures. | `test_extraction.py`, `test_ocr_languages.py`, `test_multilingual_ocr.py`, `test_rtl_ocr.py` |
+| Arabic and Jawi scans lost dots, digits, reading direction or credits | Route Arabic to local Tesseract and Malay Jawi to the separate Kraken model using script and language evidence. Keep explicitly selected models, right-edge wraps, logical word order, distinctive letters, marked bylines and a review note. Reject unsupported or ambiguous layouts in Auto. | `test_rtl_ocr.py`, `test_rtl_metadata.py`, `test_rtl_epub.py`, `browser/rtl-reader.spec.cjs` |
+| Cleanup removed real text or left production slugs | Require margin, repetition, style or folio-sequence evidence. Keep years, dates, large headings, bottom index entries and contents labels on shared baselines. Handle rotated and off-page print marks separately. Check visible pixels before suppressing a covered blank sheet. | `test_layout.py`, `test_print_layout.py`, `test_press_ready_pdf.py`, `test_linked_layouts.py` |
+| Broken words, swapped columns or paragraphs fused at page boundaries | Reunite same-baseline fragments, expand ligatures without stripping accents, honor switchable dehyphenation and read down each column. Use line width, indentation and the previous page edge for continuations. Retain intentional short paragraphs, bullets, numbers, emphasis and superscripts. | `test_extraction.py`, `test_layout.py`, `test_press_ready_pdf.py` |
+| Tables, formulas, stanza breaks or art vanished during reflow | Auto keeps complex pages as images. Explicit reflow warns where structure is uncertain. Distinguish short dialogue from verse. Preserve every selected sheet in facsimile mode. Use absolute source page numbers for ranges. | `test_layout.py`, `test_extraction.py`, `test_contents.py` |
+| Printed contents produced fake chapters, broken labels or guessed links | Keep wrapped titles, leaders, roman labels, indentation and continuations together. Separate printed folio, 1-based PDF page and reader screen. Resolve only verified PDF destinations or unique bookmarks. Leave excluded and unresolved labels readable. Preserve the sheet if entries or illustrations are unaccounted for. | `test_contents.py`, `test_linked_layouts.py`, `test_semantic_epub.py`, `browser/contents.spec.cjs` |
+| Index rows vanished at the footer or changed columns | Check raw lines before margin removal. Preserve final entries, references, cross-references and hanging wraps separately from indented subentries. Check the reader and both archives. | `test_linked_layouts.py`, `test_contents.py`, `test_semantic_epub.py` |
+| Photo captions swallowed prose and dates became page numbers | Pair each upright plate with its caption. Keep adjacent prose separate. Preserve complete dates, original dashes, events, diary headings, roster pairs, bibliography wraps, URLs and emphasis. Ordinary years and columns need independent evidence before restructuring. | `test_print_layout.py`, `test_structured_text.py`, `test_printed_structure.py`, `test_press_ready_pdf.py` |
+| Footnotes interrupted body sentences or left broken links | Pair superscripts only with supported small-print notes. Require evidence for continuations. Preserve unmatched markers visibly. Recheck forward and return links after edits and chapter splits. | `test_print_layout.py`, `test_epub.py`, `browser/footnotes.spec.cjs` |
+
+### Saved projects, reader and export
+
+| Failure to guard against | What must survive | Regression tests |
+| --- | --- | --- |
+| Rescanning, changing covers or a failed job erased work | Suggestions merge alongside edits. Retain selected pixels offline, allow PDF restoration, invalidate stale exports and keep prior content on failed reprocessing. Reprocessing successfully replaces chapter edits. An interrupted worker must never recreate a deleted book. | `test_metadata_scan.py`, `test_covers.py`, `test_api.py`, `browser/cover-providers.spec.cjs` |
+| Duplicate chapter headings, missing images or invalid package links | Escape edits, preserve IDs, labels and references, fail clearly on missing images, keep each original heading once and validate both archives. Check kepubify reading-position spans and reading order against EPUB, including any added title sheet. | `test_epub.py`, `test_semantic_epub.py`, `test_rtl_epub.py` |
+| The footer overlapped the last line or a jump landed offscreen | Measure the visible column after fonts and images load. Restore the chapter, block and character anchor after resizing or changing type size. Test mobile, note returns, contents links and the actual visible destination. Exclude a separate cover from chapter numbering. | `browser/reader.spec.cjs`, `browser/contents.spec.cjs`, `browser/rtl-reader.spec.cjs`, `browser/studio.spec.cjs` |
+
+### Native Arabic, Jawi, comics and manga
+
+| Failure to guard against | What must survive | Regression tests |
+| --- | --- | --- |
+| Selectable Arabic and Jawi became images with zero editable words | Check native Unicode mappings and horizontal glyph positions before reflow. Reassemble fragments on a shared baseline, keep marks with their letters, restore numeric and Latin runs in logical order and preserve punctuation. Use the same validated lines for late credits. Auto keeps doubtful mappings, overlapping rows and columns as images. | `test_native_rtl.py`, `test_demo_rtl.py` |
+| RTL paragraphs split mid-sentence or a short final line aligned to the left | Use the right margin, line spacing, width and page-edge evidence. Keep paragraph boundaries. Respect explicit script subtags and Latin paragraphs. Keep the bundled Noto Naskh Arabic font and license in reflowable Arabic-script exports and use the same face in the preview. | `test_demo_rtl.py`, `test_rtl_epub.py`, `browser/rtl-reader.spec.cjs` |
+| Flattened Arabic pages switched to the Jawi recognizer | Repeated confusion between غ and ڠ alone can mislead the automatic selector. Weigh distinct Arabic forms against Jawi letters and Malay words. A weak, excluded page number must not veto good prose. Retained low-confidence lines and uncertain segmentation still require fallback. | `test_rtl_selection.py`, `test_rtl_ocr.py`, `test_demo_rtl.py` |
+| Scanned paragraphs gained extra headings or line breaks | Look for two recurring distances between line centers at the same right margin. Dots and diacritics change ink-box heights. A tall, right-aligned body line alone is insufficient evidence for a centered subheading. A first heading matching the page’s top-level bookmark keeps level 1. | `test_rtl_ocr.py`, `test_demo_rtl.py`, `test_structured_text.py` |
+| A linked Arabic heading lost its top edge or a cover produced a blank opening screen | Reserve enough line height for Naskh marks at a column boundary, even after a contents jump. Isolate the cover from prose margins and line height, including KEPUB wrappers. At 758 × 1024 the first screen must contain the complete cover and the next screen the opening text. | `browser/rtl-reader.spec.cjs`, `test_demo_rtl.py`, `test_epub.py` |
+| OCR dismantled speech bubbles and clipped panel edges | Recognize panel rules and distributed ink or dense artwork before automatic body OCR. Guard captioned photos, masked sheets and ordinary text scans. Retain the full sheet, including lettering and borders, and report `illustrated_pages`. Never use the sample ID to choose a conversion mode. | `test_demo_graphic.py`, `test_illustrated_editions.py`, `test_multilingual_ocr.py` |
+| Two comic pages shared a screen or a landscape screen stretched the artwork | Only uncaptioned full-page image blocks qualify for a fixed edition. Use one pre-paginated XHTML viewport per sheet, its actual dimensions and no synthetic spreads. Preserve the first cover once, interior pages and edited captions. Check aspect ratio, horizontal centering and fit in both formats. Keep explicit text alignment on the body for engines that ignore flex centering. Stream image assets into the archive to bound memory use. Keep mixed books reflowable. | `test_illustrated_editions.py`, `test_epub.py` |
+| English-dialogue manga turned the wrong way | Apply the explicit Page turns setting, then the PDF viewer direction for preserved books, then the language default. Never reorder physical pages or change text direction just to turn pages. Keep arrows, taps, swipes, zoom, saved page and PDF comparison synchronized. The source pane must include the bottom panel without clipping. | `test_illustrated_editions.py`, `browser/studio.spec.cjs`, `browser/rtl-reader.spec.cjs` |
+
+### Built-in comparisons
+
+Use **Samples** to open a local example and compare the PDF with the current edition. A saved example may contain reader edits or an earlier conversion. For a fresh comparison use a temporary library or POST a new copy with `/api/demo?sample=...`. Never reprocess someone’s saved copy to refresh a test. The UI reuses projects by `Book.sample` and exposes source and available downloads. Browsing or filtering examples alone creates no projects.
+
+| Sample keys | Expected result |
+| --- | --- |
+| `moon`, `tide`, `cloud`, `garden` | Keep all four earlier English stories editable with their original matching covers. Exercise the default demo and saved editions. |
+| `arabic`, `jawi` | The covers remain artwork. Pages 2–4 have three headings and twelve paragraphs per book. Compare each against the authored strings, saved blocks and both ebook formats. Check `ar` and `ms-Arab` respectively. These are searchable PDFs. For OCR, flatten the pages at 200 dpi as in `test_flattened_story_uses_automatic_ocr_and_preserves_paragraphs` and keep the review reminder. |
+| `comic`, `manga` | Four illustrated sheets each, including a raster interior. Compare every region of every page with the source. Check left-to-right comic and right-to-left manga on portrait, narrow and landscape screens. |
+
+After changing the new source artwork or stories, regenerate their shelf thumbnails with `.venv/bin/python scripts/build_sample_covers.py` and rebuild the frontend. Keep sample text and artwork original. The normal extraction and export paths produce the downloadable files. Keep earlier examples, matching covers, filtered Surprise me picks and saved copies covered by `test_library_samples.py`, `browser/library.spec.cjs` and `browser/studio.spec.cjs`.
+
+For focused conversion checks run the sample and OCR cases first, then exercise the broader suite below. The [comparison record](VALIDATION.md#built-in-sample-books) documents what was measured.
+
+```sh
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
+  tests/test_library_samples.py tests/test_native_rtl.py tests/test_rtl_selection.py \
+  tests/test_rtl_ocr.py tests/test_rtl_epub.py tests/test_demo_rtl.py \
+  tests/test_demo_graphic.py tests/test_illustrated_editions.py
+```
 
 ## Experience and privacy
 
@@ -74,8 +127,9 @@ Run commands from the repository root. For a fresh checkout, follow [Quick start
 | Change | Useful tests |
 | --- | --- |
 | Native text, scans and fallback decisions | `tests/test_extraction.py`, `tests/test_layout.py`, `tests/test_press_ready_pdf.py`, `tests/test_publisher_mark.py` |
-| OCR language selection and real raster scans | `tests/test_ocr_languages.py`, `tests/test_multilingual_ocr.py`, `tests/test_rtl_ocr.py` |
+| OCR language selection and real raster scans | `tests/test_ocr_languages.py`, `tests/test_multilingual_ocr.py`, `tests/test_rtl_ocr.py`, `tests/test_rtl_selection.py` |
 | Arabic and Malay Jawi direction and credits | `tests/test_rtl_metadata.py`, `tests/test_rtl_epub.py`, `tests/browser/rtl-reader.spec.cjs` |
+| Built-in examples and page fidelity | `tests/test_library_samples.py`, `tests/test_native_rtl.py`, `tests/test_demo_rtl.py`, `tests/test_demo_graphic.py`, `tests/test_illustrated_editions.py`, `tests/browser/library.spec.cjs`, `tests/browser/studio.spec.cjs` |
 | Layout and navigation | `tests/test_print_layout.py`, `tests/test_linked_layouts.py`, `tests/test_printed_structure.py`, `tests/test_semantic_epub.py` |
 | Metadata and covers | `tests/test_subtitle_metadata.py`, `tests/test_metadata_scan.py`, `tests/test_covers.py`, `tests/browser/editor-credit.spec.cjs` |
 | Job lifecycle and packaging | `tests/test_api.py`, `tests/test_epub.py`, `tests/browser/studio.spec.cjs` |

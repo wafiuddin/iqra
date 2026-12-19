@@ -72,12 +72,13 @@ def recognize(page, codes, directory, probe=()):
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
     result = _read(pix.tobytes('png'), codes, directory)
     lines = []
-    for box, text in result['lines']:
+    low_confidence = set(result.get('low_confidence', ()))
+    for index, (box, text) in enumerate(result['lines']):
         x0, y0, x1, y1 = (v / scale for v in box)
         lines.append({'text': text, 'bbox': (x0, y0, x1, y1), 'size': y1 - y0,
                       'centered': abs((x0 + x1 - width) / 2) < width * .15,
                       'width': width, 'height': height, 'dir': (1, 0),
-                      '_rtl_model': result['code'], '_logical': not result['uncertain']})
+                      '_rtl_model': result['code'], '_logical': not result['uncertain'] and index not in low_confidence})
     # A separate line of Latin prose or a missed line in mixed-mode OCR
     # needs review. Do not silently replace it with a guess in Arabic.
     for original in probe:

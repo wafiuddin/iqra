@@ -4,15 +4,19 @@ Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk s
 
 ## Document JSON
 
-Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?, sample?}`.
+Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?, sample?, page_progression?}`.
 status: `queued | processing | ready | exporting | error`.
 metadata: `{title, author, language, description}`.
-settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'auto', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
+settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'auto', start_page:1, end_page:null, cover_page:1, page_direction:'auto', paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
 mode: `auto | reflow | facsimile`. ocr: `auto | always | off`.
 
 `ocr_language` selects the models for body and metadata recognition. The default `auto` uses the installed subset of `eng+msa+ind+ara+jawi` in that order. `ara` selects Arabic. `jawi` selects the separate Kraken model for Malay in Arabic script. Only Tesseract codes are passed to PyMuPDF. Automatic selection uses script evidence and Jawi letters or words to choose a line recognizer. An explicit code or combination such as `msa`, `ind` or `msa+eng` retains the requested order and requires every selected pack. Unavailable recognition preserves unreadable pages as images with a warning. The separate `metadata.language` field describes the ebook language.
 
-Predominantly Arabic-script editions can infer `ar` or `ms-Arab`. A BCP 47 script subtag takes precedence over language defaults for preview and export direction. Right-to-left editions use RTL page progression. The legacy `left` alignment value means reading start for these editions. Keep Unicode in logical order. Automatic layout preserves ambiguous native glyph order and uncertain OCR as images.
+Predominantly Arabic-script editions can infer `ar` or `ms-Arab`. A BCP 47 script subtag takes precedence over language defaults for preview and export direction. Right-to-left editions default to RTL page progression. The legacy `left` alignment value means reading start for these editions. Keep Unicode in logical order. Automatic layout validates native rows against Unicode mappings and glyph geometry. It preserves ambiguous order and uncertain OCR as images.
+
+`settings.page_direction` accepts `auto` (default for legacy projects), `ltr` or `rtl`. The override changes page turns in the reader and the exported spine independently of text language. Saving this setting invalidates downloads without reprocessing. In automatic mode use the optional extracted `Book.page_progression` (`rtl` or `ltr` from PDF viewer preferences for preserved sheets, otherwise null or absent), then the language. Keep source order.
+
+A book with at least one block and exclusively uncaptioned full-page images (`src === page-{source_page}.jpg`) uses a page reader and EPUB 3 pre-paginated layout with spreads disabled. Each sheet has a separate XHTML viewport matching its image dimensions. Reuse a leading PDF cover exactly once. Keep mixed blocks, captions and other image types reflowable. KEPUB retains the same page order and dimensions.
 
 stats: `{pages, total_pages, words, chapters, images, ocr_pages, preserved_pages, blank_pages?}`. pages counts selected pages; total_pages counts the original PDF pages. blank_pages counts omitted pages containing no reading content. Source-page controls use the selected absolute page range.
 warnings: `[{code, message, pages:number[], severity:'info'|'warning'}]`.
@@ -38,7 +42,7 @@ Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.
 - GET /api/health => `{status:'ok', app:'Iqra', kepubify:bool, ocr:bool, ocr_languages:string[], ocr_auto_languages:string[], epubcheck:bool}`
 - GET /api/books => Book[] (chapters omitted for list)
 - POST /api/books multipart `file` PDF, optional `settings` JSON => Book (202), extraction and automatic export start
-- POST /api/demo => Book (202). The optional query parameter `sample` accepts `moon` (default), `tide`, `cloud` or `garden`. Each request creates a new original PDF and starts extraction and automatic export. Unknown values return 422 without creating a project.
+- POST /api/demo => Book (202). The optional query parameter `sample` accepts `moon` (default), `tide`, `cloud`, `garden`, `arabic`, `jawi`, `comic` or `manga`. Each request creates a new original PDF and starts extraction and automatic export. Unknown values return 422 without creating a project.
 - GET /api/books/{id} => full Book; poll while queued/processing/exporting
 - PUT /api/books/{id} JSON `{metadata?,settings?,chapters?}` => Book, saves edits; invalidates exports
 - POST /api/books/{id}/reprocess JSON `{settings: {...}}` => Book (202); replaces extracted chapters, retains edited metadata and custom cover, regenerates downloads automatically
@@ -56,7 +60,7 @@ Iqra uses an Arabic-only اقرأ SVG logo, serif headings, and responsive layou
 
 ## Library
 
-Generated projects include `Book.sample` in both the list and detail responses. The library reopens a matching project unless its status is `error`. It never infers sample identity from a filename or title. Uploaded PDFs and older projects can omit this field.
+Generated projects include `Book.sample` in both the list and detail responses. The library reopens a matching project unless its status is `error`. It never infers sample identity from a filename or title. Uploaded PDFs and older projects can omit this field. Browsing Samples creates no projects. The sample preview links to the source and current exports. The four newer examples open on the first interior page and start in comparison mode on wide screens. Saved samples resume the last reading position.
 
 The browser stores favorites by book ID and remembers the view, order and welcome illustration in `iqra-favorites`, `iqra-shelf-view`, `iqra-shelf-sort` and `iqra-night-sky` in local storage. These preferences do not modify book files or exports.
 

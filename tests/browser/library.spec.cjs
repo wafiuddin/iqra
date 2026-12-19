@@ -222,7 +222,7 @@ test('narrow layouts fit a missing cover, long Arabic title, list rows and sampl
   await expect(open).toBeVisible();
   await expectFits(page);
   await button(page, /^Samples\b/).click();
-  await expect(page.locator('.sample-card')).toHaveCount(4);
+  await expect(page.locator('.sample-card')).toHaveCount(8);
   await expectFits(page);
   await button(page, 'Surprise me').click();
   await expect(button(page.getByRole('dialog'), 'Read sample')).toBeVisible();
@@ -254,10 +254,26 @@ test('at 320px library and sample covers fit their frames and clear the surprise
   expect(errors).toEqual([]);
 });
 
-test('a new library offers four samples without creating any books', async ({ page }) => {
+test('a new library offers eight filterable samples without creating any books', async ({ page }) => {
   const errors = await visitLibrary(page, []);
-  await expect(page.locator('.sample-card')).toHaveCount(4);
+  await expect(page.locator('.sample-card')).toHaveCount(8);
   await expect(button(page, 'Choose a PDF')).toBeVisible();
+  for (const [label, ids] of [
+    ['Short stories', ['moon', 'tide', 'cloud', 'garden']],
+    ['Arabic & Jawi', ['arabic', 'jawi']],
+    ['Comics & manga', ['comic', 'manga']],
+  ]) {
+    await button(page, label).click();
+    const cards = page.locator('.sample-card');
+    await expect(cards).toHaveCount(ids.length);
+    expect(await cards.evaluateAll(nodes => nodes.map(node => node.dataset.color))).toEqual(ids);
+    await button(page, 'Surprise me').click();
+    const title = await page.locator('.surprise-pick h3').innerText();
+    expect(await cards.locator('strong').allInnerTexts()).toContain(title);
+    await page.keyboard.press('Escape');
+  }
+  await button(page, 'All').click();
+  await expect(page.locator('.sample-card')).toHaveCount(8);
   for (const width of [1440, 660, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expectFits(page);

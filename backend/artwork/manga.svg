@@ -1,0 +1,325 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="432" height="648" viewBox="0 0 432 648">
+<defs>
+  <!-- Brushwork and screen tones -->
+  <g id="toneRow">
+    <circle cx="1" cy="1" r="1.1"/><circle cx="6" cy="1" r="1.1"/>
+    <circle cx="11" cy="1" r="1.1"/><circle cx="16" cy="1" r="1.1"/>
+    <circle cx="21" cy="1" r="1.1"/><circle cx="26" cy="1" r="1.1"/>
+    <circle cx="31" cy="1" r="1.1"/><circle cx="36" cy="1" r="1.1"/>
+  </g>
+  <g id="tone">
+    <use xlink:href="#toneRow"/><use xlink:href="#toneRow" x="2.5" y="5"/>
+    <use xlink:href="#toneRow" y="10"/><use xlink:href="#toneRow" x="2.5" y="15"/>
+    <use xlink:href="#toneRow" y="20"/><use xlink:href="#toneRow" x="2.5" y="25"/>
+    <use xlink:href="#toneRow" y="30"/><use xlink:href="#toneRow" x="2.5" y="35"/>
+  </g>
+  <g id="screen">
+    <use xlink:href="#tone"/><use xlink:href="#tone" x="40"/><use xlink:href="#tone" x="80"/>
+    <use xlink:href="#tone" x="120"/><use xlink:href="#tone" x="160"/>
+    <use xlink:href="#tone" x="200"/><use xlink:href="#tone" x="240"/>
+  </g>
+  <g id="cloud">
+    <path d="M-140 15Q-80 8-47-4Q-26-16-8-17Q24-18 34-7Q39-4 53-5Q78-6 82 2L147 4L58 7Q49 11 48 14L78 15L-56 22L-44 16Z"/>
+    <path d="M-62 11Q-46 9-25 0Q8-11 18-3Q5-8-33 6ZM6 10L53 4L24 9Z" fill="#fff"/>
+  </g>
+  <g id="moon">
+    <circle r="90" fill="white"/>
+    <path d="M-3-88Q-72-73-75-4Q-76 49-26 84Q-84 66-88 5Q-91-79-3-88Z" fill="#dedede"/>
+    <path d="M23-70Q50-71 59-46L50-44L42-35Q28-45 21-41L15-48L1-49Q-8-72 23-70ZM-60-14L-53-23L-46-17L-45-1L-34-1L-31 12L-50 18L-60 12Z" fill="#ededed"/>
+    <circle cx="51" cy="-16" r="8" fill="#ededed"/><circle cx="63" cy="-26" r="4" fill="#ededed"/>
+  </g>
+  <g id="petal">
+    <path d="M-13 1Q-5-11 16-5L11-1L17 1Q-8 2-13 1Z"/>
+  </g>
+  <g id="pine">
+    <path d="M-5 10L-1-157L1-109L20-83L4-91L5-78Q22-48 35-50L3-59L5-54Q13-37 49-27L27-29L33-25Q20-25 5-41L6-34Q18-12 46-9L40-6L53 1Q27 0 4-26L6 10Z"/>
+    <path d="M-1-135L-17-98L-3-107L-12-90L-29-77Q-17-77-3-93L-3-84Q-16-64-40-60Q-25-57-4-72L-3-60Q-15-43-47-35L-39-32L-54-26Q-22-30-4-50L-4-38Q-29-6-54-7L-34-4L-42 0Q-16-5-1-25Z"/>
+    <path d="M-12-107L-18-103L-17-99L-29-94L-11-97ZM-19-70L-43-57L-27-57ZM19-91L25-85L18-86ZM32-57L49-49L23-50Z"/>
+  </g>
+  <g id="ridge">
+    <path d="M-14-70Q96-31 154-35Q176-29 214-20L289-41L441-62V112H-25Z"/>
+    <use xlink:href="#pine" transform="translate(0 -32) scale(.83)"/>
+    <use xlink:href="#pine" transform="translate(46 -17) scale(.65)"/>
+    <use xlink:href="#pine" transform="translate(74 -24) scale(.6)"/>
+    <use xlink:href="#pine" transform="translate(101 -9) scale(.76)"/>
+    <use xlink:href="#pine" transform="translate(125 -24) scale(.53)"/>
+    <use xlink:href="#pine" transform="translate(154 -31) scale(.34)"/>
+    <use xlink:href="#pine" transform="translate(183 -22) scale(.24)"/>
+    <use xlink:href="#pine" transform="translate(252 -15) scale(.32)"/>
+    <use xlink:href="#pine" transform="translate(285 -15) scale(.5)"/>
+    <use xlink:href="#pine" transform="translate(331 -15) scale(.72)"/>
+    <use xlink:href="#pine" transform="translate(373 -15) scale(.85)"/>
+    <use xlink:href="#pine" transform="translate(401 -15) scale(.75)"/>
+    <use xlink:href="#pine" transform="translate(429 -15)"/>
+  </g>
+  <g id="branch">
+    <path d="M-5-5Q52 41 58 65Q88 78 110 113L157 137L116 124Q128 151 168 184L218 184L184 189Q212 213 257 219Q155 210 99 126Q92 98 54 81L-16 67Z"/>
+    <path d="M71 86Q107 78 148 90L180 71L160 94L210 100Q153 105 141 93L105 90L71 95ZM133 157Q135 193 161 221L189 250Q135 218 124 164ZM48 74L74 136L62 123L62 146L55 110L17 72Z"/>
+    <path d="M100 90Q81 66 108 51Q107 80 100 90ZM120 89Q137 110 153 110Q142 94 120 89ZM174 97Q189 74 222 83Q203 99 174 97ZM164 188Q182 153 215 160Q191 184 164 188ZM156 218Q189 209 204 226Q179 229 156 218ZM56 112Q54 145 32 158Q33 134 56 112Z"/>
+  </g>
+  <g id="rain" stroke-width="1.4">
+    <path d="M1 11L-20 62M54-7L33 53M75-8L68 11M139 47L114 102M179 23L148 96M127 1L116 30M233-20L207 57M193 101L176 151M269 31L249 91M308 0L272 98M367 21L356 54M333 42L292 148M395 31L357 126M307 158L283 221M410 128L383 185M14 96L-54 259M73 58L41 132M50 166L26 234M116 126L80 212M132 174L115 223M176 214L159 264M242 118L196 231M250 154L236 191M305 243L294 274M340 190L319 242"/>
+  </g>
+  <g id="ripples">
+    <path d="M-15 4Q101-2 176 5Q91 2 60 9ZM112 15L257 8L205 16L221 19ZM300 3L430 7L373 13ZM61 27L189 33L6 38ZM201 43Q288 22 429 25L312 35L343 40ZM239 52L420 51L325 57ZM-8 50L85 52L47 55L134 60L-9 60ZM7 70L141 63L190 71L264 70L253 76L158 78ZM276 89Q349 70 430 65L396 80Z"/>
+  </g>
+  <!-- A crane folded from a letter -->
+  <g id="crane" stroke="#111" stroke-linejoin="round" stroke-width="2.8">
+    <path d="M33 14L72-34L103-14L72-19L46 26L7 39L-22 20L-102-19L-29 3L-3-84L18-62L26-7Z" fill="#fff"/>
+    <path d="M7 39L23-9L46 26L20 30Z" fill="#b4b4b4"/>
+    <path d="M-27 17L-75-77L23-9L7 39Z" fill="#fff"/>
+    <path d="M-27 17L7 39L-75-77Z" fill="#c3c3c3" stroke-width="1.5"/>
+    <path d="M-13-34L-3-84L6-21Z" fill="#aaa" stroke-width="1.6"/>
+    <path d="M23-9L-20 8L7 39ZM33 3L72-34L72-19L46 26Z" fill="#eee" stroke-width="1.1"/>
+    <path d="M46 12L63-12L43 22L37 10Z" fill="#aaa" stroke="none"/>
+    <path d="M28 6L36 18M28 12L35 22M27 18L31 24" stroke-width="1.2"/>
+  </g>
+  <!-- Yuki, in a striped wool scarf. Origin at eye level. -->
+  <g id="fox" stroke-linejoin="round" stroke="#0c0c0c">
+    <path d="M-85 9Q-96-36-105-126Q-66-112-22-68L-5-75L-7-66L30-69L37-63Q62-92 92-106Q91-66 77-21L99-4L87-7L107 7L94 8Q103 16 126 21L100 26L112 31Q41 79-30 67L-46 73L-41 60L-88 57L-80 51L-118 43L-102 33L-127 21L-103 13L-107 2Z" fill="#171717" stroke-width="4"/>
+    <path d="M-80-32Q-91-45-96-102Q-54-70-50-53L-69-65L-63-53L-78-63L-72-44L-85-57Z" fill="#eee" stroke="none"/>
+    <path d="M55-53L81-88L73-38L69-55L61-42L62-54Z" fill="#eee" stroke="none"/>
+    <path d="M-90-92L-72-77L-80-78L-74-68ZM80-85L75-72L69-65Z" fill="#888" stroke="none"/>
+    <path d="M-94 18Q-58-1-29 21Q7 38 19 25L40 10Q66-5 92 19L81 19L100 25L86 26L95 31Q43 69-10 56L-25 60L-19 53L-55 55L-51 50L-86 48L-74 42L-96 41L-83 33L-108 24L-85 24Z" fill="#fff" stroke="none"/>
+    <path d="M-87 23L-99 21M-71 26L-86 30M-62 29L-79 37M-49 34L-65 41M61 15L73 21M57 20L65 26M-37 47L-45 50" stroke-width="2"/>
+    <path d="M1 18Q12 10 25 16Q23 26 15 27Q7 27 1 18Z"/>
+    <path d="M11 17L18 16" stroke="white" stroke-width="2"/>
+    <path d="M-65-10Q-79-27-47-35Q-23-33-24-22L-40-15Z" fill="white" stroke="none"/>
+    <path d="M36-22Q44-41 62-33L70-21L52-17Z" fill="white" stroke="none"/>
+    <path d="M-42-32Q-18-26-39 1Q-60-7-55-23L-50-25Z" fill="#171717" stroke="none"/>
+    <path d="M41-23Q42-38 55-32Q66-23 56-10Q45-7 41-23Z" fill="#171717" stroke="none"/>
+    <ellipse cx="-38" cy="-26" rx="5" ry="4" stroke="none" fill="white"/>
+    <circle cx="55" cy="-27" r="3.6" stroke="none" fill="white"/>
+    <path d="M-62-38Q-42-61-29-49Q-41-39-62-38ZM36-47Q45-59 60-41L42-42Z" fill="white" stroke="none"/>
+    <path d="M-42 3L-56 9M-30 4L-40 10M-17 6L-25 11M56 0L65 3M61 6L69 9" stroke="#aaa" stroke-width="2"/>
+    <path d="M4 33L10 37L16 31L21 35" fill="none" stroke-width="2.9" stroke-linecap="round"/>
+    <path d="M-7-47L-14-59L-2-56L1-45L6-58L14-56L6-49L3-39Z" stroke="none" fill="#fff"/>
+  </g>
+  <g id="scarf" stroke="#111" stroke-width="3.8" stroke-linejoin="round">
+    <path d="M-51 60C-137 18-178 130-275 53L-254 66L-282 42Q-230 73-209 63L-245 59C-185 50-164-14-97 3L-89 23L-79 30L-53 32Z" fill="#fff"/>
+    <path d="M-102 23Q-148 12-209 69L-191 58L-206 73Q-117 19-83 43Z" fill="#171717" stroke="none"/>
+    <path d="M-230 51L-199 78L-218 81L-248 61ZM-209 45L-186 69L-192 72L-218 48Z" stroke="none"/>
+    <path d="M-69 43Q-89 63-75 79Q-80 103 16 90Q74 83 57 43L45 38Q-12 66-69 43Z" fill="#fff"/>
+    <path d="M-69 50Q-20 79 51 45L53 58Q-6 84-71 63ZM-69 72Q-9 94 51 64L49 70Q-12 97-67 78Z" stroke="none"/>
+    <path d="M-64 84L-64 89M-57 85L-58 90M-51 86L-51 92M-43 88L-43 93" stroke-width="1.5"/>
+  </g>
+  <g id="tail" stroke="#111" stroke-width="4">
+    <path d="M14 164Q-79 208-231 102Q-139 257-3 226L23 219L42 206Z" fill="#191919"/>
+    <path d="M-123 163L-145 164L-134 175L-165 162L-124 207L-164 181L-153 202Q-183 181-212 149L-204 167Q-229 141-242 91Q-196 135-123 163Z" fill="white"/>
+    <path d="M-235 104L-210 135M-208 131L-182 152M-200 129L-188 144" stroke-width="2"/>
+  </g>
+  <g id="sitting">
+    <use xlink:href="#tail"/>
+    <path d="M-64 57Q-148 174-60 198H53Q88 169 52 76Z" fill="#171717"/>
+    <path d="M-35 76Q-26 108 1 113L-4 114Q21 133 34 167L36 152Q82 154 39 74Z" fill="white"/>
+    <path d="M-36 133Q-44 190-25 195Q11 201 30 188L17 177L14 139M39 133Q50 207 69 184" fill="#171717" stroke="#bbb" stroke-width="2"/>
+    <use xlink:href="#scarf"/><use xlink:href="#fox"/>
+  </g>
+  <g id="cover">
+    <rect width="432" height="648" fill="#151515"/>
+    <path d="M-14 128Q182 44 450 138V624H-12Z" fill="#2c2c2c"/>
+    <path d="M-14 256Q162 124 454 199L442 651H-10Z" fill="#525252"/>
+    <use xlink:href="#moon" transform="translate(206 322) scale(1.81)"/>
+    <use xlink:href="#cloud" transform="translate(85 241) rotate(-5) scale(.84)" fill="#888"/>
+    <use xlink:href="#cloud" transform="translate(366 273) rotate(-4) scale(.87)" fill="#888"/>
+    <path d="M-13 271L43 317L115 368L154 329L188 330L227 385L266 356L293 375L387 302L445 334V544H-14Z" fill="#bdbdbd"/>
+    <use xlink:href="#ridge" y="467" fill="#696969"/>
+    <use xlink:href="#ridge" y="516" fill="#353535"/>
+    <use xlink:href="#pine" transform="translate(422 566) scale(1.76)" fill="#111"/>
+    <use xlink:href="#pine" transform="translate(4 574) scale(1.53)" fill="#111"/>
+    <use xlink:href="#branch" transform="translate(425 84) scale(-.49 .49)" fill="#111"/>
+    <use xlink:href="#branch" transform="translate(0 126) scale(.53)" fill="#111"/>
+    <path d="M79 367Q160 373 226 312M106 380Q199 382 253 300M151 373Q223 354 259 316" fill="none" stroke="#555" stroke-width="1.9"/>
+    <use xlink:href="#crane" transform="translate(222 277) rotate(-21) scale(1.05)"/>
+    <path d="M-20 578Q55 559 116 585L118 573L159 576L262 559L356 570L458 549V671H-20Z" fill="white"/>
+    <use xlink:href="#sitting" transform="translate(235 430) rotate(-8) scale(.72)"/>
+    <use xlink:href="#ripples" y="584" fill="#333"/>
+    <use xlink:href="#petal" transform="translate(155 273) rotate(-22)" fill="#444"/>
+    <use xlink:href="#petal" transform="translate(404 394) rotate(139)" fill="white"/>
+    <use xlink:href="#petal" transform="translate(336 313) rotate(35)" fill="#333"/>
+    <use xlink:href="#petal" transform="translate(89 181) rotate(27)" fill="white"/>
+    <use xlink:href="#petal" transform="translate(78 477) rotate(-37)" fill="white"/>
+    <use xlink:href="#petal" transform="translate(381 541) rotate(22)" fill="white"/>
+    <rect x="115" y="597" width="202" height="35" fill="#151515" stroke="white" stroke-width="3"/>
+    <text x="216" y="620" font-size="15" font-family="sans-serif" text-anchor="middle" font-weight="bold" fill="white">I Q R A   S T U D I O</text>
+    <text x="216" y="70" font-size="80" text-anchor="middle" font-family="serif" font-weight="bold" font-style="italic" fill="#fff">The Paper</text>
+    <text x="216" y="149" font-size="104" text-anchor="middle" font-family="serif" font-weight="bold" fill="#fff">Crane</text>
+  </g>
+  <!-- The storm. Read the panels from right to left. -->
+  <g id="storm">
+    <rect width="408" height="340" fill="#333"/>
+    <use xlink:href="#moon" transform="translate(87 75) scale(.68)"/>
+    <use xlink:href="#cloud" transform="translate(131 57) rotate(-5)" fill="#8e8e8e"/>
+    <use xlink:href="#cloud" transform="translate(29 94) rotate(-7) scale(.7)" fill="#787878"/>
+    <path d="M-13 182L84 132L129 165L184 112L259 157L313 128L425 184V296H-11Z" fill="#aaa"/>
+    <use xlink:href="#ridge" y="225" fill="#646464"/>
+    <use xlink:href="#ridge" y="255" fill="#141414"/>
+    <use xlink:href="#rain" stroke="#bbb"/>
+    <use xlink:href="#rain" stroke="#aaa" transform="translate(47 24)"/>
+  </g>
+  <g id="p2a">
+    <use xlink:href="#storm"/>
+    <use xlink:href="#branch" transform="translate(202 -22) scale(-.64 .54)"/>
+    <use xlink:href="#sitting" transform="translate(108 180) rotate(9) scale(-.55 .55)"/>
+    <use xlink:href="#rain" stroke="white" transform="translate(0 -88) scale(.8 1.1)"/>
+    <ellipse cx="146" cy="54" rx="46" ry="47" fill="white" stroke="#111" stroke-width="2"/>
+    <path d="M142 97L134 125L155 96" stroke="#111" fill="#fff" stroke-width="2"/>
+    <text x="146" y="41" font-size="14.5" font-family="sans-serif" font-weight="bold" text-anchor="middle">EVEN THE</text>
+    <text x="146" y="59" font-size="14.5" font-family="sans-serif" font-weight="bold" text-anchor="middle">MOON IS</text>
+    <text x="146" y="77" font-size="14.5" font-family="sans-serif" font-weight="bold" text-anchor="middle">HIDING.</text>
+  </g>
+  <g id="p2b">
+    <rect width="200" height="218" fill="#cfcfcf"/>
+    <use xlink:href="#screen" transform="translate(-15 16) rotate(-17)" fill="#999"/>
+    <use xlink:href="#screen" transform="translate(-8 195) rotate(-17)" fill="#888"/>
+    <path d="M-8 121Q61 86 153 83Q63 90-14 112ZM-32 171L174 44L59 123ZM83 159Q177 119 202 55Q199 120 83 159Z" fill="#fff"/>
+    <path d="M49 198Q132 174 174 129M73 185Q151 158 172 102M92 201L167 154M28 78Q106 85 213 0" stroke="#111" fill="none" stroke-width="2.5"/>
+    <use xlink:href="#petal" transform="translate(169 76) rotate(-40)"/>
+    <use xlink:href="#petal" transform="translate(35 171) rotate(-26)"/>
+    <use xlink:href="#crane" transform="translate(93 130) rotate(-16) scale(-.68 .68)"/>
+    <text x="99" y="45" fill="#111" font-family="serif" font-weight="bold" font-style="italic" text-anchor="middle" font-size="33" transform="rotate(-10 99 45)">FSSSH</text>
+  </g>
+  <g id="p2c">
+    <rect width="408" height="112" fill="#252525"/>
+    <path d="M0 14L118 39L0 33ZM0 44L102 53L0 48ZM0 82L189 46L0 107ZM408 3L227 57L408 25ZM408 39L262 58L408 48ZM408 71L287 56L408 96Z" fill="#eee"/>
+    <use xlink:href="#fox" transform="translate(217 95) rotate(4) scale(-1.62 1.62)"/>
+    <path d="M323 56L318 9L308 10ZM333 62L378 14L360 5Z" fill="#fff"/>
+    <ellipse cx="56" cy="55" rx="50" ry="46" stroke="#111" stroke-width="2.5" fill="white"/>
+    <text x="56" y="62" font-size="19" font-weight="bold" font-style="italic" font-family="sans-serif" text-anchor="middle">PAPER?</text>
+  </g>
+  <g id="p2d">
+    <use xlink:href="#storm" transform="translate(0 -68)"/>
+    <rect x="-1" y="157" width="411" height="143" fill="#777"/>
+    <path d="M-10 154L98 155L124 161L195 155L282 157L420 154V171L255 165L240 176L129 176L184 169L9 164Z" fill="white"/>
+    <use xlink:href="#ripples" fill="#c5c5c5" transform="translate(-18 176) scale(1.12 .95)"/>
+    <use xlink:href="#ripples" fill="#111" transform="translate(-5 220) scale(1.1)"/>
+    <path d="M408 93L347 136L299 167L223 202L266 222L290 213L275 237L294 229L302 264L360 249L352 271L420 289Z" fill="#0c0c0c"/>
+    <path d="M231 200L341 148L274 199L293 192L288 203L254 209ZM324 244L318 225L354 201L329 222Z" fill="#aaa"/>
+    <use xlink:href="#sitting" transform="translate(326 111) rotate(-21) scale(-.43 .43)"/>
+    <path d="M254 98Q183 161 177 115Q169 61 109 164M273 97Q172 193 169 117Q160 82 133 124" fill="none" stroke="#eee" stroke-width="1.7"/>
+    <use xlink:href="#crane" transform="translate(85 178) rotate(-42) scale(-.62 .62)"/>
+    <use xlink:href="#rain" transform="translate(14 12)" stroke="#eee"/>
+    <ellipse cx="222" cy="48" rx="62" ry="39" fill="#fff" stroke="#111" stroke-width="2.2"/>
+    <path d="M251 80L281 106L263 72" fill="white" stroke="#111" stroke-width="2"/>
+    <text x="222" y="44" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">DON'T</text>
+    <text x="222" y="62" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">GET WET!</text>
+  </g>
+  <!-- The leap. These four panels are flattened as one scanned sheet. -->
+  <g id="splash">
+    <path d="M-153 33Q-107 31-154 8Q-119 16-151-14Q-96 16-120-29Q-96-24-104-40Q-112-54-101-57Q-86-62-89-30Q-90-16-74-19Q-64-11-79-55Q-53-24-56-62Q-49-55-45-27Q-23-16-26-56Q-9-49-19-27Q-16-13 14-45Q4-12 38-54Q40-33 21-14Q30-9 59-23Q83-42 93-34Q81-31 75-14Q87-12 117-18Q69-3 114 18L175 46Z" fill="#fff" stroke="#111" stroke-width="3.5"/>
+    <path d="M-132 13Q-105 24-100 6L-113-11Q-81 15-84-4Q-65 14-64-21Q-42-5-41-44Q-30-7-18-9L4-29Q-3-3 24-12Q9 5 71-16Q55 5 84 18L-54 26Z" fill="#aaa"/>
+    <ellipse cx="-46" cy="-78" rx="7" ry="11" fill="white" stroke="#111" stroke-width="2"/>
+    <circle cx="7" cy="-59" r="7" stroke="black" fill="#fff" stroke-width="2"/>
+    <circle cx="76" cy="-47" r="5.5" stroke="black" fill="#fff" stroke-width="2"/>
+  </g>
+  <g id="p3a">
+    <rect width="408" height="324" fill="#ddd"/>
+    <path d="M421-5L198 70L365-7ZM421 5L119 150L426 68ZM414 79L145 177L435 119ZM0 60L110 0H64L0 47ZM-12 95L231-21L165 0L0 78ZM0 221L256 58L-3 143Z" fill="#fff"/>
+    <path d="M420-3L125 125L379 0ZM408 13L146 137L425 11ZM409 98L145 179L436 107ZM431 151L194 191L423 162ZM415 173L219 203L441 176ZM29-16L-22 68L-19 25ZM0 13L-11 30L-12-9ZM2 64L98 1L84-20ZM-12 83L176-13L174-25ZM-9 226L104 136L-3 201ZM-3 253L119 168L-20 255Z" fill="#111"/>
+    <path d="M-13 111L202-6M410 77L254 128M66 239L263 107M405 189L266 208M410 0L189 114" stroke="#111" stroke-width="2"/>
+    <use xlink:href="#screen" transform="translate(161 186) rotate(-9)" fill="#999"/>
+    <rect x="-2" y="219" width="419" height="128" fill="#1c1c1c"/>
+    <use xlink:href="#ripples" y="223" fill="#888"/>
+    <use xlink:href="#splash" transform="translate(374 254) scale(1.03)"/>
+    <path d="M175 142Q220 66 280 103Q375 110 405 30Q401 146 297 131L308 163L280 165L254 153Q242 201 192 194L146 242Q117 255 120 235L142 206Q120 217 92 217Q63 204 99 193Q151 181 175 142Z" fill="#171717"/>
+    <path d="M332 98Q378 86 405 30Q406 114 335 129L355 112L333 114L350 103Z" stroke="#171717" stroke-width="2" fill="white"/>
+    <path d="M183 185Q145 203 136 211Q127 219 143 211L175 195L148 228L185 197Z" fill="white"/>
+    <g transform="translate(150 150) rotate(-32) scale(-.57 .57)">
+      <use xlink:href="#scarf"/><use xlink:href="#fox"/>
+    </g>
+    <use xlink:href="#crane" transform="translate(58 225) rotate(-8) scale(-.52 .52)"/>
+    <use xlink:href="#splash" transform="translate(150 307) scale(.91 .73)"/>
+    <use xlink:href="#ripples" transform="translate(0 277) scale(1.14 .67)" fill="#111"/>
+    <g transform="rotate(-17 98 60)">
+      <path d="M13 28L173 25L146 36L198 30L169 74L176 80L90 75L15 83L20 72L3 77L27 53Z" fill="white"/>
+      <text x="98" y="68" font-style="italic" font-weight="bold" text-anchor="middle" font-size="44" font-family="sans-serif" fill="#111">WHIP!</text>
+    </g>
+  </g>
+  <g id="p3b">
+    <rect width="200" height="160" fill="#444"/>
+    <use xlink:href="#ripples" y="99" fill="#ccc"/>
+    <use xlink:href="#fox" transform="translate(176 71) rotate(-9) scale(-.8 .8)"/>
+    <use xlink:href="#crane" transform="translate(82 82) rotate(19) scale(-.68 .68)"/>
+    <path d="M40 132Q40 141 82 136M25 138Q64 159 118 138" stroke="#fff" stroke-width="2.4" fill="none"/>
+    <text x="48" y="33" text-anchor="middle" font-size="24" font-style="italic" font-family="serif" font-weight="bold" fill="white">tap</text>
+  </g>
+  <g id="p3c">
+    <rect width="200" height="160" fill="#ddd"/>
+    <use xlink:href="#screen" transform="translate(-58 116) rotate(-19)" fill="#888"/>
+    <path d="M-20 3L81 40L-7 52Z" fill="#fff"/>
+    <use xlink:href="#crane" transform="translate(92 105) rotate(-49) scale(-.72 .72)"/>
+    <path d="M131 110L188 98M131 122L177 119M131 131L168 135M68 46L33 14M58 50L19 34" stroke="#111" stroke-width="3"/>
+    <text x="161" y="35" text-anchor="middle" font-weight="bold" font-size="28" font-family="serif" font-style="italic" transform="rotate(12 161 35)">flip</text>
+  </g>
+  <g id="p3d">
+    <rect width="408" height="124" fill="#fff"/>
+    <use xlink:href="#screen" transform="translate(8 20) rotate(14)" fill="#aaa"/>
+    <use xlink:href="#screen" transform="translate(260 35) rotate(14)" fill="#aaa"/>
+    <use xlink:href="#fox" transform="translate(186 71) scale(-.97 .97)"/>
+    <path d="M42 166L80 72L149 97L175 76L271 105L268 159Z" stroke="#111" stroke-width="3" fill="#efefef"/>
+    <path d="M80 72L154 137L149 97L175 76L201 141Z" fill="#ccc"/>
+    <path d="M322 98L217 75L314 87" fill="#fff" stroke="#111" stroke-width="2"/>
+    <ellipse cx="339" cy="62" rx="56" ry="52" fill="#fff" stroke="#111" stroke-width="2"/>
+    <text x="339" y="58" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="bold">IT'S A</text>
+    <text x="339" y="78" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="bold">LETTER!</text>
+  </g>
+  <!-- Replies -->
+  <g id="p4a">
+    <rect width="408" height="185" fill="#1d1d1d"/>
+    <use xlink:href="#ripples" y="28" fill="#aaa"/>
+    <use xlink:href="#ripples" y="92" fill="#858585"/>
+    <g transform="translate(45 24) rotate(-4 158 68)">
+      <path d="M5 0H307L322 134L0 139Z" fill="#fff" stroke="#111" stroke-width="3"/>
+      <path d="M5 0L160 65L307 0L236 51L322 134L158 76L0 139L88 60Z" fill="#eee"/>
+      <path d="M160 0V137M5 0L322 134M0 139L307 0M3 72L314 69" fill="none" stroke="#bbb" stroke-width="1"/>
+      <text x="157" y="43" font-family="serif" text-anchor="middle" font-style="italic" font-size="22">To whoever finds this,</text>
+      <text x="157" y="89" font-family="serif" text-anchor="middle" font-style="italic" font-weight="bold" font-size="24">Will you be my friend?</text>
+      <path d="M148 104Q147 94 156 101Q165 94 164 104L156 113Z"/>
+    </g>
+    <path d="M-11 151C-3 76 49 75 45 97Q58 73 70 95Q91 94 84 122L66 179L41 205H-10ZM415 142C406 95 389 70 375 82Q365 61 353 78Q339 62 330 86L351 162L380 202L416 213Z" fill="#111"/>
+    <path d="M43 94L40 112M69 94L63 115M374 77L384 102M352 77L368 101" fill="none" stroke="#aaa" stroke-width="2"/>
+  </g>
+  <g id="p4b">
+    <rect width="200" height="160" fill="white"/>
+    <use xlink:href="#screen" transform="translate(0 50) rotate(-12)" fill="#888"/>
+    <use xlink:href="#fox" transform="translate(134 124) rotate(-8) scale(-.88 .88)"/>
+    <ellipse cx="41" cy="42" rx="31" ry="34" stroke="#111" stroke-width="2" fill="white"/>
+    <text x="41" y="47" font-size="24" text-anchor="middle" font-family="sans-serif" font-weight="bold">...</text>
+  </g>
+  <g id="p4c">
+    <rect width="200" height="160" fill="#d0d0d0"/>
+    <path d="M0 0L75 92L0 37ZM134-10L109 84L198-13ZM0 152L108 92L8 117Z" fill="white"/>
+    <use xlink:href="#fox" transform="translate(92 116) scale(-.62 .62)"/>
+    <path d="M38 102L58 88L82 97L128 84L142 117L91 123L47 112Z" fill="#171717"/>
+    <path d="M56 107Q61 92 70 107M103 104Q112 90 122 104" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M77 133Q84 157 94 133Z"/>
+    <path d="M127 122L142 126M125 128L137 132M48 123L55 120M51 129L58 126" stroke="#888" stroke-width="2.5"/>
+    <path d="M85 77L123 70L111 75L152 78L158 56L190 61L180 39L195 24L162 18L169 4L139 14L123 4L115 19L80 13L93 37L71 53L97 56Z" fill="white" stroke="#111" stroke-width="2.5"/>
+    <text x="134" y="49" font-size="25" text-anchor="middle" font-weight="bold" font-family="sans-serif" font-style="italic">YES!</text>
+  </g>
+  <g id="p4d">
+    <rect width="408" height="263" fill="#555"/>
+    <use xlink:href="#moon" transform="translate(81 78) scale(.65)"/>
+    <use xlink:href="#cloud" transform="translate(141 86) scale(.51)" fill="#999"/>
+    <use xlink:href="#ridge" transform="translate(0 219) scale(1 .64)" fill="#aaa"/>
+    <use xlink:href="#ridge" transform="translate(0 250) scale(1 .85)" fill="#151515"/>
+    <use xlink:href="#pine" transform="translate(1 255) scale(.81)"/>
+    <use xlink:href="#pine" transform="translate(394 255) scale(1.15)"/>
+    <path d="M-2 236L40 219L152 239L252 214L290 179L342 189L431 147V267H-8Z" fill="#fff" stroke="#111" stroke-width="3"/>
+    <path d="M299 233Q177 248 116 238L253 253L369 243L286 247Z" fill="#bcbcbc"/>
+    <path d="M310 183Q271 147 199 155Q119 160 87 113M231 158Q150 181 109 145M233 119Q175 130 143 115" fill="none" stroke="#ddd" stroke-width="1.4"/>
+    <use xlink:href="#sitting" transform="translate(293 157) rotate(7) scale(-.33 .33)"/>
+    <use xlink:href="#crane" transform="translate(218 142) rotate(5) scale(-.45 .45)"/>
+    <use xlink:href="#crane" transform="translate(125 133) rotate(29) scale(-.32 .32)"/>
+    <use xlink:href="#crane" transform="translate(65 86) rotate(1) scale(-.23 .23)"/>
+    <use xlink:href="#crane" transform="translate(177 72) rotate(14) scale(-.19 .19)"/>
+    <use xlink:href="#crane" transform="translate(127 38) rotate(20) scale(-.12 .12)"/>
+    <use xlink:href="#crane" transform="translate(31 39) scale(-.1 .1)"/>
+    <rect x="222" y="13" width="172" height="63" fill="#fff" stroke="#111" stroke-width="2"/>
+    <text x="308" y="37" font-family="sans-serif" font-size="14" text-anchor="middle" font-weight="bold">I SENT A REPLY.</text>
+    <text x="308" y="59" font-family="sans-serif" font-size="15" text-anchor="middle" font-weight="bold">WELL, SIX.</text>
+    <text x="59" y="252" font-size="15" text-anchor="middle" font-family="serif" font-weight="bold">THE END</text>
+  </g>
+</defs>
+<use xlink:href="#cover"/>
+</svg>

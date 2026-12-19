@@ -2,7 +2,7 @@
 
 **Turn PDFs into EPUB and KEPUB books for your e-reader.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then read the result side by side with the original. Your library, edits, and exports stay local.
 
-![Iqra library with PDF import and four illustrated sample books](docs/library.png)
+![Eight stories, including Arabic, Malay Jawi, a color comic and a right-to-left manga, on the Iqra sample shelf](docs/library-samples.png)
 
 - **Convert** selectable text, scanned pages, and illustrated books. Automatic mode reflows text and preserves difficult layouts as images.
 - **Review** the chapter list, compare pages, and correct text in the browser. Try the paper, sepia, and night themes.
@@ -52,7 +52,7 @@ Without EPUBCheck installed, exports receive structural checks only; the report 
 
 ## Make a book
 
-1. Drop a PDF into the library or choose one of the four illustrated stories under **Samples**. **Try a sample book** starts with *The Moonlight Post Office*, a story about a squirrel delivering a letter to the moon.
+1. Drop a PDF into the library or choose one of the eight books under **Samples**. **Try a sample book** starts with *The Moonlight Post Office*, a story about a squirrel delivering a letter to the moon.
 2. Wait for Iqra to extract the content and prepare both ebook formats. Read a few pages in the preview; title, author, chapters, and ordinary page cleanup are handled automatically.
 3. Open **Export book** to choose EPUB, KEPUB, or both formats. The **Download KEPUB** shortcut downloads the KEPUB file directly. Editing remains optional; changed content can be saved and exported again.
 
@@ -64,6 +64,19 @@ Without EPUBCheck installed, exports receive structural checks only; the report 
 - Open **Samples** to try a story. Iqra creates a local copy the first time you open it. Choosing it again reopens that copy with your saved edits.
 
 The moon button switches the welcome illustration between daylight and moonlight. This browser remembers that choice, your favorites, sort order and view.
+
+## Compare the sample books
+
+Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you open an example, Iqra converts its original PDF locally. On wider screens it opens the first story page beside the PDF. On smaller screens tap **Compare PDF**. Use **Source PDF**, **EPUB** or **KEPUB** above the reader to download the available files. After editing, export again to refresh the downloads.
+
+| Story | What to try |
+| --- | --- |
+| بستان الغيوم · The Orchard of Clouds | Increase the Arabic text size and follow Zahra’s cloud from right to left. |
+| ڤراهو کچيل ميرا · Perahu Kecil Mira | Compare Malay in Jawi script with the printed page. Check the joined letters and dots. |
+| Bolt and the Last Star | Zoom into a color panel. The lettering stays with the drawing. |
+| The Paper Crane | Tap the left edge or swipe right to turn the page in this monochrome manga with English dialogue. |
+
+![The Paper Crane in the PDF and e-reader comparison](docs/compare-manga.png)
 
 ## Read and export
 
@@ -99,9 +112,11 @@ Google Images receives the title and author in the search link only when you ope
 | --- | --- | --- |
 | Automatic | Mixed books and general use | Reflows text; preserves detected difficult pages as images and reports them. |
 | Reflow | Novels and mostly text documents | Prioritizes adjustable text, paragraph cleanup, and detected chapters. Complex content may need correction. |
-| Preserve layout | Comics, illustrated books, diagrams, or difficult scans | Places rendered page images into the ebook so the page appearance survives. Text in those images cannot resize, search, or use the dictionary. |
+| Preserve every page | Comics, illustrated books, diagrams, or difficult scans | Places rendered page images into the ebook so the page appearance survives. Text in those images cannot resize, search, or use the dictionary. |
 
-Preserve-layout output is an EPUB containing page images, not a specialist fixed-layout or comic-panel format. Automatic mode uses conservative heuristics, not a guarantee that every difficult page is detected. Always inspect the quality notes and a representative selection of pages.
+Iqra looks for full-page art and panel borders in Automatic mode. Books made entirely of uncaptioned PDF page images use fixed-layout EPUB and KEPUB, with one sheet per screen on compatible readers. The preview lets you zoom and scroll. Mixed books and pages with edited captions use reflowable layout. If Automatic misses a panel, choose **Preserve every page** in Conversion.
+
+**Book details → Page turns** follows the PDF direction for preserved books when available, then the book language. Choose **Right to left** for manga with no direction in the PDF. This setting changes the preview and the next export while keeping text and page order intact.
 
 ## Scans and languages
 
@@ -117,7 +132,7 @@ Leave **Conversion → Scans & text recognition → Recognition language** on **
 
 Automatic recognition checks for Arabic script and looks for distinctive Jawi letters and Malay words on each candidate page. Short passages and shared words can be ambiguous. Choose **Jawi (Malay)** or **Arabic** for a known single-language scan if the automatic choice is wrong. For PDFs with a broken embedded text layer, set **OCR mode** to recognize every page.
 
-**Book language** controls reading direction in the preview, EPUB and KEPUB. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
+**Book language** controls text direction in the preview, EPUB and KEPUB. Iqra checks embedded Arabic-script text against its position on the page before making it editable. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
 
 Existing projects keep their saved settings and edited metadata. **Apply & rebuild book** recognizes the original PDF again and replaces chapter edits. Import a separate copy to preserve an edited edition.
 
@@ -162,6 +177,8 @@ Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and
 The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include both library skies, the paper, sepia and night reading themes, text, controls and focus indicators.
 
 The [اقرأ logo](frontend/public/iqra-wordmark.svg) uses outlined [Amiri Bold](https://github.com/aliftype/amiri) lettering with custom spacing for the vowel marks. The footer, reader frame, and browser icon use a simpler version for small sizes. The artwork works offline without a font download. To regenerate the SVGs and inline paths, run `.venv/bin/python scripts/build_wordmark.py /path/to/Amiri-Bold.ttf`. The [Amiri license](frontend/public/licenses/amiri-OFL.txt) ships with the app.
+
+The [Noto Naskh Arabic font](frontend/public/fonts/NotoNaskhArabic-Regular.otf) and [its license](frontend/public/licenses/noto-naskh-arabic-OFL.txt) ship with the app and reflowable Arabic-script books. The four new sample covers come from the original PDFs. Run `.venv/bin/python scripts/build_sample_covers.py` after changing the artwork or story titles and rebuild the frontend.
 
 The illustrated book waves once when the library opens. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to turn off these effects and interface transitions. The [motion styles](frontend/src/motion.css) apply only to the app and have no effect on exported ebooks.
 

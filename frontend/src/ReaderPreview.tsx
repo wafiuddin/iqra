@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Settings2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Settings2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Block, Book } from './types';
 import './reader.css';
 import IqraLogo from './IqraLogo';
@@ -12,6 +12,12 @@ function remember(key: string, value: unknown) { try { localStorage.setItem(key,
 export function savedChapter(book: Book): number {
   const saved = readJSON(`iqra-reading-${book.id}`) as Anchor | null;
   return Math.max(0, book.chapters?.findIndex(c => c.id === saved?.chapterId) ?? 0);
+}
+export function savedSourcePage(book: Book, chapterIndex: number) {
+  const saved = readJSON(`iqra-reading-${book.id}`) as Anchor | null;
+  const chapter = book.chapters?.[chapterIndex];
+  return chapter?.blocks.find(block => chapter.id === saved?.chapterId && block.id === saved.blockId)?.source_page
+    ?? chapter?.source_page ?? book.settings.start_page ?? 1;
 }
 function savedPreferences(): Preferences {
   const saved = readJSON('iqra-reader-preferences') || {};
@@ -43,7 +49,37 @@ export function isRtlLanguage(language: string): boolean {
     'sd', 'snd', 'ug', 'uig', 'yi', 'yid', 'ji', 'dv', 'div', 'syr', 'ckb', 'nqo', 'ks', 'arc'].includes(parts[0]);
 }
 
-export default function ReaderPreview({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget }: { book: Book; chapterIndex: number; onChapterChange: (index: number) => void; onNavigatePage: (page: number) => void; sourceTarget?: { page: number; request: number } }) {
+export function pageEdition(book: Book) {
+  return !!book.chapters?.some(c => c.blocks.length) && book.chapters.every(chapter =>
+    chapter.blocks.every(b => b.type === 'image' && !b.text && b.src === `page-${b.source_page}.jpg`));
+}
+
+export function hasCoverSection(book: Book) {
+  const first = book.chapters?.[0]?.blocks;
+  return (book.chapters?.length ?? 0) > 1 &&
+    (!book.cover || book.cover.source === 'pdf') && first?.length === 1 &&
+    first[0].src === `page-${book.settings.cover_page}.jpg` && !first[0].text;
+}
+
+export function turnsRightToLeft(book: Book) {
+  const preference = book.settings.page_direction;
+  if (preference && preference !== 'auto') return preference === 'rtl';
+  return book.page_progression ? book.page_progression === 'rtl' : isRtlLanguage(book.metadata.language);
+}
+
+type ReaderProps = {
+  book: Book; chapterIndex: number; sourcePage: number;
+  onChapterChange: (index: number) => void;
+  onNavigatePage: (page: number) => void;
+  onVisibleSource: (page: number) => void;
+  sourceTarget?: { page: number; request: number };
+};
+
+export default function ReaderPreview(props: ReaderProps) {
+  return pageEdition(props.book) ? <PageReader {...props}/> : <TextReader {...props}/>;
+}
+
+function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, onVisibleSource }: ReaderProps) {
   const chapter = book.chapters?.[chapterIndex];
   const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -76,10 +112,11 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
   const anchorRef = useRef<Anchor | null>(readJSON(`iqra-reading-${book.id}`));
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const restoreTimer = useRef(0);
-  const rtl = isRtlLanguage(book.metadata.language);
+  const rtl = turnsRightToLeft(book);
+  const rtlText = isRtlLanguage(book.metadata.language);
   const direction = rtl ? 'rtl' : 'ltr';
-  const readingFont = rtl
-    ? preferences.font === 'serif' ? '"Noto Naskh Arabic", "Geeza Pro", Amiri, "Times New Roman", serif' : '"Noto Sans Arabic", Tahoma, Arial, sans-serif'
+  const readingFont = rtlText
+    ? preferences.font === 'serif' ? '"Iqra Naskh", "Noto Naskh Arabic", "Geeza Pro", Amiri, "Times New Roman", serif' : '"Noto Sans Arabic", "Iqra Naskh", Tahoma, Arial, sans-serif'
     : preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif';
 
   // Physical columns always advance left-to-right, including for RTL books.
@@ -161,7 +198,9 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
     const value = Math.max(0, Math.min(pages - 1, target)); pageRef.current = value; setPage(value);
     if (contentRef.current && viewportRef.current) contentRef.current.style.transform = `translateX(${-value * viewportRef.current.clientWidth}px)`;
     captureAnchor();
-  }, [pages, captureAnchor]);
+    const block = chapter?.blocks.find(item => item.id === anchorRef.current?.blockId);
+    if (block) onVisibleSource(block.source_page);
+  }, [pages, captureAnchor, chapter, onVisibleSource]);
   const turnPage = useCallback((direction: 1 | -1) => {
     const target = page + direction;
     if (target >= 0 && target < pages) {
@@ -215,6 +254,9 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
   if (!chapter) return <div className="no-content">No reading content yet.</div>;
   const atStart = chapterIndex === 0 && page === 0;
   const atEnd = chapterIndex === (book.chapters?.length || 1) - 1 && page === pages - 1;
+  const coverCount = hasCoverSection(book) ? 1 : 0;
+  const chapterLabel = chapterIndex < coverCount ? 'Cover'
+    : `Chapter ${chapterIndex + 1 - coverCount} of ${book.chapters!.length - coverCount}`;
 
   return <div className="iqra-reader" aria-label="Paginated ebook reader" data-reading-direction={direction}>
     {noteReturn
@@ -223,9 +265,9 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
     <div className="reading-toolbar"><span><span className="reading-dot"/>Reading preview</span><button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
-      <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': rtl && book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont } as CSSProperties}>
-        <div className="ereader-running-head" title={chapter.title} lang={book.metadata.language} dir={direction}>{chapter.title}</div>
-        <div className="ereader-viewport" ref={viewportRef} tabIndex={0} aria-label={`Chapter ${chapterIndex + 1}, page ${page + 1} of ${pages}. ${rtl ? 'Left Arrow: next page. Right Arrow: previous page.' : 'Right Arrow: next page. Left Arrow: previous page.'}`} onPointerDown={e => { gesture.current = (e.target as HTMLElement).closest('a, button') ? null : { x: e.clientX, y: e.clientY }; }} onPointerUp={e => {
+      <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': rtlText && book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont } as CSSProperties}>
+        <div className="ereader-running-head" title={chapter.title} lang={book.metadata.language} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</div>
+        <div className="ereader-viewport" ref={viewportRef} tabIndex={0} aria-label={`${chapterLabel}, page ${page + 1} of ${pages}. ${rtl ? 'Left Arrow: next page. Right Arrow: previous page.' : 'Right Arrow: next page. Left Arrow: previous page.'}`} onPointerDown={e => { gesture.current = (e.target as HTMLElement).closest('a, button') ? null : { x: e.clientX, y: e.clientY }; }} onPointerUp={e => {
           if (!gesture.current || !window.getSelection()?.isCollapsed) return;
           const dx = e.clientX - gesture.current.x, dy = e.clientY - gesture.current.y; gesture.current = null;
           if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) { turnPage((dx < 0) !== rtl ? 1 : -1); return; }
@@ -243,11 +285,11 @@ export default function ReaderPreview({ book, chapterIndex, onChapterChange, onN
               const column = columnForRect(rect);
               if (column !== pageRef.current) goToPage(column);
             }}>
-            {chapter.blocks[0]?.type !== 'heading' && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtl ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
-            {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtl} onImageLoad={paginate} onNavigatePage={followContents} noteIds={noteIds} onNote={followNote} activeNote={noteReturn?.noteId}/>)}
+            {chapter.blocks[0]?.type !== 'heading' && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
+            {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtlText} onImageLoad={paginate} onNavigatePage={followContents} noteIds={noteIds} onNote={followNote} activeNote={noteReturn?.noteId}/>)}
           </div>
         </div>
-        <div className="ereader-page-footer" aria-live="polite"><span>Chapter {chapterIndex + 1} of {book.chapters?.length}</span><span data-testid="reader-page-position">{measured ? `Page ${page + 1} of ${pages}` : 'Laying out pages…'}</span></div>
+        <div className="ereader-page-footer" aria-live="polite"><span>{chapterLabel}</span><span data-testid="reader-page-position">{measured ? `Page ${page + 1} of ${pages}` : 'Laying out pages…'}</span></div>
         {turn && <span key={turn.id} className="page-edge" data-side={turn.side} aria-hidden="true"/>}
       </div><div className="ereader-bezel"><IqraLogo compact/><span>ONE PAGE AT A TIME</span></div>
     </div>
@@ -283,4 +325,83 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
   }
   if (block.type === 'index-entry') return <div {...attributes} className="reader-index-entry" style={{ paddingInlineStart: `${block.level || 1}em` }}>{content}</div>;
   return <p {...attributes} className={block.type === 'list-item' ? 'reader-list-item' : undefined}>{content}</p>;
+}
+
+// Keep each preserved sheet intact. Only the visible page is decoded, even
+// when the PDF has hundreds of panels and no chapter bookmarks.
+function PageReader({ book, sourcePage, onNavigatePage }: ReaderProps) {
+  const sheets = useMemo(() => book.chapters!.flatMap(chapter =>
+    chapter.blocks.map(block => ({ chapter, block }))), [book.chapters]);
+  const index = Math.max(0, sheets.findIndex(s => s.block.source_page === sourcePage));
+  const { chapter, block } = sheets[index];
+  const rtl = turnsRightToLeft(book);
+  const [zoomed, setZoomed] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const pageLabel = `Page ${index + 1} of ${sheets.length}`;
+  const go = useCallback((target: number) => {
+    if (sheets[target]) onNavigatePage(sheets[target].block.source_page);
+  }, [sheets, onNavigatePage]);
+  useLayoutEffect(() => {
+    setZoomed(false);
+    remember(`iqra-reading-${book.id}`, { chapterId: chapter.id, blockId: block.id, offset: 0 });
+  }, [book.id, chapter.id, block.id]);
+  useLayoutEffect(() => {
+    const view = viewport.current;
+    if (view) view.scrollTo(zoomed && rtl ? view.scrollWidth : 0, 0);
+  }, [zoomed, index, rtl]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.querySelector('[aria-modal="true"]')) return;
+      if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (event.key === 'Escape') { setZoomed(false); return; }
+      if (zoomed && event.key.startsWith('Arrow')) return;
+      const next = event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') || event.key === 'PageDown';
+      const prev = event.key === (rtl ? 'ArrowRight' : 'ArrowLeft') || event.key === 'PageUp';
+      if (next || prev) { event.preventDefault(); go(index + (next ? 1 : -1)); }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [index, rtl, go, zoomed]);
+  const zoomLabel = zoomed ? 'Fit page' : 'Zoom in';
+  return <div className="iqra-reader page-reader" aria-label="Illustrated ebook reader" data-reading-direction={rtl ? 'rtl' : 'ltr'}>
+    <div className="reading-toolbar">
+      <span><span className="reading-dot"/>Full-page preview</span>
+      <button className="reader-settings-button" onClick={() => { setZoomed(!zoomed); viewport.current?.focus({ preventScroll: true }); }}>
+        {zoomed ? <ZoomOut size={16}/> : <ZoomIn size={16}/>}{zoomLabel}
+      </button>
+    </div>
+    <div className="ereader-shell">
+      <div className="ereader-display">
+        <div className="ereader-running-head" dir="auto" lang={book.metadata.language}>{chapter.title}</div>
+        <div className={`ereader-viewport sheet-view${zoomed ? ' zoomed' : ''}`} aria-label={pageLabel} tabIndex={0} ref={viewport}
+          onPointerDown={e => { gesture.current = zoomed ? null : { x: e.clientX, y: e.clientY }; }}
+          onPointerCancel={() => { gesture.current = null; }}
+          onPointerUp={e => {
+            if (!gesture.current) return;
+            const dx = e.clientX - gesture.current.x, dy = e.clientY - gesture.current.y;
+            gesture.current = null;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const fraction = (e.clientX - rect.left) / rect.width;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + ((dx < 0) !== rtl ? 1 : -1));
+            else if (Math.abs(dx) <= 8 && Math.abs(dy) <= 8 && (fraction < .2 || fraction > .8)) go(index + ((fraction > .8) !== rtl ? 1 : -1));
+          }}>
+          <img key={block.id} draggable={false} data-block-id={block.id} alt={block.alt || pageLabel}
+            src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src!)}?v=${encodeURIComponent(book.updated_at)}`}/>
+        </div>
+        <div className="ereader-page-footer" aria-live="polite">
+          <span>{rtl ? 'Right to left' : 'Left to right'}</span><span data-testid="reader-page-position">{pageLabel}</span>
+        </div>
+      </div>
+      <div className="ereader-bezel"><IqraLogo compact/><span>ONE PAGE AT A TIME</span></div>
+    </div>
+    <div className="page-turn-controls" dir={rtl ? 'rtl' : 'ltr'}>
+      <button className="page-turn" aria-label="Previous page" disabled={!index} onClick={() => go(index - 1)}>{rtl ? <ArrowRight size={18}/> : <ArrowLeft size={18}/>}<span>Previous</span></button>
+      <div className="chapter-progress"><label htmlFor="sheet-progress" dir="ltr">{pageLabel}</label>
+        <input id="sheet-progress" aria-label="Book reading progress" aria-valuetext={pageLabel} type="range" min="1" max={sheets.length} value={index + 1} disabled={sheets.length === 1} onChange={e => go(Number(e.target.value) - 1)}/>
+      </div>
+      <button className="page-turn" aria-label="Next page" disabled={index + 1 === sheets.length} onClick={() => go(index + 1)}><span>Next</span>{rtl ? <ArrowLeft size={18}/> : <ArrowRight size={18}/>}</button>
+    </div>
+    <p className="reader-help">{zoomed ? 'Scroll to see the whole page. Press Escape or choose Fit page to return.' : rtl ? 'Read right to left. Tap the left edge, swipe right or press ← to turn the page.' : 'Tap the right edge, swipe left or press → to turn the page.'}</p>
+  </div>;
 }

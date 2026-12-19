@@ -192,6 +192,13 @@
 .view-switch button:hover { background: var(--brand-tint); }
 .view-switch button[aria-pressed=true] { background: var(--primary); color: white; }
 .sample-intro { color: var(--muted); font-size: 14px; margin: -13px 0 22px; line-height: 1.6; }
+.sample-categories { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 23px; }
+.sample-categories button { background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: 9px 15px; font-size: 13px; font-weight: 550; border-radius: 24px; }
+.sample-categories button:hover { background: var(--brand-soft); }
+.sample-categories button[aria-pressed=true] { background: var(--primary); color: white; border-color: var(--primary); }
+.sample-format { color: var(--primary); font-weight: 650; display: block; font-size: 11px; margin: 16px 2px 0; letter-spacing: .035em; }
+.sample-card .sample-format + .book-copy { margin-top: 5px; }
+.book-copy strong:dir(rtl), .surprise-pick h3:dir(rtl) { font-family: "Iqra Naskh", serif; font-size: 1.65rem; line-height: 1.5; letter-spacing: normal; }
 .sample-grid, .book-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
 .book-grid { grid-template-columns: repeat(auto-fill, minmax(min(228px, 100%), 1fr)); }
 .book-card { position: relative; min-width: 0; }
@@ -201,6 +208,10 @@
 [data-color=tide] { --mat: #d9eceb; --binding: #155b65; }
 [data-color=cloud] { --mat: #f7e3cf; --binding: #884633; }
 [data-color=garden] { --mat: #e0ebda; --binding: #254d42; }
+[data-color=arabic] { --mat: #f6e5dd; --binding: #633659; }
+[data-color=jawi] { --mat: #d6e8e1; --binding: #18454b; }
+[data-color=comic] { --mat: #e2e9fa; --binding: #363762; }
+[data-color=manga] { --mat: #e8e4df; --binding: #35353c; }
 .book-cover {
   position: relative;
   display: grid;
@@ -411,6 +422,9 @@
   .shelf-controls .shelf-sort { margin-right: auto; }
   .sample-description { font-size: 12px; }
   .sample-intro { font-size: 13px; margin-top: -7px; }
+  .sample-categories { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .sample-categories button { font-size: 12px; padding: 10px 2px; }
+  .sample-format { letter-spacing: 0; margin: 12px 0 0; font-size: 10.5px; }
   .shelf-title { gap: 7px; }
   .shelf-title :is(h1,h2) { font-size: 25px; }
   .shelf-heading { gap: 12px 9px; }

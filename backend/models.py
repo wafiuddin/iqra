@@ -35,6 +35,7 @@ class Settings(StrictModel):
     start_page: int = Field(default=1, ge=1, le=1500)
     end_page: Optional[int] = Field(default=None, ge=1, le=1500)
     cover_page: Optional[int] = Field(default=1, ge=1, le=1500)
+    page_direction: Literal["auto", "ltr", "rtl"] = "auto"
     paragraph_spacing: Literal["indented", "spaced"] = "indented"
     font_family: Literal["serif", "sans-serif"] = "serif"
     alignment: Literal["left", "justify"] = "justify"

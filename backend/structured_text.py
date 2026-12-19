@@ -228,6 +228,7 @@ def _promote_subheads(blocks, lines, width, body_size, settings=None, columns=No
     ordered = sorted(lines, key=lambda line: (line['bbox'][1], line['bbox'][0]))
     body = [line for line in ordered if body_size * .85 <= line['size'] <= body_size * 1.15]
     body_left = min((line['bbox'][0] for line in body), default=0)
+    body_right = max((line['bbox'][2] for line in body), default=0)
     candidates = {}
     for index, line in enumerate(ordered):
         text = line['text'].strip()
@@ -241,8 +242,11 @@ def _promote_subheads(blocks, lines, width, body_size, settings=None, columns=No
             continue
         gap_above = y0 - max((item['bbox'][3] for item in above), default=-999)
         gap_below = min(item['bbox'][1] for item in below) - y1
+        # Tall Arabic marks can enlarge a scan's ink box. A full line at
+        # the regular right margin is weak evidence of a centered heading.
+        rtl_body = line.get('_logical') and len(body) >= 2 and abs(x1 - body_right) < body_size * .35
         centered = (1.14 * body_size <= line['size'] < 1.5 * body_size
-            and len(text.split()) >= 2 and len(text) <= 110
+            and not rtl_body and len(text.split()) >= 2 and len(text) <= 110
             and abs((x0 + x1) / 2 - width / 2) <= max(8, width * .025)
             and above and gap_above >= body_size * .5 and gap_below >= body_size * .4)
         emphasis = sum(len(run['text']) for run in line['runs'] if run.get('italic') or run.get('bold')) / max(1, len(text))

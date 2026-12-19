@@ -8,6 +8,7 @@ from backend import rtl_ocr, storage
 from backend.extract import extract_document, _paragraphs
 from backend.metadata import detect_document_metadata
 from backend.models import Settings
+from backend.structured_text import refine_structured_blocks
 
 SAMPLES = {
     "ara": ("ar", [
@@ -86,6 +87,33 @@ def test_wrap_uses_the_right_margin_in_arabic_prose():
     lines[1]["size"] = 12  # A short tail can have a much smaller ink box.
     blocks = _paragraphs(lines, 1, 20, {})
     assert [b["text"] for b in blocks] == ["في صباح يوم جميل ذهب الأطفال إلى المدرسة."]
+
+
+def test_rtl_scan_uses_recurring_line_distances_despite_varying_ink_heights():
+    def line(text, left, center, height):
+        return {"bbox": (left, center - height / 2, 460, center + height / 2),
+                "size": height, "text": text, "block": center, "_ocr": True,
+                "_logical": True, "_rtl_model": "ara", "runs": [{"text": text}]}
+
+    lines = [
+        line("حكاية المساء", 250, 40, 30),
+        line("في ذلك الصباح البعيد جلس عمر في الحديقة.", 70, 110, 17),
+        line("وكانت الشمس مشرقة.", 210, 142, 22),
+        # Taller ink in a line that runs almost the full width of the page
+        # must not cause an extra centered heading or a paragraph split.
+        line("أخذ عمر كتابه في طريقه إلى المدرسة ثم", 40, 193, 23),
+        line("قرأ حكاية.", 300, 226, 17),
+        line("وفي المساء عاد عمر إلى البيت ومعه", 65, 275, 18),
+        line("صديقه الصغير.", 250, 307, 20),
+    ]
+    blocks = _paragraphs(lines, 1, 20, {})
+    result = refine_structured_blocks(blocks, lines, 500, 20)
+    assert [b["type"] for b in result] == ["heading", "paragraph", "paragraph", "paragraph"]
+    assert [b["text"] for b in result[1:]] == [
+        "في ذلك الصباح البعيد جلس عمر في الحديقة. وكانت الشمس مشرقة.",
+        "أخذ عمر كتابه في طريقه إلى المدرسة ثم قرأ حكاية.",
+        "وفي المساء عاد عمر إلى البيت ومعه صديقه الصغير.",
+    ]
 
 
 @pytest.mark.parametrize("tag, title, byline, author", [

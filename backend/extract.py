@@ -20,6 +20,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
+from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
 
 
@@ -109,7 +110,8 @@ def _lines(data: dict) -> list[dict]:
             previous = result[-1] if result and result[-1]["block"] == block_no else None
             # Justification can make MuPDF split one visual line at a wide word
             # space. Reunite adjacent fragments before paragraph reconstruction.
-            if (previous and abs(bbox[1] - previous["bbox"][1]) < max(1, size * .15)
+            if (previous and "_logical" not in line and previous.get("_logical") is None
+                and abs(bbox[1] - previous["bbox"][1]) < max(1, size * .15)
                 and 0 <= bbox[0] - previous["bbox"][2] <= size * 1.5
                 and abs(size - previous["size"]) < size * .2):
                 previous["runs"] = _join_runs(previous["runs"], runs, False)
@@ -117,19 +119,20 @@ def _lines(data: dict) -> list[dict]:
                 previous["bbox"] = (previous["bbox"][0], min(previous["bbox"][1], bbox[1]), bbox[2], max(previous["bbox"][3], bbox[3]))
             else:
                 result.append({"text": _text(runs), "runs": runs, "bbox": bbox, "size": size,
-                               "block": block_no, "line": line_no, "dir": tuple(line.get("dir", (1, 0)))})
+                               "block": block_no, "line": line_no, "dir": tuple(line.get("dir", (1, 0))),
+                               "_logical": line.get("_logical")})
     return result
 
 
 def _native_lines(page: Any, flags: int) -> list[dict]:
     """Recover real spaces in tracked display lettering without changing prose."""
-    lines = _lines(page.get_text("dict", flags=flags, sort=False))
+    lines = _lines(native_text_dict(page, flags))
     tracked = [l for l in lines if l["text"].isupper()
                and re.search(r"(?:\b[A-Z]\s+){3}[A-Z]\b", l["text"])]
     if tracked:
         # The regular pass inserts synthetic spaces between widely spaced
         # glyphs. Inhibit only those spaces, retaining explicit word breaks.
-        raw = _lines(page.get_text("dict", flags=flags | fitz.TEXT_INHIBIT_SPACES, sort=False))
+        raw = _lines(native_text_dict(page, flags | fitz.TEXT_INHIBIT_SPACES))
         by_position = {(l["block"], l["line"]): l for l in raw}
         for line in tracked:
             native = by_position.get((line["block"], line["line"]))
@@ -270,7 +273,36 @@ def _render(page: Any, path: Path, max_side: int, clip: Optional[Any] = None) ->
     bounds = fitz.Rect(clip) if clip else page.rect
     scale = min(3.0, max_side / max(bounds.width, bounds.height, 1))
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, colorspace=fitz.csRGB, alpha=False)
-    pix.save(str(path), jpg_quality=88)
+    pix.save(str(path), jpg_quality=94 if max_side > 1000 else 88)
+
+
+def _illustrated_sheet(preview: Path, drawings: list, page_image: bool, text: str) -> bool:
+    """Recognize page-filling art before spending an OCR pass on speech bubbles.
+
+    Text scans contain many thin lines with pale gaps. Panels tend to have long
+    rules enclosing large areas of tone or ink. Also accept dense paintings or
+    full-bleed illustrations, but never rely on a file name or PDF keywords.
+    """
+    if (not page_image and len(drawings) < 6) or len(text) > 550:
+        return False
+    with Image.open(preview) as source:
+        gray = source.convert("L")
+    # Measure the proportion of dark pixels per row before resizing. A thin
+    # panel border may disappear if the source is downsampled first.
+    dark = gray.point([255 if i < 120 else 0 for i in range(256)])
+    rows = dark.resize((1, gray.height), Image.Resampling.BOX).tobytes()
+    borders = []
+    for row, ink in enumerate(rows):
+        if ink > 155 and (not borders or row - borders[-1] > gray.height * .11):
+            borders.append(row)
+    tiles = dark.resize((12, 16), Image.Resampling.BOX).tobytes()
+    filled = sum(ink > 90 for ink in tiles)
+    panel_grid = (len(borders) >= 3 and borders[-1] - borders[0] > gray.height * .55
+                  and filled >= 12 and sum(ink >= 12 for ink in tiles) >= 65)
+    # A dark flat background or a tinted scan alone is insufficient evidence.
+    dense_art = (filled >= 50 and sum(ink < 25 for ink in tiles) >= 6
+                 and sum(ink >= 12 for ink in tiles) >= 100)
+    return panel_grid or dense_art
 
 
 def _column_layout(lines: list[dict], width: float) -> Optional[tuple[float, float]]:
@@ -352,10 +384,15 @@ def _complex_reasons(page: Any, lines: list[dict], columns: Optional[tuple[float
     if _verse_layout(lines, page.rect.width):
         reasons.append("verse or centered stanza layout")
     text = " ".join(l["text"] for l in lines)
-    if ((any(line.get("_rtl_model") for line in lines)
-         or any(unicodedata.bidirectional(char) in ("R", "AL") for char in text))
-            and (columns or not all(line.get("_logical") for line in lines))):
-        reasons.append("right-to-left text requiring reading-order review")
+    if (any(line.get("_rtl_model") for line in lines)
+            or any(unicodedata.bidirectional(char) in ("R", "AL") for char in text)):
+        rows = sorted(lines, key=lambda l: l["bbox"][1])
+        # Isolated table cells or columns can share a baseline even when
+        # there are too few rows for the regular column detector.
+        parallel = any(b["bbox"][1] - a["bbox"][1] < min(a["size"], b["size"]) * .35
+                       for a, b in zip(rows, rows[1:]))
+        if columns or parallel or not all(line.get("_logical") for line in lines):
+            reasons.append("right-to-left text requiring reading-order review")
     if text.count("\ufffd") > max(2, len(text) * .01):
         reasons.append("unreliable character encoding")
     math_symbols = sum(text.count(c) for c in "∫∑∏√≠≈≤≥∂∞∇∈⊂∪∩")
@@ -416,11 +453,35 @@ def _scan_has_artwork(page: Any, lines: list[dict]) -> bool:
     return remaining > pix.width * pix.height * .012 and remaining > original_ink * .22
 
 
+def _line_distance(a, b):
+    # OCR boxes follow the ink, so vowel marks change both their height and
+    # the blank space between them. Their centers are much more consistent.
+    return (sum(b["bbox"][1::2]) - sum(a["bbox"][1::2])) / 2
+
+
+def _rtl_paragraph_spacing(body, size):
+    """Find two recurring spacings for wraps and paragraph breaks, if present."""
+    distances = sorted(_line_distance(a, b) for a, b in zip(body, body[1:])
+                       if abs(a["bbox"][2] - b["bbox"][2]) < size * .35)
+    distances = [d for d in distances if size * .8 <= d <= size * 3.2]
+    if len(distances) < 4:
+        return None
+    # At least two examples on each side avoid treating a lone heading or
+    # an unusually tall line as evidence for paragraph spacing.
+    lo, hi = max(zip(distances[1:-2], distances[2:-1]), key=lambda pair: pair[1] - pair[0])
+    if hi - lo >= size * .35 and lo <= size * 2.1:
+        return (lo + hi) / 2
+    return None
+
+
 def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dict, columns: Optional[tuple[float, float]] = None) -> list[dict]:
     blocks = []
     previous = None
     body_lines = [line for line in lines if line["size"] < body_size * 1.2]
     ocr_width = max((line["bbox"][2] - line["bbox"][0] for line in body_lines if line.get("_ocr")), default=0)
+    rtl_body = [line for line in body_lines if line.get("_logical") and line["size"] >= body_size * .7]
+    rtl_width = max((line["bbox"][2] - line["bbox"][0] for line in rtl_body), default=0)
+    rtl_spacing = _rtl_paragraph_spacing(rtl_body, body_size) if not columns else None
     def body_margin(line: dict, rtl: bool) -> float:
         region = body_lines
         if columns:
@@ -473,12 +534,20 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                            else line["bbox"][0] - previous["bbox"][0])
             same_column = abs(indentation) < body_size * 3
             same_block = line["block"] == previous["block"]
-            ends_sentence = bool(re.search(r"[.!?؟۔][\"'”’)]?$", previous["text"]))
+            ends_sentence = bool(re.search(r"[.!?؟۔][\"'”’»)]?$", previous["text"]))
             close_blocks = (0 <= gap < body_size * .6 and abs(line["size"] - previous["size"]) < body_size * .2
                             and (not ends_sentence or text[:1].islower()))
             # OCR has no original paragraph IDs and its boxes hug the ink.
             # Allow wider line spacing for aligned, full-length prose only.
             prior_width = previous["bbox"][2] - previous["bbox"][0]
+            aligned_rtl = (rtl and not columns and previous.get("_logical") and line.get("_logical")
+                           and abs(indentation) < body_size * .35)
+            # Prefer the page's own line spacing to punctuation or the height
+            # of an individual ink box. Without it, require close native rows.
+            rtl_wrap = (aligned_rtl and not previous.get("_ocr") and not line.get("_ocr")
+                        and -.4 * body_size <= gap < body_size * .55
+                        and abs(line["size"] - previous["size"]) < body_size * .15
+                        and prior_width >= max(10 * body_size, rtl_width * (.95 if ends_sentence else .8)))
             short_rtl_tail = (rtl and not ends_sentence and line["bbox"][2] - line["bbox"][0] < ocr_width * .45
                               and .5 * previous["size"] <= line["size"] < previous["size"])
             ocr_wrap = (not columns and previous.get("_ocr") and line.get("_ocr")
@@ -490,10 +559,14 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
             # Within the same text block, an indented first line or larger gap signals a paragraph.
             inset = body_margin(line, rtl) - line["bbox"][2] if rtl else line["bbox"][0] - body_margin(line, rtl)
             indented_start = (indentation > body_size * .75 or inset > body_size * .75) and ends_sentence
-            new_speaker = text.startswith(("‘", "“", '"', "'")) and ends_sentence and previous["text"].endswith(("’", "”", '"', "'"))
+            new_speaker = text.startswith(("‘", "“", "«", '"', "'")) and ends_sentence and previous["text"].endswith(("’", "”", "»", '"', "'"))
             bullet_wrap = (blocks[-1]["type"] == "list-item" and same_block
                            and line["bbox"][0] > blocks[-1]["_left"] + body_size * .5)
-            adjacent = ((same_block or close_blocks) and gap < max(5, body_size * .65)) or ocr_wrap
+            adjacent = ((same_block or close_blocks) and gap < max(5, body_size * .65)) or ocr_wrap or rtl_wrap
+            if (aligned_rtl and rtl_spacing and min(previous["size"], line["size"]) >= body_size * .7
+                    and max(previous["size"], line["size"]) < body_size * 1.2):
+                adjacent = (_line_distance(previous, line) < rtl_spacing
+                            and (adjacent or prior_width >= max(10 * body_size, rtl_width * .8)))
             paragraph_break = not (adjacent and same_column and kind == "paragraph"
                                    and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
                                    and not indented_start and not new_speaker)
@@ -506,7 +579,12 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                      "_top": line["bbox"][1], "_bottom": line["bbox"][3], "_left": line["bbox"][0], "_size": line["size"]}
             if kind == "heading":
                 block["level"] = level
+            if line.get("_logical") and not line.get("_ocr"):
+                block["_right"] = line["bbox"][2]
             blocks.append(block)
+        if "_right" in blocks[-1]:
+            blocks[-1]["_rtl_full"] = (not columns and line.get("_logical")
+                                       and line["bbox"][2] - line["bbox"][0] >= max(10 * body_size, .85 * rtl_width))
         previous = line
     return blocks
 
@@ -636,9 +714,12 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             photos = photo_captions(image_infos, lines, page.rect.width, page.rect.height)
             if photos:
                 has_page_image = False
+            illustrated = (mode == "auto" and not (photos or masked)
+                           and _illustrated_sheet(assets / f"source-{page_no}.jpg", body_drawings,
+                                                  has_page_image, native_text))
             outlined_text = (not layered and not masked and not photos and len(core_native.strip()) < 80
                              and any(_area(d["rect"]) > 15 and not paper_mask(d) for d in body_drawings))
-            needs_ocr = (has_page_image or outlined_text) and len(core_native.strip()) < 80
+            needs_ocr = not illustrated and (has_page_image or outlined_text) and len(core_native.strip()) < 80
             bad_encoding = native_text.count("\ufffd") > max(2, len(native_text) * .01)
             did_ocr = False
             ocr_failed = False
@@ -675,7 +756,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         if 1 <= number <= len(doc):
                             folio_progressions[(region, _margin_position(line, page.rect.height), number - page_no)].add(page_no)
             pages.append({"number": page_no, "width": page.rect.width, "height": page.rect.height, "lines": lines,
-                          "masked": masked, "layered": layered, "photos": photos if not did_ocr else [],
+                          "masked": masked, "layered": layered, "illustrated": illustrated,
+                          "photos": photos if not did_ocr else [],
                           "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
                           "contents_heading": any(CONTENTS_HEADING.fullmatch(line["text"].strip()) for line in lines),
                           "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
@@ -727,7 +809,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             lines = []
             removed = False
             in_index = info["index_heading"] or (previous_index and page_no not in outline)
-            for line in info["lines"]:
+            # Marginal dialogue, captions and panel numbers are part of the
+            # original picture, even when several sheets use a repeated label.
+            original = mode == "facsimile" or info["illustrated"]
+            for line in ([] if original else info["lines"]):
                 y0, y1 = line["bbox"][1], line["bbox"][3]
                 region = _margin_region(line, info["height"], info["width"])
                 page_number = region and bool(re.fullmatch(r"[\s–—\-]*(?:\d{1,4}|[ivxlcdm]{1,8})[\s–—\-]*", line["text"], re.I))
@@ -769,10 +854,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 warn("headers_removed", "Repeated running headers, footers, or marginal page numbers were removed. Turn off cleanup if these contain content you want to keep.", page_no, "info")
             recognition_lines = lines
             branding = title_page_mark(page, lines, _content_drawings(page), body_size,
-                                       recognized=info["ocr"], page_image=info["page_image"], layered=info["layered"]) if mode != "facsimile" else None
+                                       recognized=info["ocr"], page_image=info["page_image"], layered=info["layered"]) if not original else None
             if branding:
                 lines = [line for line in lines if line not in branding["lines"]]
-            if info["masked"] or (mode != "facsimile" and settings.get("remove_headers", True)
+            if info["masked"] or (not original and settings.get("remove_headers", True)
                                   and not lines and not info["images"] and not _content_drawings(page)):
                 blank_pages += 1
                 warn("blank_pages_omitted", "Pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
@@ -780,9 +865,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 previous_contents = previous_index = False
                 continue
             columns = _column_layout(lines, info["width"])
-            semantic_contents = extract_contents(doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents) if mode != "facsimile" else None
-            semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if mode != "facsimile" and not semantic_contents else None
-            reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if mode != "facsimile" else []
+            semantic_contents = extract_contents(doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents) if not original else None
+            semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if not original and not semantic_contents else None
+            reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not original else []
             photos = info["photos"] if mode != "facsimile" and not removed else []
             if photos and "rotated or vertical text" in reasons:
                 reasons.remove("rotated or vertical text")
@@ -815,7 +900,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             if columns and not semantic_index and not (semantic_contents and semantic_contents.get("blocks")):
                 warn("columns", "Multiple text columns were detected. Review their reading order against the original page.", page_no)
             empty = not any(l["text"].strip() for l in lines)
-            preserve = mode == "facsimile" or info["ocr_failed"] or (info["scan"] and not info["ocr"]) or empty or (mode == "auto" and bool(reasons))
+            preserve = original or info["ocr_failed"] or (info["scan"] and not info["ocr"]) or empty or (mode == "auto" and bool(reasons))
             notes = []
             note_top = None
             if semantic_contents and semantic_contents.get("blocks"):
@@ -844,7 +929,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 page_blocks = [_image_block(src, page_no, f"Original PDF page {page_no}")]
                 preserved_pages += 1
                 total_images += 1
-                if mode != "facsimile":
+                if info["illustrated"]:
+                    warn("illustrated_pages", "Full-page artwork stays together so panels and lettering keep their positions. Zoom to read small print.", page_no, "info")
+                elif mode != "facsimile":
                     detail = ", ".join(reasons) or ("unreadable or image-only content" if empty or info["scan"] else "uncertain text recognition")
                     warn("preserved_pages", "Some pages are preserved as images to protect their content and layout. They do not have resizable or selectable text. Inspect the source preview to decide whether to try reflow.", page_no)
                     warn(f"layout_{page_no}", f"Page {page_no} preserved: {detail}.", page_no, "info")
@@ -927,6 +1014,13 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 previous_page_last = None
             if not page_blocks:
                 continue
+            # OCR measures the ink box, so chapter headings in the same face
+            # can be classified at different levels depending on their marks.
+            # Trust an exact match with the top-level outline at this page.
+            opening = page_blocks[0]
+            if (new_title and opening["type"] == "heading"
+                    and opening["text"].casefold() == new_title.casefold()):
+                opening["level"] = 1
             endnotes = _chapter_notes(notes, page_blocks, page_no, settings)
             # Join only unmistakable prose continuation across a page boundary.
             first = page_blocks[0]
@@ -941,13 +1035,20 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 # preceding paragraph plus an established, unindented body edge.
                 capital_continuation = (first["text"][:1].isupper() and len(prev_text.split()) >= 10 and not columns
                     and len(matching_body) >= 3 and abs(first.get("_left", 0) - body_left) < max(2, body_size * .2))
-                if ((first["text"][:1].islower() or capital_continuation or chronology_wrap) and not re.search(r"[.!?:;][\"'”’)]?\d{0,3}$", prev_text)
+                # Arabic and Jawi do not have a lowercase signal. Require a
+                # full final line followed by an established right margin.
+                rtl_continuation = (previous_page_last.get("_rtl_full") and "_right" in first and not columns
+                    and len(prev_text.split()) >= 10 and ARABIC.match(first["text"])
+                    and sum(abs(line["bbox"][2] - first["_right"]) < body_size * .2 for line in matching_body) >= 3)
+                if ((first["text"][:1].islower() or capital_continuation or rtl_continuation or chronology_wrap)
+                    and not re.search(r"[.!?:;؟؛۔][\"'”’»)]?\d{0,3}$", prev_text)
                     and first.get("_top", 9999) < info["height"] * .28 and previous_page_last.get("_near_bottom")
                     and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size)) < 1):
                     previous_page_last["runs"] = _join_runs(previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []), settings.get("dehyphenate", True))
                     previous_page_last["text"] = _text(previous_page_last["runs"])
                     previous_page_last["_bottom"] = first.get("_bottom", 0)
                     previous_page_last["_size"] = first.get("_size", body_size)
+                    previous_page_last["_rtl_full"] = first.get("_rtl_full", False)
                     page_blocks.pop(0)
             for block in page_blocks:
                 if (not outline and settings.get("detect_chapters", True) and block["type"] == "heading" and block.get("level") == 1 and block.get("_top", 0) < info["height"] * .5):
@@ -986,7 +1087,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                                 offset += size
         if mode == "facsimile":
             warn("facsimile", "Every page is an image preserving the PDF appearance. Text will not resize, search, or support dictionary lookup. Small print may require zooming on an e-reader.", severity="info")
-        if len(chapters) == 1 and len(selected) > 10:
+        if len(chapters) == 1 and len(selected) > 10 and preserved_pages != len(selected):
             warn("chapters_review", "No reliable chapter boundaries were found. Review the contents before export; the book currently has one section.")
         words = 0
         for chapter in chapters:
@@ -998,7 +1099,14 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if block.get("runs") and not any(run.get("bold") or run.get("italic") or run.get("superscript") for run in block["runs"]):
                     block.pop("runs")
         _progress(progress_path, 98, "Preparing your reading preview")
-        return {"metadata": result_metadata, "metadata_detection": metadata_detection, "stats": {"pages": len(selected), "total_pages": len(doc), "words": words, "chapters": len(chapters),
+        # Page progression in an illustrated PDF can differ from the language
+        # of its speech bubbles. Never reverse the document's physical order.
+        page_direction = None
+        if preserved_pages and preserved_pages + blank_pages == len(selected):
+            _, viewer_direction = doc.xref_get_key(doc.pdf_catalog(), "ViewerPreferences/Direction")
+            page_direction = {"/R2L": "rtl", "/L2R": "ltr"}.get(viewer_direction)
+        return {"metadata": result_metadata, "metadata_detection": metadata_detection, "page_progression": page_direction,
+                "stats": {"pages": len(selected), "total_pages": len(doc), "words": words, "chapters": len(chapters),
                  "images": total_images, "ocr_pages": ocr_pages, "preserved_pages": preserved_pages, "blank_pages": blank_pages},
                 "warnings": list(warnings.values()), "chapters": chapters}
     finally:

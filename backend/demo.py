@@ -5,6 +5,11 @@ import io
 from pathlib import Path
 from typing import NamedTuple
 
+if __package__:
+    from . import demo_graphic, demo_rtl
+else:  # Support running this sample generator directly.
+    import demo_graphic, demo_rtl
+
 
 CHAPTERS = [
     ('A letter for the moon', [
@@ -35,6 +40,8 @@ class Sample(NamedTuple):
 
 
 SAMPLES = {
+    **demo_rtl.SAMPLES,
+    **demo_graphic.SAMPLES,
     'moon': Sample(
         'The Moonlight Post Office',
         'An original short story about a squirrel, a lost letter, and emergency biscuits.',
@@ -117,6 +124,10 @@ SAMPLES = {
 
 def create_demo_pdf(path: str | Path, sample: str = 'moon') -> None:
     # Only the worker renders pages. The server needs just the catalogue.
+    if sample in demo_rtl.SAMPLES:
+        return demo_rtl.create_demo_pdf(path, sample)
+    if sample in demo_graphic.SAMPLES:
+        return demo_graphic.create_demo_pdf(path, sample)
     import pymupdf
     from PIL import Image, ImageDraw
 

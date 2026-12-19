@@ -16,6 +16,7 @@ from typing import Optional
 import pymupdf as fitz
 
 from .storage import ocr_directory, resolve_ocr_language
+from .native_rtl import native_text_dict
 
 DEFAULT_SEARCH_SECONDS = 180
 GENERIC = re.compile(r"^(?:(?:untitled|unknown(?: author)?|anonymous(?: author)?|no author|not specified|unspecified|none|null|n/a|source|document|scan(?:ned)?|book|pdf|default|admin(?:istrator)?|user|owner|author|title|test|untitled document)(?:[ _-]*\d+)?)$", re.I)
@@ -68,6 +69,9 @@ def _page_lines(page, data):
         if block.get("type") != 0:
             continue
         for line in block.get("lines", []):
+            if line.get("_logical") is False:
+                # Do not suggest a title or name from an ambiguous text layer.
+                continue
             spans = line.get("spans", [])
             text = _clean("".join(span.get("text", "") for span in spans))
             if not text:
@@ -408,7 +412,7 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
             break
         _progress(progress_path, scanned, total, progress_range=progress_range)
         page = doc[page_index]
-        native_lines = _page_lines(page, page.get_text("dict", flags=flags))
+        native_lines = _page_lines(page, native_text_dict(page, flags))
         lines = _core_lines(native_lines)
         source = "page_text"
         body_chars = sum(len(line["text"]) for line in lines)

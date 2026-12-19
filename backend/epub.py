@@ -15,6 +15,8 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
+from PIL import Image
+
 from backend.storage import epubcheck_paths, tool_path
 
 XHTML = "http://www.w3.org/1999/xhtml"
@@ -109,6 +111,14 @@ def book_css(settings, language="en"):
     start_side = "right" if rtl else "left"
     reset_padding = "padding-left: 0; " if rtl else ""
     height = max(1.1, min(2.2, float(settings.get("line_height", 1.55))))
+    # Some readers justify RTL paragraphs but put the last line on the left.
+    # Prefer a consistent reading edge unless final-line alignment is supported.
+    rtl_alignment = """
+p[dir="rtl"] { text-align: start; }
+@supports (text-align-last: right) {
+  p[dir="rtl"] { text-align: justify; text-align-last: right; }
+}
+""" if rtl and alignment == "justify" else ""
     return f"""@charset "UTF-8";
 html {{ margin: 0; padding: 0; }}
 body {{ margin: 0 3%; padding: 0; font-family: {family}; line-height: {height}; }}
@@ -131,8 +141,6 @@ blockquote p {{ text-indent: 0; }}
 ul {{ {reset_padding}padding-{start_side}: 1.4em; }}
 li {{ margin-bottom: 0.35em; }}
 sup {{ font-size: 0.75em; line-height: 0; vertical-align: super; }}
-.cover {{ margin: 0; padding: 0; text-align: center; }}
-.cover img {{ max-height: 98vh; }}
 .pagebreak {{ display: none; }}
 nav ol {{ list-style-type: none; {reset_padding}padding-{start_side}: 1em; }}
 nav li {{ margin: 0.6em 0; }}
@@ -143,7 +151,35 @@ a {{ color: inherit; }}
 .toc-title {{ display: inline; }}
 .toc-page {{ display: inline; font-size: .9em; white-space: nowrap; }}
 .index-entry {{ text-indent: -1em; padding-{start_side}: 1em; text-align: start; margin: 0 0 .15em; break-inside: avoid; page-break-inside: avoid; }}
+""" + rtl_alignment
+
+
+def page_edition(chapters):
+    """Only unchanged full pages qualify. Captions, other images and edits need reflow."""
+    return all(
+        block["type"] == "image" and not block.get("text")
+        and block.get("src") == f'page-{block["source_page"]}.jpg'
+        for chapter in chapters for block in chapter["blocks"]
+    )
+
+
+PAGE_CSS = """@page { margin: 0; }
+html, body, #book-columns, #book-inner, .koboSpan, section {
+  margin: 0; padding: 0; width: 100%; height: 100%; display: block; line-height: 0; text-align: center;
+}
+section, section .koboSpan { display: flex; align-items: center; justify-content: center; text-align: center; }
+img { width: 100%; max-height: 100%; height: auto; object-fit: contain; vertical-align: middle; }
 """
+
+
+def page_document(title, language, image, path, alt, page=None):
+    """One XHTML viewport per sheet, including varying portrait and landscape pages."""
+    with Image.open(path) as source:
+        width, height = source.size
+    viewport = f'<meta name="viewport" content="width={width}, height={height}"/>'
+    attributes = 'epub:type="cover"' if page is None else f'epub:type="chapter" id="page-{page}"'
+    body = f'<section {attributes}><img src="{image}" alt="{xml_text(alt)}"/></section>'
+    return document(title, body, language, viewport)
 
 
 def build_epub(book, directory: Path, output: Path):
@@ -151,7 +187,10 @@ def build_epub(book, directory: Path, output: Path):
     language = metadata.get("language", "en")
     rtl = is_rtl_language(language)
     direction = ' dir="rtl"' if rtl else ''
-    progression = ' page-progression-direction="rtl"' if rtl else ''
+    page_direction = book["settings"].get("page_direction", "auto")
+    if page_direction == "auto":
+        page_direction = book.get("page_progression") or ("rtl" if rtl else "ltr")
+    progression = f' page-progression-direction="{page_direction}"' if page_direction == "rtl" or rtl else ''
     start_side = "right" if rtl else "left"
     # Only RTL publications gain explicit block-level directions. Latin editions
     # retain their existing markup; an English paragraph within Jawi reads LTR.
@@ -161,8 +200,25 @@ def build_epub(book, directory: Path, output: Path):
     chapters = book.get("chapters", [])
     if not chapters or not any(ch.get("blocks") for ch in chapters):
         raise ValueError("This book has no content to export. Reprocess it or add content first.")
-    files = {"EPUB/styles.css": book_css(book["settings"], language)}
+    fixed = page_edition(chapters)
+    layout = ('<meta property="rendition:layout">pre-paginated</meta>'
+              '<meta property="rendition:spread">none</meta>' if fixed else
+              '<meta property="rendition:layout">reflowable</meta>')
+    files = {"EPUB/styles.css": PAGE_CSS if fixed else book_css(book["settings"], language)}
     manifest = [('css', 'styles.css', 'text/css', '')]
+    if rtl and not fixed and any(re.search(r"[\u0600-\u06ff\u0750-\u077f]", block.get("text", ""))
+                                 for chapter in chapters for block in chapter["blocks"]):
+        public = Path(__file__).resolve().parents[1] / "frontend/public"
+        font = "fonts/NotoNaskhArabic-Regular.otf"
+        files["EPUB/" + font] = public / font
+        manifest.append(("naskh", font, "font/otf", ""))
+        license_text = (public / "licenses/noto-naskh-arabic-OFL.txt").read_text(encoding="utf-8")
+        fallback = "sans-serif" if book["settings"].get("font_family") == "sans-serif" else "serif"
+        files["EPUB/styles.css"] += (
+            f'\n/* {license_text} */\n'
+            f'@font-face {{ font-family: "Iqra Naskh"; src: url("{font}") format("opentype"); }}\n'
+            f'[dir="rtl"] {{ font-family: "Iqra Naskh", {fallback}; letter-spacing: normal; hyphens: none; }}\n'
+            f'[dir="ltr"] {{ font-family: {fallback}; }}\n')
     spine = []
     pages = {}
     nav_items = []
@@ -176,12 +232,14 @@ def build_epub(book, directory: Path, output: Path):
     has_cover = (online_cover or book["settings"].get("cover_page") is not None) and cover.is_file()
     # A preserved source cover already has its own document. Remove only the exact
     # full-page image, never edited text or other illustrations from that page.
-    if has_cover and not online_cover:
+    first_block = next(b for chapter in chapters for b in chapter["blocks"])
+    if (has_cover and not online_cover
+            and (not fixed or first_block["source_page"] == book["settings"]["cover_page"])):
         cover_source = f"page-{book['settings']['cover_page']}.jpg"
         remaining = []
         for chapter in chapters:
             blocks = [block for block in chapter["blocks"] if not (
-                block["type"] == "image" and block.get("src") == cover_source)]
+                block["type"] == "image" and not block.get("text") and block.get("src") == cover_source)]
             if blocks:
                 remaining.append({**chapter, "blocks": blocks})
         if remaining:
@@ -199,19 +257,45 @@ def build_epub(book, directory: Path, output: Path):
         if not source.is_file():
             raise ValueError(f"Missing book image: {name}. Reprocess the source PDF.")
         target = f"images/{name}"
-        files[f"EPUB/{target}"] = source.read_bytes()
+        # A graphic novel can contain hundreds of full-resolution pages.
+        files[f"EPUB/{target}"] = source
         manifest.append((f"image-{len(images)}", target, mimetypes.guess_type(name)[0] or "image/jpeg", "cover-image" if is_cover else ""))
         images[name] = target
         return target
 
     if has_cover:
         target = add_image("cover.jpg", True)
-        files["EPUB/cover.xhtml"] = document(metadata["title"], f'<section class="cover" epub:type="cover"><img src="{target}" alt="{xml_text(metadata["title"])} cover"/></section>', language)
+        if fixed:
+            files["EPUB/cover.xhtml"] = page_document(metadata["title"], language, target, cover, metadata["title"] + " cover")
+        else:
+            # Isolate the cover from prose margins and line height. An inline
+            # image plus font descent can otherwise force an empty first page.
+            cover_body = (f'<section class="cover" epub:type="cover"><img src="{target}" '
+                          f'alt="{xml_text(metadata["title"])} cover"/></section>')
+            files["EPUB/cover.xhtml"] = document(metadata["title"], cover_body, language,
+                                                  f'<style type="text/css">{PAGE_CSS}</style>')
         manifest.append(("cover-page", "cover.xhtml", "application/xhtml+xml", ""))
         spine.append("cover-page")
 
     # Resolve forward links only to pages actually included in the reading spine.
     # A selected page range may omit the destination; retain its printed label.
+    if fixed:
+        for chapter in chapters:
+            for offset, block in enumerate(chapter["blocks"]):
+                page = block["source_page"]
+                item = f"sheet-{len(spine) + 1}"
+                filename = item + ".xhtml"
+                if offset == 0:
+                    nav_items.append((chapter["title"], filename))
+                pages.setdefault(page, f"{filename}#page-{page}")
+                image = add_image(block["src"], not has_cover and page == book["settings"].get("cover_page"))
+                files["EPUB/" + filename] = page_document(
+                    chapter["title"], language, image, assets / block["src"],
+                    block.get("alt") or f"Original PDF page {page}", page)
+                manifest.append((item, filename, "application/xhtml+xml", ""))
+                spine.append(item)
+        # The chapter navigation above points to each section's first sheet.
+        chapters = []
     for index, chapter in enumerate(chapters):
         for block in chapter.get("blocks", []):
             page = block["source_page"]
@@ -322,13 +406,16 @@ def build_epub(book, directory: Path, output: Path):
         author = (f'<dc:creator id="creator"{text_dir(metadata["author"])}>{xml_text(metadata["author"])}</dc:creator>'
                   f'<meta refines="#creator" property="role" scheme="marc:relators">{role}</meta>')
     description = f'<dc:description{text_dir(metadata["description"])}>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''
-    files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"{direction}><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title{text_dir(metadata["title"])}>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta><meta property="rendition:layout">reflowable</meta></metadata><manifest>{manifest_xml}</manifest><spine toc="ncx"{progression}>{spine_xml}</spine></package>'
+    files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"{direction}><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title{text_dir(metadata["title"])}>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta>{layout}</metadata><manifest>{manifest_xml}</manifest><spine toc="ncx"{progression}>{spine_xml}</spine></package>'
     files["META-INF/container.xml"] = '<?xml version="1.0" encoding="utf-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         for filename, content in files.items():
-            archive.writestr(filename, content)
+            if isinstance(content, Path):
+                archive.write(content, filename, compress_type=zipfile.ZIP_STORED)
+            else:
+                archive.writestr(filename, content)
     return output
 
 

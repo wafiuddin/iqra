@@ -1,0 +1,322 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="432" height="648" viewBox="0 0 432 648">
+<defs>
+  <!-- Bolt, a brass and tangerine star polisher -->
+  <g id="helmet" stroke="#101d40" stroke-linejoin="round" stroke-width="4">
+    <path d="M-45-52Q-64-76-45-96" fill="none" stroke-width="6"/>
+    <rect x="-88" y="-29" width="31" height="56" rx="15" fill="#cf3739"/>
+    <path d="M-78-12Q-74-59-22-65Q63-75 82-26Q100 25 60 52Q34 67-20 59Q-83 55-78-12Z" fill="#f8952e"/>
+    <path d="M-72-22Q-56-66 11-62Q-50-41-31 39Q-62 40-72-22Z" fill="#ffcf5f" stroke="none"/>
+    <path d="M-34-40Q-14-61 30-55M39-53L48-50" stroke="#fff7bf" fill="none" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-44 30Q-17 52 44 37L78 10Q68 62 1 59L-46 51Z" fill="#db5431" stroke="none"/>
+    <rect x="-48" y="-40" width="130" height="89" rx="39" fill="#ffeeb6"/>
+    <rect x="-41" y="-32" width="116" height="73" rx="32" fill="#133355" stroke-width="3"/>
+    <path d="M-36-1Q-31-35 14-29L-37 15ZM-32 20L24-29H39L-24 27Z" fill="#204e6a" stroke="none"/>
+    <circle cx="-67" cy="7" r="19" fill="#ffb93d"/>
+    <circle cx="-67" cy="7" r="12" fill="#ff7241" stroke-width="2"/>
+    <path d="M-73 10L-62 4" stroke-linecap="round"/>
+    <path d="M-7 49H38L35 58H-3Z" fill="#c64330" stroke-width="2.5"/>
+    <path d="M3 50V56M14 50V56M25 50V56" stroke-width="2.5"/>
+  </g>
+  <g id="lamp">
+    <circle cx="-43" cy="-93" r="14" fill="#ffe15c" stroke="#101d40" stroke-width="4"/>
+    <circle cx="-46" cy="-97" r="6" fill="#fff"/>
+    <path d="M-58-115L-65-127M-35-117L-30-132M-68-98L-82-103M-20-100L-7-104" stroke="#ffed79" stroke-linecap="round" stroke-width="5"/>
+  </g>
+  <g id="look">
+    <rect x="-8" y="-14" width="12" height="24" rx="6" fill="#81fff3"/>
+    <rect x="41" y="-14" width="12" height="24" rx="6" fill="#81fff3"/>
+    <path d="M-18 18H-7M52 18H61" stroke="#ff8a79" stroke-linecap="round" stroke-width="5"/>
+  </g>
+  <g id="happy">
+    <use xlink:href="#look"/>
+    <path d="M13 12Q22 23 33 12" stroke="#81fff3" fill="none" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="grin" fill="none" stroke-linecap="round">
+    <path d="M-12 4Q-5-17 7 3M36 3Q45-17 55 4M12 14Q22 29 34 14" stroke="#81fff3" stroke-width="5"/>
+    <path d="M-17 14H-6M50 14H61" stroke="#ff8a79" stroke-width="6"/>
+  </g>
+  <g id="leg" stroke="#101d40" stroke-width="4">
+    <path d="M-14-13H12V35H-14Z" fill="#6999af"/>
+    <path d="M-14 6H12M-14 16H12"/>
+    <path d="M-17 23H17L22 49Q3 54-23 49Z" fill="#f25236"/>
+    <rect x="-22" y="38" width="45" height="13" rx="4" fill="#ffce51"/>
+  </g>
+  <g id="fire">
+    <path d="M-19 47Q-50 72 5 256L13 117L24 144L28 78L18 47Z" fill="#ff7144"/>
+    <path d="M-12 47Q-27 82 4 198Q5 115 15 95L22 108L12 47Z" fill="#ffdb5e"/>
+    <path d="M-8 47Q-14 64 3 149Q3 99 9 89L12 92L5 47Z" fill="#ffffcb"/>
+  </g>
+  <g id="engine">
+    <use xlink:href="#fire" transform="translate(-28 109) rotate(6)"/>
+    <use xlink:href="#fire" transform="translate(24 109) rotate(-10)"/>
+  </g>
+  <g id="body" stroke="#101d40" stroke-linejoin="round" stroke-width="4">
+    <use xlink:href="#leg" transform="translate(-28 109) rotate(6)"/>
+    <use xlink:href="#leg" transform="translate(24 109) rotate(-10)"/>
+    <rect x="-56" y="47" width="94" height="77" rx="22" fill="#cb4138"/>
+    <rect x="-34" y="44" width="77" height="74" rx="16" fill="#f7b13e"/>
+    <path d="M-10 70H20L5 86H21L-2 111L4 93H-14Z" stroke-width="2.4" fill="#fff8b6"/>
+    <path d="M-72 33Q-98 44-152 35Q-190 24-201 46L-163 57L-187 78Q-155 58-122 65Q-75 76-59 58Z" fill="#ed5934"/>
+    <path d="M-150 43Q-119 50-86 46L-81 53Q-116 55-150 43Z" fill="#ff9362" stroke="none"/>
+  </g>
+  <g id="arm" stroke="#101d40" stroke-width="4.5" stroke-linecap="round">
+    <path d="M38 68Q86 87 102 52L114 58Q93 105 34 86Z" fill="#93c9d3"/>
+    <path d="M60 74L57 90M75 74L78 90M89 68L98 81"/>
+    <path d="M94 53C88 43 85 28 94 30L100 37Q99 8 108 21L111 30Q115 7 122 17L121 31Q136 16 135 32L122 56Z" fill="#fc7043"/>
+    <path d="M99 37Q112 36 111 46" fill="none" stroke-width="3"/>
+    <rect x="95" y="41" width="34" height="15" rx="5" fill="#ffdb5d" transform="rotate(25 96 41)"/>
+  </g>
+  <g id="hero">
+    <use xlink:href="#engine"/><use xlink:href="#body"/>
+    <use xlink:href="#arm" transform="translate(10 -14) rotate(-19 38 68)"/>
+    <use xlink:href="#arm" transform="translate(-10 -5) scale(-1 1) rotate(47 38 68)"/>
+    <use xlink:href="#helmet"/><use xlink:href="#lamp"/><use xlink:href="#happy"/>
+  </g>
+  <!-- The runaway and its constellation -->
+  <g id="spark" fill="#fff6ac">
+    <path d="M0-24Q3-3 17 0Q3 3 0 24Q-3 3-17 0Q-3-3 0-24Z"/>
+  </g>
+  <g id="star" stroke-linejoin="round">
+    <path d="M-28-25L-8-68Q0-84 11-66L30-25L74-19Q90-16 77-2L47 25L54 68Q55 83 40 76L0 54L-39 75Q-56 84-52 65L-46 25L-78-4Q-89-17-72-19Z" fill="#ffae2c" stroke="#141d3c" stroke-width="5"/>
+    <path d="M-28-22L-6-65Q1-78 8-64L24-22L67-17L37 10L42 59L-4 42L-49 67L-43 23L-75-8Q-82-15-69-17Z" fill="#ffe65d"/>
+    <path d="M-37-13H-62M-26-13L-8-49" fill="none" stroke="#fffdd5" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-38 24H-29M24 24H33" stroke="#ff8459" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g id="little">
+    <use xlink:href="#star"/>
+    <path d="M-25 3V13M20 3V13" stroke="#141d3c" stroke-width="9" stroke-linecap="round"/>
+    <path d="M-10 14Q-2 26 7 14" stroke="#141d3c" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g id="scared">
+    <use xlink:href="#star"/>
+    <path d="M-35-4L-21 4L-35 12M28-4L15 4L28 12" stroke="#141d3c" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="-3" cy="20" rx="9" ry="12" fill="#141d3c"/>
+    <path d="M-34 20Q-45 40-40 43Q-28 51-34 20Z" fill="#95f6ff" stroke="#287c9a" stroke-width="1.8"/>
+  </g>
+  <g id="dust">
+    <circle cx="75" cy="22" r="2" fill="#ffc96f"/><circle cx="12" cy="124" r="1.5" fill="#fff"/>
+    <circle cx="75" cy="15" r="1" fill="#fff"/><circle cx="18" cy="64" r="2.5" fill="#7fbdcc"/>
+    <circle cx="94" cy="79" r="1" fill="#fff"/><circle cx="60" cy="80" r="1.6" fill="#fff"/>
+    <circle cx="72" cy="115" r="1.1" fill="#fff"/><circle cx="110" cy="27" r="1.75" fill="#fff"/>
+    <use xlink:href="#spark" transform="translate(38 45) scale(.52)"/><use xlink:href="#spark" transform="translate(112 92) scale(.26)"/>
+  </g>
+  <g id="sky">
+    <use xlink:href="#dust"/><use xlink:href="#dust" x="116" y="-20"/><use xlink:href="#dust" x="237" y="18"/><use xlink:href="#dust" x="354"/>
+    <use xlink:href="#dust" x="56" y="114"/><use xlink:href="#dust" x="180" y="135"/><use xlink:href="#dust" x="314" y="120"/>
+  </g>
+  <g id="planet" transform="rotate(-22)">
+    <circle r="50" fill="#fa8046" stroke="#1d1b42" stroke-width="3"/>
+    <path d="M-45-17Q-14-22 17-28Q-6-19-45-9ZM-35-32Q5-73 43-15Q20-32-8-32Z" fill="#ffc372"/>
+    <path d="M-43 21Q-18 39 21 26Q2 36-9 37Q24 41 49 8Q32 79-43 21Z" fill="#ce4055"/>
+    <path d="M-48-9C-167 20 159 23 48-11L47-15C207 30-201 31-47-14Z" fill="#ffdd80" stroke="#161b36" stroke-width="2"/>
+    <path d="M-57-17Q-121-4-78 13M65 15Q116 5 66-15" fill="none" stroke="#ffbe6f" stroke-width="1.5"/>
+  </g>
+  <g id="ground">
+    <path d="M-9 47Q104-23 198 17Q344-18 454 69V175H-8Z" fill="#64c9d7" stroke="#101d40" stroke-width="4"/>
+    <path d="M-12 65Q132-11 275 25Q148 4-12 96Z" fill="#daffda"/>
+    <path d="M-17 138Q114 19 343 43Q267 42 219 63Q384 21 467 93V181H-16Z" fill="#317aaf"/>
+    <g fill="#1c416e" stroke="#87dece" stroke-width="4">
+      <ellipse cx="123" cy="56" rx="31" ry="9" transform="rotate(-16 123 56)"/>
+      <ellipse cx="284" cy="103" rx="29" ry="11"/>
+      <ellipse cx="444" cy="99" rx="60" ry="23" transform="rotate(14 444 99)"/>
+      <ellipse cx="343" cy="45" rx="22" ry="6" transform="rotate(8 343 45)"/>
+      <ellipse cx="75" cy="123" rx="54" ry="12" transform="rotate(-11 75 123)"/>
+    </g>
+    <path d="M3 78L24 66M220 34L230 33M317 67L326 68M262 61L269 58M157 101L186 96" stroke-linecap="round" stroke="#8bd5cf" stroke-width="4"/>
+  </g>
+  <!-- Cover -->
+  <g id="cover">
+    <rect width="432" height="648" fill="#192452"/>
+    <path d="M-90 509Q20 402 146 387L97 375Q209 384 318 301Q376 249 469 130L442 692H-64Z" fill="#2c4582"/>
+    <path d="M-14 594Q64 500 181 430L108 454L422 308L292 398L449 339V606Z" fill="#336da9"/>
+    <use xlink:href="#sky"/><use xlink:href="#sky" y="221"/><use xlink:href="#sky" y="416"/>
+    <use xlink:href="#planet" transform="translate(367 456) scale(.73)"/>
+    <use xlink:href="#ground" y="525"/>
+    <path d="M33 502L163 430M70 466L145 424M199 536L288 442M275 514L321 462M278 485L332 426" stroke="#98dae8" stroke-width="3"/>
+    <use xlink:href="#hero" transform="translate(197 351) rotate(21) scale(1.1)"/>
+    <path d="M262 253L271 241M287 273L276 283M384 307L389 322M389 200L401 186" stroke="#ffe471" stroke-width="5" stroke-linecap="round"/>
+    <use xlink:href="#little" transform="translate(347 259) rotate(14) scale(.79)"/>
+    <use xlink:href="#spark" transform="translate(372 361) scale(.85)"/>
+    <use xlink:href="#spark" transform="translate(52 239) scale(.96)"/>
+    <use xlink:href="#spark" transform="translate(291 456) scale(.54)"/>
+    <g transform="translate(14 28) rotate(-5 195 67) skewX(-8)">
+      <use xlink:href="#title" transform="translate(6 13)" fill="#0b102b" stroke="#0b102b" stroke-width="16"/>
+      <use xlink:href="#title" transform="translate(3 10)" fill="#eb5932" stroke="#eb5932" stroke-width="8"/>
+      <use xlink:href="#title" fill="#ffdd53" stroke="#121b39" stroke-width="6"/>
+      <path d="M25 18L73 18M126 36Q145 7 175 17M238 17V48M313 17H387" fill="none" stroke="#ffffb9" stroke-width="6" stroke-linecap="round"/>
+      <path d="M149 69L186 23L176 58L193 55L156 109L166 70Z" fill="#fff6b0" stroke="#0f1633" stroke-width="3"/>
+      <path d="M36 144H375L362 176H24Z" fill="#e85336" stroke="#101d40" stroke-width="4"/>
+      <text x="201" y="169" font-family="sans-serif" font-weight="bold" text-anchor="middle" font-style="italic" font-size="27" fill="#fff9cd">AND THE LAST STAR</text>
+    </g>
+    <rect x="129" y="594" width="174" height="30" rx="15" fill="#101d40"/>
+    <text x="216" y="614" font-family="sans-serif" font-weight="bold" font-size="14" text-anchor="middle" fill="#fff8df">I Q R A   S T U D I O</text>
+  </g>
+  <g id="title" stroke-linejoin="round">
+    <path fill-rule="evenodd" d="M12 9H77Q107 9 110 38Q111 57 91 65Q119 72 113 98Q110 123 75 123H14ZM52 36V54H65Q82 44 65 36ZM52 79V99H70Q86 88 70 79Z"/>
+    <path fill-rule="evenodd" d="M115 63Q114 8 169 5Q229 5 226 65Q226 130 168 128Q112 128 115 63ZM151 64Q151 96 169 96Q190 96 190 64Q190 35 168 35Q151 35 151 64Z"/>
+    <path d="M231 8H272V90H317V124H231ZM301 8H406L402 43H372V124H330V43H301Z"/>
+  </g>
+  <!-- The sneeze -->
+  <g id="space">
+    <rect width="408" height="340" fill="#192452"/>
+    <use xlink:href="#sky"/><use xlink:href="#sky" x="-31" y="215"/>
+  </g>
+  <g id="p2a">
+    <use xlink:href="#space"/>
+    <use xlink:href="#planet" transform="translate(37 147) scale(.65)"/>
+    <use xlink:href="#body" transform="translate(195 111) scale(.8)"/>
+    <use xlink:href="#helmet" transform="translate(195 111) rotate(6) scale(.8)"/>
+    <use xlink:href="#lamp" transform="translate(195 111) rotate(6) scale(.8)"/>
+    <use xlink:href="#happy" transform="translate(195 111) rotate(6) scale(.8)"/>
+    <use xlink:href="#little" transform="translate(335 104) rotate(-21) scale(.73)"/>
+    <path d="M267 115Q291 124 312 160L340 177L243 189Z" fill="#93c9d3" stroke="#101d40" stroke-width="3"/>
+    <path d="M264 132Q251 92 270 72L289 79L313 64L331 70L324 110L337 143L304 149L286 135Z" fill="#68edde" stroke="#101d40" stroke-width="3"/>
+    <path d="M229 174Q260 182 290 167L310 189H230Z" fill="#93c9d3" stroke="#101d40" stroke-width="4"/>
+    <use xlink:href="#arm" transform="translate(195 113) rotate(-15 112 12) scale(.87)"/>
+    <use xlink:href="#spark" transform="translate(296 46) scale(.8)"/>
+    <use xlink:href="#spark" transform="translate(372 38) scale(.6)"/>
+    <path d="M115 66L149 87L131 56" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <ellipse cx="74" cy="44" rx="67" ry="36" fill="white"/>
+    <text x="74" y="40" text-anchor="middle" font-size="15" font-family="sans-serif" font-weight="bold" fill="#101d40">ONE LAST STAR</text>
+    <text x="74" y="57" text-anchor="middle" font-size="15" font-family="sans-serif" font-weight="bold" fill="#101d40">TO POLISH.</text>
+  </g>
+  <g id="p2b">
+    <rect width="200" height="176" fill="#65d3d0"/>
+    <path d="M0 138L61 135L0 102ZM136 153L200 80V128ZM154 168L200 150V164Z" fill="#fff4ac"/>
+    <use xlink:href="#scared" transform="translate(89 122) rotate(12) scale(1.17)"/>
+    <path d="M116 43L102 72L133 54" fill="white" stroke="#101d40" stroke-width="2"/>
+    <ellipse cx="143" cy="36" rx="48" ry="28" stroke="#101d40" stroke-width="2" fill="white"/>
+    <text x="143" y="44" font-family="sans-serif" font-weight="bold" text-anchor="middle" font-style="italic" font-size="21">AH...</text>
+  </g>
+  <g id="p2c">
+    <rect width="200" height="176" fill="#ea5843"/>
+    <path d="M-20 11L104 70L55-20L110 32L126-50L144 38L191-8L166 40L232 14L191 77L267 113L155 113L201 203L112 121L36 197L56 140L-17 172L23 117L-39 96L48 91L24 65L84 84Z" fill="#ffda52" stroke="#161f41" stroke-width="2.5"/>
+    <path d="M-18 189L159 46L55 175Z" fill="#fff6a3"/>
+    <use xlink:href="#scared" transform="translate(160 41) rotate(35) scale(.41)"/>
+    <g transform="rotate(-20 97 96)">
+      <text x="89" y="132" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-style="italic" font-size="45" fill="#141d3c">CHOO!</text>
+    </g>
+    <path d="M90 54L113 49M73 47L103 44M151 126L177 117" stroke="#141d3c" stroke-width="3"/>
+  </g>
+  <g id="p2d">
+    <use xlink:href="#space"/>
+    <use xlink:href="#ground" y="195"/>
+    <path d="M115 149Q185 144 219 92Q155 139 222 141Q281 135 383 7L382 56Q272 174 199 153Q154 138 197 112Q170 143 115 149Z" fill="#ffe964"/>
+    <path d="M142 184L248 168M200 199L295 155M243 98L340 21" stroke="#8adaeb" stroke-width="3"/>
+    <use xlink:href="#hero" transform="translate(88 163) rotate(26) scale(.67)"/>
+    <use xlink:href="#little" transform="translate(359 49) rotate(56) scale(.5)"/>
+    <use xlink:href="#spark" transform="translate(319 113) scale(.6)"/>
+    <path d="M43 216L56 189L64 214L84 200L81 245L23 250L11 228Z" fill="#68edde" stroke="#101d40" stroke-width="2"/>
+    <ellipse cx="91" cy="41" rx="79" ry="31" fill="#fff"/>
+    <path d="M107 62L129 96L125 61" fill="#fff"/>
+    <text x="91" y="48" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="20" fill="#141d3c">HEY! WAIT!</text>
+  </g>
+  <!-- A rescue, reproduced as an image-only page -->
+  <g id="p3a">
+    <rect width="408" height="300" fill="#315b98"/>
+    <path d="M-20 192L316 72L-5 146ZM-3 37L281 63L-22 5ZM196 300L344 73L99 325ZM333 300L361 116L306 310ZM154-5L317 49L74-10Z" fill="#142e67"/>
+    <path d="M0 193L227 99M-6 166L92 131M231 280L330 131M310 223L298 244M2 85L224 72" stroke="#82dbe5" stroke-width="3"/>
+    <path d="M0 223L307 84L0 275Z" fill="#a5fbef"/>
+    <g stroke="#101d40" stroke-width="4">
+      <path d="M230 246Q352 275 351 136L332 133Q323 245 226 223Z" fill="#93c9d3"/>
+      <path d="M270 222L274 247M291 215L303 237M309 202L323 219M320 183L339 192M328 163L347 167"/>
+      <path d="M326 135Q298 125 307 118L321 121Q310 111 319 107L330 116Q332 96 340 111L341 116Q353 99 357 110L352 135Z" fill="#fc7043"/>
+      <rect x="320" y="129" width="39" height="16" rx="6" fill="#ffda55"/>
+    </g>
+    <g transform="translate(230 161) rotate(47) scale(.94)">
+      <use xlink:href="#engine"/><use xlink:href="#body"/>
+      <use xlink:href="#arm" transform="translate(-10 -5) scale(-1 1) rotate(47 38 68)"/>
+      <use xlink:href="#helmet"/><use xlink:href="#lamp"/><use xlink:href="#happy"/>
+    </g>
+    <use xlink:href="#scared" transform="translate(342 64) rotate(29) scale(.59)"/>
+    <path d="M375 108L375 148L384 142L376 179L396 138L389 137L393 113Z" fill="#ffdc41" stroke="#151738" stroke-width="2"/>
+    <path d="M235 81L223 24M213 74L184 37M152 151L118 168" stroke="#ffef8c" stroke-width="4"/>
+    <ellipse cx="87" cy="54" rx="76" ry="45" fill="#fff" stroke="#101d40" stroke-width="2.5"/>
+    <path d="M117 85L164 106L144 77" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <text x="87" y="49" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="21" fill="#141d3c">I'VE GOT</text>
+    <text x="87" y="73" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="24" font-style="italic" fill="#141d3c">YOU!</text>
+  </g>
+  <g id="p3b">
+    <use xlink:href="#space"/>
+    <use xlink:href="#scared" transform="translate(104 130) scale(.75)"/>
+    <path d="M127 43L121 81L148 46" fill="#fff"/>
+    <ellipse cx="95" cy="35" rx="86" ry="29" fill="#fff"/>
+    <text x="95" y="31" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">I WANT TO</text>
+    <text x="95" y="48" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">GO HOME.</text>
+  </g>
+  <g id="p3c">
+    <rect width="200" height="180" fill="#f9894f"/>
+    <use xlink:href="#helmet" transform="translate(89 144) scale(-1.13 1.13)"/>
+    <use xlink:href="#look" transform="translate(89 144) scale(-1.13 1.13)"/>
+    <path d="M56 165Q60 158 75 165M30 118L53 107M81 107L102 116" stroke="#81fff3" stroke-width="5" fill="none"/>
+    <ellipse cx="107" cy="41" rx="82" ry="33" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <path d="M71 69L81 96L89 68" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <text x="107" y="38" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">WHERE'S</text>
+    <text x="107" y="55" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">YOUR FAMILY?</text>
+  </g>
+  <g id="p3d">
+    <rect width="408" height="128" fill="#ffb944"/>
+    <path d="M106 116L211-80L267 200L355-20L399 190L0 287Z" fill="#ffe27b"/>
+    <circle cx="300" cy="65" r="97" fill="#fff4a5"/>
+    <circle cx="300" cy="65" r="70" fill="#fffce3"/>
+    <use xlink:href="#helmet" transform="translate(392 193) scale(1.4)"/>
+    <use xlink:href="#lamp" transform="translate(392 193) scale(1.4)"/>
+    <use xlink:href="#scared" transform="translate(151 102) rotate(-29) scale(.5)"/>
+    <ellipse cx="88" cy="40" rx="81" ry="33" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <path d="M92 69L115 91L108 67" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <text x="88" y="36" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">IT'S TOO</text>
+    <text x="88" y="54" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="16">BRIGHT TO SEE!</text>
+  </g>
+  <!-- Lights out -->
+  <g id="p4a">
+    <rect width="200" height="162" fill="#89e3e4"/>
+    <use xlink:href="#helmet" transform="translate(111 128) scale(-.77 .77)"/>
+    <use xlink:href="#lamp" transform="translate(111 128) scale(-.77 .77)"/>
+    <use xlink:href="#happy" transform="translate(111 128) scale(-.77 .77)"/>
+    <ellipse cx="71" cy="41" rx="63" ry="32" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <path d="M49 69L62 93L65 67" fill="#fff" stroke="#101d40" stroke-width="2"/>
+    <text x="71" y="38" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">THEN I'LL</text>
+    <text x="71" y="55" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15">TURN OFF...</text>
+  </g>
+  <g id="p4b">
+    <rect width="200" height="162" fill="#d34838"/>
+    <path d="M-8-15L133 71L50-20L146 45L185 0L174 67L233 91L161 107L210 171L108 124L-25 180L69 87Z" fill="#ffbf43"/>
+    <use xlink:href="#helmet" transform="translate(27 289) scale(-2 2)"/>
+    <circle cx="113" cy="103" r="27" fill="#53819f" stroke="#141d3c" stroke-width="6"/>
+    <path d="M94 66L80 46M139 74L159 54M150 97L187 88" stroke="#141d3c" stroke-width="5"/>
+    <text x="92" y="42" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-style="italic" font-size="30" fill="#141d3c" transform="rotate(-6 92 42)">CLICK!</text>
+  </g>
+  <g id="p4c">
+    <rect width="408" height="116" fill="#10152e"/>
+    <use xlink:href="#look" transform="translate(73 60) scale(1.15)"/>
+    <use xlink:href="#little" transform="translate(349 59) scale(.32)"/>
+    <text x="218" y="64" fill="white" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="17">...MY LIGHT.</text>
+  </g>
+  <g id="p4d">
+    <use xlink:href="#space"/>
+    <use xlink:href="#ground" y="276"/>
+    <use xlink:href="#planet" transform="translate(37 138) scale(.48)"/>
+    <path d="M-8 226Q96 198 192 133L210 168Q283 67 421 31Q298 73 220 215L188 162Q95 220-7 244Z" fill="#284477"/>
+    <path d="M155 155L128 61L219 112L299 42L364 97L285 164L219 112L155 155" stroke="#ffca75" stroke-dasharray="5 6" stroke-width="2.3" fill="none"/>
+    <use xlink:href="#little" transform="translate(128 61) rotate(-21) scale(.43)"/>
+    <use xlink:href="#little" transform="translate(219 112) rotate(21) scale(.53)"/>
+    <use xlink:href="#little" transform="translate(155 155) rotate(-14) scale(.34)"/>
+    <use xlink:href="#little" transform="translate(299 42) rotate(24) scale(.35)"/>
+    <use xlink:href="#little" transform="translate(364 97) rotate(19) scale(.4)"/>
+    <use xlink:href="#little" transform="translate(285 164) rotate(12) scale(.5)"/>
+    <use xlink:href="#spark" transform="translate(237 51) scale(.62)"/>
+    <use xlink:href="#spark" transform="translate(183 73) scale(.46)"/>
+    <use xlink:href="#spark" transform="translate(337 160) scale(.58)"/>
+    <use xlink:href="#body" transform="translate(95 284) rotate(-13) scale(.84)"/>
+    <use xlink:href="#helmet" transform="translate(95 284) rotate(-13) scale(.84)"/>
+    <circle cx="42" cy="216" r="12" stroke="#101d40" stroke-width="3" fill="#647e9c"/>
+    <use xlink:href="#grin" transform="translate(95 284) rotate(-13) scale(.84)"/>
+    <ellipse cx="279" cy="247" rx="106" ry="36" fill="#fff"/>
+    <path d="M272 220L282 194L292 224" fill="white"/>
+    <text x="279" y="243" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">GOOD NIGHT, BOLT.</text>
+    <text x="279" y="263" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle">I'M HOME!</text>
+    <text x="344" y="311" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#101d40">THE END</text>
+  </g>
+</defs>
+<use xlink:href="#cover"/>
+</svg>
