@@ -2,7 +2,7 @@
 
 **Turn PDFs into EPUB and KEPUB books for your e-reader.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then read the result side by side with the original. Your library, edits, and exports stay local.
 
-![Iqra library with PDF import and four illustrated sample books](docs/iqra.png)
+![Iqra library with PDF import and four illustrated sample books](docs/library.png)
 
 - **Convert** selectable text, scanned pages, and illustrated books. Automatic mode reflows text and preserves difficult layouts as images.
 - **Review** the chapter list, compare pages, and correct text in the browser. Try the paper, sepia, and night themes.
