@@ -474,7 +474,66 @@ def _rtl_paragraph_spacing(body, size):
     return None
 
 
-def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dict, columns: Optional[tuple[float, float]] = None) -> list[dict]:
+def _native_prose_wraps(lines, size, images):
+    """Find full lines with the same spacing as confirmed mid-sentence wraps."""
+    body = {i: line["bbox"] for i, line in enumerate(lines)
+            if abs(line["size"] - size) <= size * .12 and not line.get("_ocr")
+            and not line.get("_logical") and not ARABIC.search(line["text"])
+            and line.get("dir", (1, 0))[0] > .99}
+    if len(body) < 3:
+        return set()
+    left = min(box[0] for box in body.values())
+    right = max(box[2] for box in body.values())
+    margins = {}
+    # An illustration can change the available measure for several rows. Only
+    # accept a displaced margin alongside the art, never across it or below it.
+    for image in images:
+        rect = fitz.Rect(image["bbox"])
+        if rect.width < size * 3 or rect.height < size * 2:
+            continue
+        beside = [i for i, box in body.items() if rect.y0 <= (box[1] + box[3]) / 2 <= rect.y1]
+        if len(beside) < 2:
+            continue
+        start = min(body[i][0] for i in beside)
+        end = max(body[i][2] for i in beside)
+        if rect.x0 <= left + size * 2 and 0 <= start - rect.x1 <= size * 2.5:
+            margins.update(dict.fromkeys(beside, (start, right)))
+        elif rect.x1 >= right - size * 2 and 0 <= rect.x0 - end <= size * 3.5:
+            margins.update(dict.fromkeys(beside, (left, end)))
+
+    candidates = {}
+    distances = []
+    for i, box in body.items():
+        if i - 1 not in body:
+            continue
+        prev = body[i - 1]
+        start, end = margins.get(i - 1, (left, right))
+        next_start, _ = margins.get(i, (left, right))
+        if abs(prev[0] - start) > size * .35 or abs(box[0] - next_start) > size * .35:
+            continue
+        if prev[2] - prev[0] < max(size * 14, (end - start) * .9):
+            continue
+        a, b = lines[i - 1], lines[i]
+        distance = _line_distance(a, b)
+        if not size * .9 <= distance <= size * 1.9 or abs(a["size"] - b["size"]) > size * .08:
+            continue
+        if any(re.match(r"^(?:\d+[.)]\s|(?:plate|photo(?:graph)?|fig(?:ure)?\.?|illustration)\s*\d+\b)",
+                        line["text"], re.I) for line in (a, b)):
+            continue
+        if not re.search(r"""[.!?]["'”’»)]?$""", a["text"]):
+            distances.append(distance)
+        if not b["text"].startswith(("‘", "“", "«", '"', "'")):
+            candidates[i] = distance
+    # A full stop alone does not end a paragraph. Require repeated line spacing
+    # from this page, so isolated lines and wider paragraph gaps stay separate.
+    if len(distances) < 2:
+        return set()
+    middle = sorted(distances)[len(distances) // 2]
+    return {i for i, d in candidates.items() if abs(d - middle) <= size * .15}
+
+
+def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dict,
+                columns: Optional[tuple[float, float]] = None, images=()) -> list[dict]:
     blocks = []
     previous = None
     body_lines = [line for line in lines if line["size"] < body_size * 1.2]
@@ -482,6 +541,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
     rtl_body = [line for line in body_lines if line.get("_logical") and line["size"] >= body_size * .7]
     rtl_width = max((line["bbox"][2] - line["bbox"][0] for line in rtl_body), default=0)
     rtl_spacing = _rtl_paragraph_spacing(rtl_body, body_size) if not columns else None
+    prose_wraps = _native_prose_wraps(lines, body_size, images) if not columns else set()
     def body_margin(line: dict, rtl: bool) -> float:
         region = body_lines
         if columns:
@@ -490,7 +550,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
         if rtl:
             return max((candidate["bbox"][2] for candidate in region), default=line["bbox"][2])
         return min((candidate["bbox"][0] for candidate in region), default=line["bbox"][0])
-    for line in lines:
+    for index, line in enumerate(lines):
         text = line["text"].strip()
         line_runs = [dict(run) for run in line["runs"]]
         words = len(text.split())
@@ -567,9 +627,10 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                     and max(previous["size"], line["size"]) < body_size * 1.2):
                 adjacent = (_line_distance(previous, line) < rtl_spacing
                             and (adjacent or prior_width >= max(10 * body_size, rtl_width * .8)))
-            paragraph_break = not (adjacent and same_column and kind == "paragraph"
+            continuation = (adjacent and same_column and not indented_start) or index in prose_wraps
+            paragraph_break = not (continuation and kind == "paragraph"
                                    and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
-                                   and not indented_start and not new_speaker)
+                                   and not new_speaker)
         if not paragraph_break:
             blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, settings.get("dehyphenate", True))
             blocks[-1]["text"] = _text(blocks[-1]["runs"])
@@ -960,7 +1021,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     warn("notes_linked", "Matched numbered references to their footnotes. Select a reference to read its note at the end of the chapter.", page_no, "info")
                 elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65 for l in lines):
                     warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
-                page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns)
+                page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
                 page_blocks = refine_structured_blocks(page_blocks, ordered_lines, info["width"], body_size, settings, columns)
                 if reasons:
                     warn("complex_reflow", "Reflow was explicitly requested for complex pages. Verse line breaks, equations, diagrams, tables, or reading order may change; use automatic or preserve-layout mode if needed.", page_no)

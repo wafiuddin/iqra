@@ -122,6 +122,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Sample and device checks** — Use the isolated sample checker to compare the original PDFs, saved blocks, packaged text, links, artwork and rendered pages. Never substitute a software result for a physical device check. See `scripts/check_samples.py` and [device checks](DEVICE_CHECKS.md).
 
+**Illustrated prose** — Require repeated line spacing and geometry evidence before joining a sentence alongside a picture. Preserve dialogue starts, real gaps, caption structure, original emphasis and dehyphenation settings. Do not apply this rule to OCR, multiple columns or Arabic prose. See `test_wrapped_prose.py`.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

@@ -96,3 +96,7 @@ A successful extraction assigns a new `Book.extraction_revision`. Older projects
 ## Rebuild recovery
 
 `POST /api/books/{id}/undo-rebuild` consumes `previous_edition` and returns the restored book. A rebuild publishes a fresh `extraction_revision` only after staging and checking the requested formats. Busy books and missing undo points return 409. The original PDF never moves. The snapshot may have no valid downloads after edits.
+
+## Illustrated prose
+
+Matching line spacing and a full text measure can continue a paragraph alongside a left or right illustration. This only applies to ordinary native text in a single column.

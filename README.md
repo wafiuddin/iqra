@@ -84,6 +84,8 @@ Use **Start review** to compare the highest-priority page with the PDF. Each pag
 
 Use the [e-reader checklist](docs/DEVICE_CHECKS.md) to create a local test set with the eight examples and an extra footnote story, including source PDFs and both ebook formats.
 
+Text wrapping around a side illustration can continue as one paragraph. Check the reading order in **Compare PDF**, especially with decorative layouts.
+
 ## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)
