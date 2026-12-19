@@ -34,7 +34,7 @@ validation: `{status:'not_run'|'passed'|'failed', engine:string, messages:string
 
 ## Extraction module (backend/extract.py)
 
-`extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None, source_name: str | None = None) -> dict` returns `{metadata, metadata_detection, stats, warnings, chapters}`.
+`extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None, source_name: str | None = None, *, known_metadata=None) -> dict` returns `{metadata, metadata_detection, source_spans, page_progression, stats, warnings, chapters}`. A page retry passes known metadata to avoid searching the entire document. Only the replacement content and its page warnings are merged.
 Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.jpg` source previews. OCR models live in `.tools/tessdata` by default. `TESSDATA_PREFIX` may override the location. Jawi requires `jawi.mlmodel` and the isolated `.tools/kraken/bin/python` runtime. Arabic uses that runtime for direct logical line recognition when available. Write progress JSON `{progress:int,stage:str}` atomically to progress_path when given. Reject encrypted/password PDFs clearly; do not remove protections. Maximum PDF page count 1500. Render image fallbacks capped at 1800px longest side. Use UUID/string-safe IDs. Metadata title may fall back to filename stem. Errors raise ValueError with a useful message. Can use PyMuPDF (import pymupdf or fitz), Pillow, stdlib.
 
 ## API
@@ -62,7 +62,7 @@ Iqra uses an Arabic-only اقرأ SVG logo, serif headings, and responsive layou
 
 Generated projects include `Book.sample` in both the list and detail responses. The library reopens a matching project unless its status is `error`. It never infers sample identity from a filename or title. Uploaded PDFs and older projects can omit this field. Browsing Samples creates no projects. The sample preview links to the source and current exports. The four newer examples open on the first interior page and start in comparison mode on wide screens. Saved samples resume the last reading position.
 
-The browser stores favorites by book ID and remembers the view, order and welcome illustration in `iqra-favorites`, `iqra-shelf-view`, `iqra-shelf-sort` and `iqra-night-sky` in local storage. These preferences do not modify book files or exports.
+The browser stores dismissed batch IDs in `iqra-dismissed-imports`. It stores favorites by book ID and remembers the view, order and welcome illustration in `iqra-favorites`, `iqra-shelf-view`, `iqra-shelf-sort` and `iqra-night-sky` in local storage. These preferences do not modify book files or exports.
 
 ## Metadata and cover discovery additions
 

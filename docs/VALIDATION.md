@@ -87,6 +87,12 @@ An optional live cover search for the same title returned eight Open Library sug
 
 ## Milestone checks
 
+On 20 December 2026 the production frontend built successfully. All 359 Python tests passed with `IQRA_SCAN_MATRIX=1`, including the opt-in scan matrix. The five warnings were deprecation notices from PyMuPDF's SWIG bindings. Chrome passed all 45 Playwright tests against a separate local library. All 66 color contrast checks passed.
+
+The final [sample check](../scripts/check_samples.py) converted 33 source pages across eight books. All 16 exports passed EPUBCheck with zero errors and warnings. There were 304 matching grayscale screen pairs across eight sizes, with no extra or missing authored paragraph breaks. Generating, converting and validating the samples took 60.7 seconds in one run with other tests running. Peak child process RSS was 407.0 MiB. Rendering time and the separate linked-note fixture are excluded from the conversion time. The ninth fixture also passed in both formats.
+
+The automated checks required zero manual corrections to complete. They cannot establish the number of edits a human proofreader would make per 100 pages. Keep timing and human editorial effort separate.
+
 **Page review** — Chrome reached all 35 source pages in a selected range with overlapping notes, including the final page. The 320 px layout, undo, resume and revision reset passed. Review issued no writes.
 
 **Small text corrections** — A synthetic PDF containing two linked notes retained bold, italic and both return links after a spelling correction. Removing one marker kept both notes legible and only the other link pair in EPUB and KEPUB.
@@ -99,9 +105,13 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Retry a PDF page** — A real range import kept the corrections on pages 11 and 13 while page 12 changed to an image in both exports. A stale preview failed safely. Chrome checked an English OCR preview, cancellation, a page replacement and undo. The full source sheet and proposed image fit their preview panes at both 350 and 1240 px.
 
-**Printed contents links** — Across 13 synthetic books and 48 printed entries, 19 recovered links matched the expected destination, 28 rows remained unlinked and one explicit link pointed outside the selected range and stayed inactive. No incorrect link appeared in this set.
+**Printed contents links** — Across 13 synthetic books and 48 printed entries, 19 recovered links matched the expected destination, 28 rows remained unlinked and one explicit link pointed outside the selected range and stayed inactive. No incorrect link appeared in this set. In an additional browser fixture, the labels v, 1 and 3 reached PDF pages 2, 3 and 5. The fourth row stayed inactive. Chrome checked jumps and returns at desktop and phone widths.
 
 **Difficult scans** — The 25-page synthetic scan matrix recovered editable text on all pages. The 350 px browser test checked six paragraphs from a sideways scan, the source bytes, both downloads and the last word above the footer at enlarged text.
+
+**Comic and manga spreads** — An automatic landscape book and a rotated RTL fixture kept three source pages. Confirming the split produced four reading screens. Both halves matched every decoded pixel of the corresponding JPEG crop. The EPUB and KEPUB spines had the expected image order and dimensions. Chrome verified zoom, both directions, reload on the second half, and undo.
+
+**Multi-book import** — A mixed test with a novel, image-only scan, illustrated book, damaged PDF and rejected upload passed in 25.75 seconds with peak child RSS of 417.6 MiB on macOS. This short run included validation and used OCR off to check image preservation. It does not predict the cost of long scans. Chrome at 360 px verified cancellation, reload, retry and earlier download integrity. Separate checks covered pause, resume and dismissal without deleting any saved book.
 
 ### Rotated, skewed and faded scans
 
@@ -116,10 +126,6 @@ Run `IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup
 | Malay Jawi | 88.30% | 0 / 855 | 8.29 s |
 
 In this set 16 character errors remained out of 6,135 characters. One skewed Jawi page joined two paragraphs, leaving 124 of 125 expected boundaries and no extra breaks. These short, controlled pages do not establish accuracy on other typefaces, handwriting, or damaged originals.
-
-**Comic and manga spreads** — An automatic landscape book and a rotated RTL fixture kept three source pages. Confirming the split produced four reading screens. Both halves matched every decoded pixel of the corresponding JPEG crop. The EPUB and KEPUB spines had the expected image order and dimensions. Chrome verified zoom, both directions, reload on the second half, and undo.
-
-**Multi-book import** — A mixed test with a novel, image-only scan, illustrated book, damaged PDF and rejected upload passed in 25.75 seconds with peak child RSS of 417.6 MiB on macOS. This short run included validation and used OCR off to check image preservation. It does not predict the cost of long scans. Chrome at 360 px verified cancellation, reload, retry and earlier download integrity. Separate checks covered pause, resume and dismissal without deleting any saved book.
 
 ## Limits
 

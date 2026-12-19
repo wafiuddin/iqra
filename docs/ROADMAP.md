@@ -1,47 +1,64 @@
-# Iqra improvement roadmap
+# Iqra roadmap
 
-**Goal** — A reader can drop in a PDF, download a good first edition and spend their time on the few pages that need a decision. Keep conversion local and keep the original PDF intact.
+A good first edition should take one import and one download. If a page needs attention, help the reader make the smallest safe correction. Keep the original PDF, local processing and offline access.
 
-This is a proposed order of work. The [validation report](VALIDATION.md) records what has already been tested. The [AI guide](AI_CONTEXT.md#conversion-decisions-to-preserve) lists the behaviors each change should preserve.
+## Where we are
 
-## 1. Make review quick and corrections safe
+| Shipped locally | Evidence |
+| --- | --- |
+| Review by source page and resume later | All 35 flagged pages were reachable. Review made no changes to the downloads. |
+| Correct text, undo rebuilds and retry individual pages | Two footnotes survived a spelling correction. Undo recovered a Jawi edit, chapter split, custom cover and matching downloads. Replacing page 12 preserved edits on 11 and 13. |
+| Recover printed contents and illustrated prose | 19 confirmed new links, no wrong links in 48 test rows. Nine extra paragraph breaks fell to zero in the four English examples. |
+| Retry difficult scans | Across 25 synthetic pages, 16 character errors and one Jawi paragraph merge remained. No unnecessary image fallback occurred in that set. |
+| Read comics and manga | Whole sheets by default. Optional halves matched every pixel of the preserved page, including the centre. Both reading directions passed. |
+| Convert multiple books | Separate uploads, progress, pause before transfer, cancellation, retry and restart recovery. A bad PDF left earlier downloads intact. |
+| Check exported books | The eight examples cover 33 source pages. All 16 books passed EPUBCheck. EPUB and KEPUB matched across 304 screen pairs at eight sizes. The [device kit](DEVICE_CHECKS.md) adds a ninth story for note jumps and returns. |
 
-Start with the reading experience after import. Keep automatic downloads available when a format passes validation. Routine OCR reminders and intentionally preserved comic pages should be easy to find without asking the reader to approve every page.
+See the [validation report](VALIDATION.md) for conditions and limits. These are software results. **Physical e-reader verification is still open.**
 
-| Order | Improvement | How to tell it works |
-| --- | --- | --- |
-| 1 | **Review the next issue.** Group notes by source page. Put likely content loss and failed recognition first. Show routine notices separately. Let the reader open the PDF beside the matching text, mark the page reviewed, go back or resume later. | On a 35-page test with overlapping warnings, all 35 pages are reachable exactly once in the review list. The last page opens directly. Reloading resumes at the first unresolved page. A clean book requires no review clicks. |
-| 2 | **Protect small corrections.** Preserve emphasis, superscripts and note links outside the edited text. If an edit changes the reference itself, show the affected pair and keep the note readable. | Correct one word in a paragraph with two footnotes. Both jumps and returns still work in the preview, EPUB and KEPUB. Deliberately deleting a reference leaves no broken link. |
-| 3 | **Undo a rebuild.** Keep the last saved edition locally while preparing a replacement. Protect unsaved drafts, show what will change and offer a one-step restore. | After a chapter split, a Jawi correction and a custom cover, simulate a failed rebuild and undo a successful one. Recover chapters, settings, cover, reading position and matching downloads. Never offer stale files as current. |
-| 4 | **Retry one page.** Let the reader compare a new OCR result, reflowed text or the original page image before accepting it. Check adjacent paragraphs, references and chapter boundaries first. | Retrying page 12 leaves edits on pages 11 and 13 intact. If a paragraph or note spans the boundary, show the affected pages together. Canceling makes no changes. |
+## Next milestones
 
-### First development task
+Work through the following in order. Keep each change independently testable and commit it with its regression tests and documentation.
 
-The current [studio](../frontend/src/App.tsx) links only the first 20 pages of each note. Use the complete `warnings[].pages` arrays already supplied by [extraction](../backend/extract.py). Reuse the existing PDF comparison and navigation controls.
+### 1. Verify on physical e-readers
 
-- Build a single list keyed by absolute PDF page number. Keep every explanation for a page together. Keep book-wide messages visible even when they have no page number.
-- Add **Next issue**, **Mark reviewed** and **Undo**. Store progress locally per book and extraction revision. A new extraction invalidates old review decisions. Opening a book or downloading a file should not reset progress.
-- Test overlapping notes, selected page ranges, older projects, right-to-left navigation and a narrow screen in [the browser suite](../tests/browser/studio.spec.cjs). Reviewing alone must leave the book and valid exports unchanged.
+Start with a device that supports both formats. Transfer one format at a time. Record model and firmware, then repeat the supported checks on a second reader with a different screen size. Use the [checklist](DEVICE_CHECKS.md) for reading position, font changes, page turns, cover, contents, linked notes, Arabic and Jawi rendering and graphic zoom.
 
-This first task can ship independently. Build a recoverable saved edition before allowing page replacements.
+**Done when** each supported device and format has a recorded result. Mark unsupported actions separately. For a failure, record the first affected screen, reproduce it with an original fixture and preserve a regression test. Keep serial numbers and personal documents out of reports.
 
-## 2. Improve the automatic result
+### 2. Review uncertain OCR lines
 
-| Priority | Work | Evidence to collect |
-| --- | --- | --- |
-| 1 | **Contents and chapter structure.** Match unlinked printed entries to unique, corroborated headings. Keep printed labels separate from PDF destinations. Leave ambiguous, repeated and excluded destinations unlinked. | Test roman front matter, multiline titles, duplicate headings, missing bookmarks and partial ranges. Count correct links, wrong links and unresolved entries separately. Require zero wrong links in the reference set. |
-| 2 | **Illustrated prose.** Recover sentences that wrap around pictures while keeping captions and intentional paragraph breaks separate. Use the documented split on page 5 of the illustrated reference book to design a small synthetic case. | Compare paragraph boundaries, punctuation, image order and captions as well as word counts. Keep the previous text-retention and navigation checks. Include a nearby example where two paragraphs must stay separate. |
-| 3 | **Difficult scans.** Trial rotation, deskewing and contrast correction on temporary copies. Compare OCR candidates for weak lines. Pay particular attention to Arabic marks, Jawi dots, Latin names and numbers. | Use unseen scans across English, Malay, Indonesian, Arabic and Jawi. Track character errors and paragraph breaks by language, plus unnecessary image fallbacks and runtime. Retain uncertain pages as images and keep review notes. |
-| 4 | **Comics and manga.** Test double-page spreads, rotated pages and small lettering. Offer an optional split preview with the correct reading order and a way to retain the full spread. | A drawing across the center stays intact by default. A confirmed split preserves every panel, speech bubble and edge in both formats. Check left-to-right and right-to-left books. |
+Start with the remaining English numeral, Indonesian letter confusions and skewed Jawi paragraph break. Compare the source line, initial recognition and retry. Surface disagreements about digits, names, dots and vowel marks. Let the reader accept one suggestion or keep the original without replacing the rest of the page.
 
-## 3. Check real e-readers and larger libraries
+**Done when** at least one new, independently authored page per language has been checked. Report character edits, boundary errors, unnecessary image fallbacks and runtime by language. Retain the current 25-page test, 125 expected boundaries and exact clean Arabic and Jawi examples. No automatic substitution of a disputed name or number.
 
-**Start device checks alongside the first milestone.** The existing evidence covers browser and software rendering. A physical e-reader remains unverified. Use the eight built-in books and record the model, firmware, format and result. Check each supported format for the first cover, page turns, contents, footnote returns, saved position, text resizing, Arabic joining, Jawi dots and graphic zoom. Record unsupported features separately. Turn each reproducible defect into a local test where possible.
+### 3. Reduce work on long and previously edited books
 
-After single-book recovery works, add a local batch queue with per-book progress, cancel, retry and restart recovery. Test a batch containing a clean novel, a scan, an illustrated book and a rejected PDF. A failed job must leave the remaining books and earlier downloads usable. Measure time and peak memory before raising upload limits.
+Start with one imported book that predates cross-page tracking. Reconstruct boundary evidence from the source without publishing new chapters. Offer a comparison when a saved paragraph cannot be mapped confidently. Retain review decisions on demonstrably unchanged pages after a local replacement.
 
-## How to judge progress
+**Done when** edits, formatting, note returns and reading position survive retry and undo on an older edition. Updating one page in a 100-page fixture must leave every unrelated block and its reviewed state intact. Uncertain boundaries require an explicit choice. A whole-book rebuild still starts a new review.
 
-Track the number of manual corrections per 100 source pages and the time from import to an acceptable edition on the same test books. Count missing or duplicated passages, incorrect links, broken paragraph boundaries and clipped artwork separately. A lower warning count alone does not establish an improvement.
+### 4. Bring the preview closer to exported books
 
-For each conversion change, compare the source, saved blocks, preview and both exported files. Run the [existing regression checks](AI_CONTEXT.md#verify-a-change) in an isolated library, repeat the eight sample conversions and record any skipped checks. Add each new failure and its protecting test to the AI guide. Keep personal books and their screenshots out of the repository.
+Offer an optional view of the actual validated EPUB or KEPUB at compact and large grayscale screen sizes. Keep the adjustable reading preview available for unsaved work. Use device observations from milestone 1 to select useful presets. Label simulated screens clearly.
+
+**Done when** comparison opens at the corresponding chapter or source page, disables old exports after edits and retains position when switching views. Test narrow screens, enlarged type, Arabic marks, note returns and landscape art. Confirm that opening a preview creates no new project.
+
+### 5. Improve complex non-fiction and comics
+
+Start with a page containing a table, multi-column body text and a caption. Reflow safe paragraphs around a preserved table crop. For asymmetrical comic spreads, let the reader move the split line and see the result before saving. Default to the full drawing.
+
+**Done when** cells and captions are accounted for once, links and chapter boundaries remain intact, and each pair of split images reconstructs the preserved sheet pixel for pixel. Test both directions, odd widths, rotated input and undo.
+
+### 6. Make large libraries easier to manage
+
+Measure a long text book, an image-heavy scan and a mixed queue before changing limits. Show disk usage for the PDF, current edition and undo point. Add an opt-in portable backup and restore flow, then offer a single download of completed books in a chosen format.
+
+**Done when** an interrupted import is recoverable, a backup restores to a new library without overwriting an existing ID, and an incomplete job never enters a download bundle. Report elapsed time, peak simultaneous memory and disk use. Keep the existing upload and page limits until measured evidence supports changing them.
+
+## Release checks
+
+- Start with the closest failure fixture. Compare source, saved blocks, browser preview and both downloads. Follow the [AI guide](AI_CONTEXT.md#verify-a-change).
+- Run the eight samples and the five-language scan matrix. Count missing and duplicated passages, wrong links, extra and missing paragraph breaks, clipped drawings and incorrect character substitutions separately.
+- Measure time to checked downloads on the same machine and corpus. For editorial work, count actual reader changes per 100 PDF pages and record review minutes separately. The automated checks do not measure human proofreading time.
+- Keep the source PDF unchanged. Use synthetic or explicitly shareable material for any public fixture, screenshot or report.

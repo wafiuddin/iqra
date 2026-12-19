@@ -44,6 +44,8 @@ The React studio calls FastAPI on loopback. A PDF upload or demo queues extracti
 | Detect from PDF | A separate scan updates suggestions. Keep edits in progress and let the reader choose which suggestions to apply. |
 | Save edits or change a cover | Invalidate old downloads. A cover response must preserve unsaved metadata, text and typography in the current draft. |
 | Reprocess | Rebuild from the PDF, replace extracted chapters and regenerate downloads. Retain saved metadata edits and custom cover pixels. |
+| Retry page | Close the selection over joined paragraphs and notes. Apply only the reviewed blocks after checking the saved version and new files. |
+| Undo rebuild | Restore the previous saved chapter data, assets, valid downloads and browser anchor. The undo point is consumed. |
 | Export | Save pending edits, build and validate EPUB, then use kepubify for requested KEPUB output. Check each available download. |
 
 Poll the book detail endpoint for chapters and job progress. The library list omits chapters. A book can return to `ready` after a failed job if usable chapters remain. Inspect `error`, `validation` and `exports` before reporting success. An EPUB can succeed even if KEPUB fails.
@@ -146,6 +148,13 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 - Use synthetic examples in tests and public documentation. Exclude private books, extracted passages, identifying filenames, personal covers, library IDs, logs, screenshots of real projects and credentials from the public repository.
 
 ## Verify a change
+
+Consult the [roadmap](ROADMAP.md) for current priorities and acceptance checks. Keep the [physical e-reader checklist](DEVICE_CHECKS.md) separate from the browser and software renderer results. Run the extended scan set and sample comparisons when extraction or packaging changes.
+
+```sh
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup.py -k automatic_matrix
+.venv/bin/python scripts/check_samples.py
+```
 
 Run commands from the repository root. For a fresh checkout, follow [Quick start](../README.md#quick-start). The setup script downloads dependencies and tools. On an existing installation, choose checks that exercise the change.
 
