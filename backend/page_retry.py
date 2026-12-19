@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from backend import editions, worker
+from backend import editions, spreads, worker
 from backend.models import Block, BookUpdate
 from backend.storage import ROOT, atomic_json, book_dir, read_book, tool_path
 
@@ -106,15 +106,18 @@ def preview(book, request):
             shutil.rmtree(old)
     stage = editions.stage(book)
     try:
-        settings = dict(book["settings"], start_page=pages[0], end_page=pages[-1], cover_page=None,
-                        mode="facsimile" if request.mode == "facsimile" else "reflow",
-                        ocr="always" if request.mode == "ocr" else "off", ocr_language=request.ocr_language)
-        subprocess.run([sys.executable, "-m", "backend.page_retry", str(directory / "source.pdf"), str(stage)],
-                       input=json.dumps({"settings": settings, "metadata": book["metadata"]}),
-                       text=True, cwd=str(ROOT), check=True, timeout=300)
-        result = json.loads((stage / "result.json").read_text())
-        if "error" in result:
-            raise ValueError(result["error"])
+        if request.mode == "split":
+            result = spreads.split(book, pages, directory, stage / "assets")
+        else:
+            settings = dict(book["settings"], start_page=pages[0], end_page=pages[-1], cover_page=None,
+                            mode="facsimile" if request.mode == "facsimile" else "reflow",
+                            ocr="always" if request.mode == "ocr" else "off", ocr_language=request.ocr_language)
+            subprocess.run([sys.executable, "-m", "backend.page_retry", str(directory / "source.pdf"), str(stage)],
+                           input=json.dumps({"settings": settings, "metadata": book["metadata"]}),
+                           text=True, cwd=str(ROOT), check=True, timeout=300)
+            result = json.loads((stage / "result.json").read_text())
+            if "error" in result:
+                raise ValueError(result["error"])
         replacement = [Block(**b).model_dump(exclude_none=True) for b in blocks(result)]
         for b in replacement:
             if b["type"] != "footnote":
@@ -154,7 +157,7 @@ def _merge(book, proposal):
     chapter["blocks"] = kept(items[:at]) + body + after[:end] + notes + after[end:]
     BookUpdate(chapters=book["chapters"])
     all_blocks = blocks(book)
-    preserved = {b["source_page"] for b in all_blocks if b.get("src") == f'page-{b["source_page"]}.jpg'}
+    preserved = {b["source_page"] for b in all_blocks if spreads.is_sheet(b)}
     warnings = {}
     for w in book["warnings"]:
         if w["code"] == "facsimile" and len(preserved) != book["stats"]["pages"]:

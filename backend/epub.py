@@ -18,6 +18,7 @@ from xml.etree import ElementTree as ET
 from PIL import Image
 
 from backend.storage import epubcheck_paths, tool_path
+from backend import spreads
 
 XHTML = "http://www.w3.org/1999/xhtml"
 EPUB = "http://www.idpf.org/2007/ops"
@@ -155,12 +156,8 @@ a {{ color: inherit; }}
 
 
 def page_edition(chapters):
-    """Only unchanged full pages qualify. Captions, other images and edits need reflow."""
-    return all(
-        block["type"] == "image" and not block.get("text")
-        and block.get("src") == f'page-{block["source_page"]}.jpg'
-        for chapter in chapters for block in chapter["blocks"]
-    )
+    """Only complete sheets and user-approved spread halves qualify."""
+    return all(spreads.is_sheet(b) for chapter in chapters for b in chapter["blocks"])
 
 
 PAGE_CSS = """@page { margin: 0; }
@@ -200,6 +197,7 @@ def build_epub(book, directory: Path, output: Path):
     chapters = book.get("chapters", [])
     if not chapters or not any(ch.get("blocks") for ch in chapters):
         raise ValueError("This book has no content to export. Reprocess it or add content first.")
+    chapters = spreads.ordered(chapters, page_direction)
     fixed = page_edition(chapters)
     layout = ('<meta property="rendition:layout">pre-paginated</meta>'
               '<meta property="rendition:spread">none</meta>' if fixed else

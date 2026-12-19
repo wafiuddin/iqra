@@ -130,6 +130,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Difficult scans** — A weak scan can justify bounded local OCR trials. Preserve readable native layers and strong first results. Do not replace protected names, numbers or marks during deskew. Never count clipped title-band fragments twice. Retain the full original sheet for untrustworthy sideways results and keep the review note. See `test_scan_cleanup.py`, `browser/scan-cleanup.spec.cjs` and the validation report for the opt-in command.
 
+**Comic and manga spreads** — Do not auto-split art. Crop the preserved JPEG into two lossless halves with no missing or repeated centre column. Reorder just the adjacent pair for RTL. Save the block ID with the PDF position. Never reverse the spine or silently split a cover. See `test_spreads.py` and `browser/spreads.spec.cjs`.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

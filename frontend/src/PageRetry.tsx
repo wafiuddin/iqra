@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Modal from './Modal';
+import { pageEdition, turnsRightToLeft } from './ReaderPreview';
 import type { Block, Book } from './types';
 import { api } from './api';
 import './retry.css';
@@ -32,6 +33,17 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
   const outstanding = useRef<string | null>(null);
   const path = '/books/' + book.id + '/page-retry';
   const original = (name: string) => '/api/books/' + book.id + '/assets/' + encodeURIComponent(name);
+  const [landscape, setLandscape] = useState(false);
+  const eligible = pageEdition(book) && !(book.cover?.source === 'pdf' && book.settings.cover_page === page)
+    && book.chapters?.some(c => c.blocks.some(b => b.src === 'page-' + page + '.jpg'));
+  useEffect(() => {
+    setLandscape(false);
+    if (!eligible) return;
+    const sheet = new Image();
+    sheet.onload = () => setLandscape(sheet.naturalWidth > sheet.naturalHeight);
+    sheet.src = '/api/books/' + book.id + '/assets/source-' + page + '.jpg';
+    return () => { sheet.onload = null; };
+  }, [book.id, eligible, page]);
   const current = book.chapters?.flatMap(c => c.blocks).filter(b => preview?.pages.includes(b.source_page)) ?? [];
 
   const linkCount = (rows: Block[]) => rows.reduce((n, b) =>
@@ -65,9 +77,11 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
       await api(path + '/' + outstanding.current, {method:'DELETE'}).catch(() => {});
       outstanding.current = null;
     }
-    setBusy(''); setOpen(false); setMessage(''); setPreview(null);
+    setBusy(''); setOpen(false); setMessage(''); setMode('reflow'); setPreview(null);
   }
   return <div className="retry-control">
+    {landscape && <button className="text-button" disabled={dirty || disabled}
+      onClick={() => {setMode('split'); setOpen(true);}}>Split spread</button>}
     {dirty && <span>Save edits first</span>}
     <button className="text-button" disabled={dirty || disabled} onClick={() => setOpen(true)}>
       <RotateCcw size={14}/>Retry page
@@ -81,11 +95,13 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
               <option value="reflow">Reflow PDF text</option>
               <option value="ocr">Recognize text with OCR</option>
               <option value="facsimile">Keep the original page image</option>
+              {landscape && <option value="split">Split spread into two pages</option>}
             </select>
           </label>
           {mode === 'ocr' && <fieldset disabled={!!busy}>{languagePicker(language, code => { setLanguage(code); setPreview(null); })}</fieldset>}
           <button className="button secondary small" disabled={!!busy} onClick={tryPage}>Preview change</button>
         </div>
+        {mode === 'split' && <p>Read the {turnsRightToLeft(book) ? 'right' : 'left'} half first. Keep the full page if the drawing crosses the middle.</p>}
         {message && <p role="alert">{message}</p>}
         {busy && <p role="status">{busy}</p>}
         {preview && <>

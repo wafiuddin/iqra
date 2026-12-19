@@ -117,6 +117,8 @@ Run `IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup
 
 In this set 16 character errors remained out of 6,135 characters. One skewed Jawi page joined two paragraphs, leaving 124 of 125 expected boundaries and no extra breaks. These short, controlled pages do not establish accuracy on other typefaces, handwriting, or damaged originals.
 
+**Comic and manga spreads** — An automatic landscape book and a rotated RTL fixture kept three source pages. Confirming the split produced four reading screens. Both halves matched every decoded pixel of the corresponding JPEG crop. The EPUB and KEPUB spines had the expected image order and dimensions. Chrome verified zoom, both directions, reload on the second half, and undo.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

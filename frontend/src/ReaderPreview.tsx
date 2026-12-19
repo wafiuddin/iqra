@@ -51,7 +51,7 @@ export function isRtlLanguage(language: string): boolean {
 
 export function pageEdition(book: Book) {
   return !!book.chapters?.some(c => c.blocks.length) && book.chapters.every(chapter =>
-    chapter.blocks.every(b => b.type === 'image' && !b.text && b.src === `page-${b.source_page}.jpg`));
+    chapter.blocks.every(b => b.type === 'image' && !b.text && [`page-${b.source_page}.jpg`, `page-${b.source_page}-left.png`, `page-${b.source_page}-right.png`].includes(b.src ?? "")));
 }
 
 export function hasCoverSection(book: Book) {
@@ -70,9 +70,9 @@ export function turnsRightToLeft(book: Book) {
 type ReaderProps = {
   book: Book; chapterIndex: number; sourcePage: number;
   onChapterChange: (index: number) => void;
-  onNavigatePage: (page: number) => void;
+  onNavigatePage: (page: number, blockId?: string) => void;
   onVisibleSource: (page: number) => void;
-  sourceTarget?: { page: number; request: number };
+  sourceTarget?: { page: number; request: number; blockId?: string };
 };
 
 export default function ReaderPreview(props: ReaderProps) {
@@ -329,18 +329,30 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
 
 // Keep each preserved sheet intact. Only the visible page is decoded, even
 // when the PDF has hundreds of panels and no chapter bookmarks.
-function PageReader({ book, sourcePage, onNavigatePage }: ReaderProps) {
-  const sheets = useMemo(() => book.chapters!.flatMap(chapter =>
-    chapter.blocks.map(block => ({ chapter, block }))), [book.chapters]);
-  const index = Math.max(0, sheets.findIndex(s => s.block.source_page === sourcePage));
-  const { chapter, block } = sheets[index];
+function PageReader({ book, sourcePage, sourceTarget, onNavigatePage }: ReaderProps) {
   const rtl = turnsRightToLeft(book);
+  const sheets = useMemo(() => book.chapters!.flatMap(chapter => {
+    const rows = [...chapter.blocks];
+    for (let i = 1; i < rows.length; i++) {
+      const prev = rows[i - 1], next = rows[i];
+      if (prev.source_page === next.source_page && prev.src?.endsWith(rtl ? '-left.png' : '-right.png')
+          && next.src?.endsWith(rtl ? '-right.png' : '-left.png')) {
+        [rows[i - 1], rows[i]] = [next, prev];
+      }
+    }
+    return rows.map(block => ({ chapter, block }));
+  }), [book.chapters, rtl]);
+  const saved = useRef<Anchor | null>(readJSON(`iqra-reading-${book.id}`));
+  const wanted = sourceTarget?.page === sourcePage ? sourceTarget.blockId : saved.current?.blockId;
+  const exact = sheets.findIndex(s => s.block.source_page === sourcePage && s.block.id === wanted);
+  const index = exact >= 0 ? exact : Math.max(0, sheets.findIndex(s => s.block.source_page === sourcePage));
+  const { chapter, block } = sheets[index];
   const [zoomed, setZoomed] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const pageLabel = `Page ${index + 1} of ${sheets.length}`;
   const go = useCallback((target: number) => {
-    if (sheets[target]) onNavigatePage(sheets[target].block.source_page);
+    if (sheets[target]) onNavigatePage(sheets[target].block.source_page, sheets[target].block.id);
   }, [sheets, onNavigatePage]);
   useLayoutEffect(() => {
     setZoomed(false);

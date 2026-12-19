@@ -108,3 +108,7 @@ Matching line spacing and a full text measure can continue a paragraph alongside
 ## Difficult scans
 
 An accepted OCR correction adds the informational `ocr_cleanup` note alongside `ocr_review`. At most two additional orientation trials run on eligible image-only pages. Extraction uses upright layout coordinates and original PDF coordinates for artwork checks.
+
+## Comic and manga spreads
+
+Page retry also accepts `mode: split` for one landscape sheet of a fixed-layout edition other than its selected PDF cover. Both PNG halves retain the same `source_page`. PDF page count stays constant while image and reading screen counts increase by one.

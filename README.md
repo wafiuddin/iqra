@@ -90,6 +90,8 @@ In **Compare PDF**, select a page and choose **Retry page**. Compare saved text,
 
 On weak image-only scans Iqra can try rotation, slight straightening and stronger contrast on temporary copies. Check names, digits and Arabic or Jawi marks in **Compare PDF**. The source stays unchanged.
 
+**Compare PDF → Split spread** appears for landscape sheets in fixed-layout books. Preview both halves in reading order before replacing a page. Leave drawings that cross the centre whole, or use **Retry page → Keep the original page image** to rejoin a spread.
+
 ## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)
