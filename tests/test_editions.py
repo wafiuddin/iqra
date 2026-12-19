@@ -244,7 +244,8 @@ def test_partial_rename_failure_rolls_back_in_place(monkeypatch):
     assert not list(directory.glob(".edition-*"))
 
 
-def test_rebuild_export_failure_preserves_existing_files_and_settings(monkeypatch):
+@pytest.mark.parametrize("failed_format", ["epub", "kepub"])
+def test_rebuild_export_failure_preserves_existing_files_and_settings(monkeypatch, failed_format):
     book, directory = legacy()
     page = directory / "assets/page.jpg"
     Image.new("RGB", (64, 64), "yellow").save(page)
@@ -265,13 +266,23 @@ def test_rebuild_export_failure_preserves_existing_files_and_settings(monkeypatc
         (assets / "page.jpg").write_bytes(b"Replacement")
         return candidate
 
+    def reject_kepub(epub, output, report):
+        output.write_bytes(b"partial")
+        raise ValueError("KEPUB failed")
+
     monkeypatch.setattr(worker, "_extract_candidate", extract)
-    monkeypatch.setattr(epub, "build_epub", lambda book, path, dest: dest.write_bytes(b"broken"))
+    monkeypatch.setattr(worker, "tool_path", lambda _: "kepubify")
+    if failed_format == "kepub":
+        monkeypatch.setattr(epub, "build_epub", lambda book, path, dest: dest.write_bytes(published))
+        monkeypatch.setattr(epub, "epubcheck_paths", lambda: None)
+        monkeypatch.setattr(epub, "build_kepub", reject_kepub)
+    else:
+        monkeypatch.setattr(epub, "build_epub", lambda book, path, dest: dest.write_bytes(b"broken"))
     monkeypatch.setattr(sys, "argv", ["worker", book["id"], "extract", "auto-export"])
     with pytest.raises(SystemExit):
         worker.main()
     failed = storage.read_book(book["id"])
-    assert "did not pass validation" in failed["error"]
+    assert ("KEPUB failed" if failed_format == "kepub" else "did not pass validation") in failed["error"]
     for key in ("settings", "exports", "validation", "chapters"):
         assert failed[key] == book[key]
     assert "rebuild_from" not in failed
