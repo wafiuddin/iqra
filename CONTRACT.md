@@ -88,3 +88,7 @@ The browser stores favorites by book ID and remembers the view, order and welcom
 Catalog image requests use fixed Open Library HTTPS endpoints with validated IDs and restricted redirects. Images are bounded to 8 MiB and 24 million pixels before normalization. The **Google Images** button opens an encoded title/author search in a new tab; it does not scrape image results. Users can save an image and add it through the local upload endpoint. No Google catalog API or API-key configuration is used.
 
 Cover selection/upload/reset must preserve unsaved draft metadata, typography, and chapter edits in the UI (merge only cover+updated_at+exports+validation+error into matching book state). Detect-metadata must not overwrite edited title/author without an explicit apply action. Searches show loading, no-results, and network failures; the editable query defaults to the current draft title/author. Privacy copy distinguishes local PDF conversion and image upload from optional catalog lookups and external Google Images navigation.
+
+## Page review
+
+A successful extraction assigns a new `Book.extraction_revision`. Older projects default to `legacy`. Saves and exports retain the revision. `iqra-review-{id}-{revision}` stores reviewed absolute PDF page numbers in the browser. Reviewing never changes the book or its downloads.

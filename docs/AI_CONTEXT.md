@@ -112,6 +112,10 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
   tests/test_demo_graphic.py tests/test_illustrated_editions.py
 ```
 
+### Studio safeguards
+
+**Page review** — Keep general messages visible, group each page once, and prioritize failures over routine recognition notes. Changing the revision resets the review list. Saving or exporting alone must preserve it. `tests/browser/review.spec.cjs` and `tests/test_api.py`.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

@@ -78,6 +78,10 @@ Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you o
 
 ![The Paper Crane in the PDF and e-reader comparison](docs/compare-manga.png)
 
+## Review a conversion
+
+Use **Start review** to compare the highest-priority page with the PDF. Each page appears once with all its notes. **Next issue** skips a page without marking it. **Mark reviewed** saves your progress in this browser. Use **Undo review** to go back or **Resume review** to return to the first unresolved page. Open **Conversion notes** to check routine OCR reminders and layout decisions. You can download a valid edition at any time.
+
 ## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)

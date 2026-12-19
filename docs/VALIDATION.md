@@ -85,6 +85,10 @@ An optional live cover search for the same title returned eight Open Library sug
 - **Reader.** Browser checks cover keyboard and touch navigation, footnote jumps and returns, saved position, visible focus, text resizing, narrow screens and reduced motion. The built-in story, *The Moonlight Post Office*, provides a complete example without requiring a personal PDF.
 - **Contrast.** The [palette report](../frontend/palette-audit.json) checks 55 color combinations across the app and three reading themes. Observed minimum contrast was 4.593:1 for normal interface text, 3.082:1 for control boundaries, and 9.748:1 for reading text.
 
+## Milestone checks
+
+**Page review** — Chrome reached all 35 source pages in a selected range with overlapping notes, including the final page. The 320 px layout, undo, resume and revision reset passed. Review issued no writes.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

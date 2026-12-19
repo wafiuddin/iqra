@@ -5,6 +5,7 @@ import json
 import shutil
 import sys
 import traceback
+import uuid
 from pathlib import Path
 
 from backend.storage import atomic_json, book_dir, read_book, save_book
@@ -52,6 +53,7 @@ def extract(book_id, auto_export=False):
     shutil.rmtree(directory / "assets", ignore_errors=True)
     temporary_assets.rename(directory / "assets")
     book.update(result)
+    book["extraction_revision"] = uuid.uuid4().hex
     book.pop("previous_settings", None)
     book.update(status="ready", stage="Ready to review", progress=100, exports={}, error=None,
                 validation={"status": "not_run", "engine": "", "messages": []})

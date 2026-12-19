@@ -1,0 +1,22 @@
+.review {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  margin: 0 0 14px;
+  padding: 6px 16px;
+  color: var(--ink);
+}
+.review-row, .review-toggle { display: flex; align-items: center; gap: 8px 14px; }
+.review-row { justify-content: space-between; flex-wrap: wrap; }
+.review-toggle { min-height: 38px; color: var(--primary); font-size: 13px; }
+.review-content { border-top: 1px solid var(--line); padding: 8px 0; }
+.review-content select { color: var(--ink); background: var(--brand-tint); border-radius: 9px; border: 1px solid var(--control-border); padding: 9px; font-size: 13px; max-width: 100%; min-width: 0; }
+.review-content p { margin: 6px 0; color: var(--ink); font-size: 13px; line-height: 1.55; }
+.review-content small { color: var(--muted); font-size: 12px; }
+.review-row .text-button { min-height: 36px; font-size: 13px; }
+@media (max-width: 520px) {
+  .review { padding: 5px 10px; }
+  .review-row { gap: 4px 8px; }
+  .review-toggle { gap: 5px; }
+  .review-content select { width: 100%; }
+}

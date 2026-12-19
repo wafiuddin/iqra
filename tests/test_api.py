@@ -68,6 +68,7 @@ def test_demo_edit_export_download_and_invalidation(client):
     assert response.status_code == 202
     exported = wait_book(client, book['id'])
     assert exported['validation']['status'] == 'passed'
+    assert exported['extraction_revision'] == book['extraction_revision']
     assert exported['validation']['engine'] == 'EPUBCheck'
     assert set(exported['exports']) == {'epub', 'kepub'}
     for format_ in ('epub', 'kepub'):
@@ -98,6 +99,7 @@ def test_upload_page_range_can_be_edited_and_reprocessed(client):
     assert client.put('/api/books/' + book['id'], json={'settings': settings}).status_code == 409
     assert client.post('/api/books/' + book['id'] + '/reprocess', json={'settings': settings}).status_code == 202
     rebuilt = wait_book(client, book['id'])
+    assert rebuilt['extraction_revision'] != book['extraction_revision']
     assert rebuilt['stats']['pages'] == 3
     assert rebuilt['metadata']['title'] == 'My page selection'
 
@@ -129,6 +131,7 @@ def test_failed_reprocess_keeps_previous_content_and_settings(client):
         time.sleep(0.1)
     assert current['status'] == 'ready'
     assert current['error']
+    assert current['extraction_revision'] == book['extraction_revision']
     assert current['chapters'] == original_chapters
     assert current['settings'] == book['settings']
 
