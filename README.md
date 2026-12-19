@@ -129,6 +129,8 @@ Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and
 
 ## Development and verification
 
+**Working on Iqra with an AI assistant?** Start with the [AI project guide](docs/AI_CONTEXT.md). It covers the conversion pipeline, decisions to preserve, common failure cases and how to test in a separate library. The [API and document contract](CONTRACT.md) defines the data shared by the backend and reader.
+
 The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the 55 contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include paper, sepia, and night reading themes, text, controls, and focus indicators.
 
 The [اقرأ logo](frontend/public/iqra-wordmark.svg) uses outlined [Amiri Bold](https://github.com/aliftype/amiri) lettering with custom spacing for the vowel marks. The footer, reader frame, and browser icon use a simpler version for small sizes. The artwork works offline without a font download. To regenerate the SVGs and inline paths, run `.venv/bin/python scripts/build_wordmark.py /path/to/Amiri-Bold.ttf`. The [Amiri license](frontend/public/licenses/amiri-OFL.txt) ships with the app.
@@ -150,7 +152,7 @@ npm --prefix frontend run dev
 The frontend development server proxies `/api` to the backend. A production frontend build is served directly by FastAPI at port 8787.
 
 ```sh
-.venv/bin/python -m pytest -q tests
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs tests
 npm --prefix frontend run build
 ```
 
@@ -163,7 +165,5 @@ Metadata and cover tests also check printed/OCR title and author suggestions, pr
 Progressive metadata tests use original synthetic PDFs with title/author evidence on page 12 and a missing-author case that must reach the final page. API tests also cover scan progress, interrupted searches, concurrent edits, conflicting jobs, and fresh results after reprocessing. Browser tests check progress after a reload, explicit application, incomplete or failed searches, and the distinction between an author and an editor credit.
 
 See [the validation report](docs/VALIDATION.md) for a real 77-page illustrated-book audit, measured text retention, and remaining editorial limitations.
-
-The implementation is split between `backend/extract.py` (PDF interpretation), `backend/epub.py` (packaging and validation), the FastAPI service, and `frontend/` (React/TypeScript studio). `CONTRACT.md` records the API and document model.
 
 Third-party tools retain their own licenses. In particular, review [PyMuPDF's AGPL/commercial licensing](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright) before redistributing Iqra or operating it as a service.

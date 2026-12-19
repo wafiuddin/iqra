@@ -7,12 +7,12 @@ The checks cover the exported files, the extracted content, and the browser prev
 After [setup](../README.md#quick-start), run these commands from the repository root.
 
 ```sh
-.venv/bin/python -m pytest -q tests
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs tests
 npm --prefix frontend run build
 node frontend/scripts/audit-palette.mjs
 ```
 
-With the local app running at `http://127.0.0.1:8787`, run `npm --prefix frontend run test:browser`. Playwright uses the macOS installation of Google Chrome when available or its own Chromium build. Missing OCR data, kepubify, or EPUBCheck can cause the corresponding Python tests to skip. Check the test summary.
+Follow [Browser tests in a separate library](AI_CONTEXT.md#browser-tests-in-a-separate-library) to isolate test projects. Playwright uses the macOS installation of Google Chrome when available or its own Chromium build. Missing OCR data, kepubify, or EPUBCheck can cause the corresponding Python tests to skip. Check the test summary.
 
 ## Illustrated book
 
@@ -36,10 +36,10 @@ An optional live cover search for the same title returned eight Open Library sug
 
 ## Regression coverage
 
-- **Book details.** Synthetic PDFs put the title and byline on later pages, including page 12. Tests also cover absent author evidence, editor credits, scanned pages, and preservation of manual edits.
+- **Book details.** Synthetic PDFs put the title and byline on later pages, including page 12. Tests also cover wrapped subtitles, absent author evidence, editor and compiler credits, scanned pages and preservation of manual edits.
 - **Structure.** Fixtures check wrapped contents entries, PDF destinations, missing targets, printed page labels, index indentation, publisher artwork, and OCR review notes.
 - **Covers.** Tests use controlled catalog responses, local uploads, and real ebook packaging. They verify that the chosen image survives reprocessing and reaches both files.
-- **Reader.** Browser checks cover keyboard and touch navigation, saved position, visible focus, text resizing, narrow screens, and reduced motion. The built-in story, *The Moonlight Post Office*, provides a complete example without requiring a personal PDF.
+- **Reader.** Browser checks cover keyboard and touch navigation, footnote jumps and returns, saved position, visible focus, text resizing, narrow screens and reduced motion. The built-in story, *The Moonlight Post Office*, provides a complete example without requiring a personal PDF.
 - **Contrast.** The [palette report](../frontend/palette-audit.json) checks 55 color combinations across the app and three reading themes. Observed minimum contrast was 4.593:1 for normal interface text, 3.082:1 for control boundaries, and 9.748:1 for reading text.
 
 ## Limits

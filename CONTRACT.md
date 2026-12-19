@@ -4,7 +4,7 @@ Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk s
 
 ## Document JSON
 
-Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, cover?}`.
+Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?}`.
 status: `queued | processing | ready | exporting | error`.
 metadata: `{title, author, language, description}`.
 settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'eng', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
@@ -12,18 +12,25 @@ mode: `auto | reflow | facsimile`. ocr: `auto | always | off`.
 stats: `{pages, total_pages, words, chapters, images, ocr_pages, preserved_pages, blank_pages?}`. pages counts selected pages; total_pages counts the original PDF pages. blank_pages counts omitted pages containing no reading content. Source-page controls use the selected absolute page range.
 warnings: `[{code, message, pages:number[], severity:'info'|'warning'}]`.
 chapters: `[{id, title, source_page, blocks:Block[]}]`.
-Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|'index-entry', text, source_page, level?, page_label?, target_page?, src?, alt?, image_role?, runs?:[{text,bold?,italic?,superscript?}]}`. src is an asset basename, never a filesystem path. Headings levels 1-6. Text is plain text, not HTML. For image blocks `text` may be empty. Optional `image_role:'publisher-mark'` identifies an original publisher-logo crop and is valid only on an image; preview and exports render it compactly, without treating its lettering as a heading. Pages are 1-based. Contents entries keep the printed folio in `page_label`; `target_page` is set only for a verified internal PDF destination. Export and preview link only to destinations present in the extracted book; missing destinations remain plain text. Index entries use `level` for source indentation and preserve their printed references without guessing hyperlinks.
+Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|'index-entry'|'footnote', text, source_page, level?, page_label?, target_page?, src?, alt?, image_role?, runs?:[{text,bold?,italic?,superscript?,note_id?}]}`.
+
+- Chapter IDs are unique within a book. Block IDs are unique across all chapters. Page numbers are absolute and 1-based. Heading and indentation levels range from 1 to 6.
+- Store plain text. Preview and EPUB use formatted runs only when their concatenated text equals the block text. Editing a block's text in the studio clears its runs.
+- An image requires an asset basename in `src`. Its `text` is an optional visible caption and `alt` is the image description. Only images can have `image_role:'publisher-mark'`. The reader and exports render that logo compactly.
+- A contents entry keeps the printed folio in `page_label`. Extraction can set `target_page` from a PDF link or an unambiguous outline match. Preview and export link only to pages represented in the book. Index entries use `level` for indentation and retain the printed references as text.
+- A numbered superscript run can carry `note_id` matching a `footnote` block ID, for example `note-12-3` for note 3 on PDF page 12. Each numeric part has 1–4 digits. Extraction appends matched notes to the chapter and keeps their original `source_page`. A link requires one matching superscript reference in the same chapter. Missing or ambiguous pairs keep their text without a broken link.
+
 exports: `{epub?:string, kepub?:string}` download URLs.
 validation: `{status:'not_run'|'passed'|'failed', engine:string, messages:string[]}`.
 
 ## Extraction module (backend/extract.py)
 
-`extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None) -> dict` returning `{metadata, stats, warnings, chapters}`.
+`extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None, source_name: str | None = None) -> dict` returns `{metadata, metadata_detection, stats, warnings, chapters}`.
 Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.jpg` source previews. OCR uses `.tools/tessdata` from project root; `TESSDATA_PREFIX` may override. Write progress JSON `{progress:int,stage:str}` atomically to progress_path when given. Reject encrypted/password PDFs clearly; do not remove protections. Maximum PDF page count 1500. Render image fallbacks capped at 1800px longest side. Use UUID/string-safe IDs. Metadata title may fall back to filename stem. Errors raise ValueError with a useful message. Can use PyMuPDF (import pymupdf or fitz), Pillow, stdlib.
 
 ## API
 
-- GET /api/health => `{status:'ok', kepubify:bool, ocr:bool, ocr_languages:string[], epubcheck:bool}`
+- GET /api/health => `{status:'ok', app:'Iqra', kepubify:bool, ocr:bool, ocr_languages:string[], epubcheck:bool}`
 - GET /api/books => Book[] (chapters omitted for list)
 - POST /api/books multipart `file` PDF, optional `settings` JSON => Book (202), extraction and automatic export start
 - POST /api/demo => Book (202), generated original sample PDF; extraction and automatic export start
@@ -44,7 +51,7 @@ Iqra uses an Arabic-only اقرأ SVG logo, serif headings, and responsive layou
 
 ## Metadata and cover discovery additions
 
-`Book.metadata_detection` (optional on existing projects): `{title:DetectedField,author:DetectedField,search?:MetadataSearch}`. `DetectedField` is `{value:string,source:'pdf_metadata'|'page_text'|'ocr'|'filename'|'none',confidence:'high'|'medium'|'low',page?:number,evidence?:string,role?:'editor'}`. Editor credits are explicitly labelled in the UI. Initial import applies detected values automatically; reprocessing preserves user-edited metadata. Do not guess an author without evidence.
+`Book.metadata_detection` is optional on older projects and contains `{title:DetectedField,author:DetectedField,search?:MetadataSearch}`. `DetectedField` is `{value:string,source:'pdf_metadata'|'page_text'|'ocr'|'filename'|'none',confidence:'high'|'medium'|'low',page?:number,evidence?:string,role?:'editor'|'compiler'}`. The UI identifies explicit editor and compiler credits. EPUB metadata uses `edt` or `com` when the saved name matches the detected credit, otherwise `aut` for a nonempty creator. Initial import applies detected values automatically. Saving metadata sets `metadata_edited` so reprocessing preserves the saved fields. Leave the author empty when evidence is insufficient.
 
 `MetadataSearch` is `{pages_scanned:number,total_pages:number,complete:boolean,stop_reason:'found'|'end'|'budget',message?:string}`. Detection continues through later pages until credible details are found, the document ends, or the 180-second processing budget is reached. It uses local OCR when enabled and needed, including outlined text with readable marginal text.
 
