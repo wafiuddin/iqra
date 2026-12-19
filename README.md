@@ -88,6 +88,8 @@ Text wrapping around a side illustration can continue as one paragraph. Check th
 
 In **Compare PDF**, select a page and choose **Retry page**. Compare saved text, the original PDF and a proposed reflow, OCR pass or full-page image. **Replace page** checks fresh downloads and saves one undo point. Cancel keeps the saved book. Joined text and linked notes are reviewed together. Older text editions need one rebuild to record these boundaries.
 
+On weak image-only scans Iqra can try rotation, slight straightening and stronger contrast on temporary copies. Check names, digits and Arabic or Jawi marks in **Compare PDF**. The source stays unchanged.
+
 ## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)

@@ -104,3 +104,7 @@ Matching line spacing and a full text measure can continue a paragraph alongside
 ## Retry a PDF page
 
 `POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.
+
+## Difficult scans
+
+An accepted OCR correction adds the informational `ocr_cleanup` note alongside `ocr_review`. At most two additional orientation trials run on eligible image-only pages. Extraction uses upright layout coordinates and original PDF coordinates for artwork checks.

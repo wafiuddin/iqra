@@ -101,6 +101,22 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Printed contents links** — Across 13 synthetic books and 48 printed entries, 19 recovered links matched the expected destination, 28 rows remained unlinked and one explicit link pointed outside the selected range and stayed inactive. No incorrect link appeared in this set.
 
+**Difficult scans** — The 25-page synthetic scan matrix recovered editable text on all pages. The 350 px browser test checked six paragraphs from a sideways scan, the source bytes, both downloads and the last word above the footer at enlarged text.
+
+### Rotated, skewed and faded scans
+
+Run `IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup.py -k automatic_matrix` with all five local readers installed. Each language has six newly written sentences rendered in five ways, clockwise, counterclockwise, upside down, skewed by five degrees and faded. The first result is the initial OCR pass. Final error counts compare saved prose to the original including punctuation and spaces. Timings cover extraction with known metadata, including model startup, excluding document generation and export.
+
+| Language | First pass errors | Final character errors | Extraction |
+| --- | ---: | ---: | ---: |
+| English | 52.89% | 10 / 1,490 | 5.30 s |
+| Malay | 67.57% | 0 / 1,335 | 5.33 s |
+| Indonesian | 55.93% | 6 / 1,400 | 5.56 s |
+| Arabic | 94.31% | 0 / 1,055 | 12.52 s |
+| Malay Jawi | 88.30% | 0 / 855 | 8.29 s |
+
+In this set 16 character errors remained out of 6,135 characters. One skewed Jawi page joined two paragraphs, leaving 124 of 125 expected boundaries and no extra breaks. These short, controlled pages do not establish accuracy on other typefaces, handwriting, or damaged originals.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

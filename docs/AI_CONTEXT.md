@@ -128,6 +128,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Printed contents links** — Match unique normalized titles against headings in the upper half of a native text page. Require a matching printed label or a consistent ordered pair of offsets. Keep Roman and decimal sequences separate. Conflicting evidence, repeated titles, OCR or missing geometry must not produce inferred links. Scope the warning to unresolved contents sheets. See `test_contents_matching.py`, `test_contents.py` and `browser/contents.spec.cjs`.
 
+**Difficult scans** — A weak scan can justify bounded local OCR trials. Preserve readable native layers and strong first results. Do not replace protected names, numbers or marks during deskew. Never count clipped title-band fragments twice. Retain the full original sheet for untrustworthy sideways results and keep the review note. See `test_scan_cleanup.py`, `browser/scan-cleanup.spec.cjs` and the validation report for the opt-in command.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

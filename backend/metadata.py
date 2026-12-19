@@ -218,6 +218,28 @@ def _core_lines(lines):
             and abs(line.get("dir", (1, 0))[1]) < .15]
 
 
+def _merge_ocr_band(lines, mapped, bottom):
+    """Prefer the intact full-page row when the title crop cuts through its ink."""
+    continuing = [line for line in lines if line["bbox"][3] > bottom]
+    crossing = [fitz.Rect(line["bbox"]) for line in continuing if line["bbox"][1] < bottom]
+    merged = list(continuing)
+    for line in mapped:
+        box = fitz.Rect(line["bbox"])
+        # A clipped row can differ by many letters. Require alignment with the
+        # crossing row and the crop edge so nearby headings remain independent.
+        if bottom - box.y1 < max(2, box.height * .25) and any(
+                abs(box.y0 - other.y0) < max(3, box.height * .4)
+                and abs(box & other) > .7 * abs(box) for other in crossing):
+            continue
+        merged.append(line)
+    unique = []
+    for line in sorted(merged, key=lambda row: (round(row["bbox"][1], 1), row["bbox"][0])):
+        if not any(_clean(old["text"]).casefold() == _clean(line["text"]).casefold()
+                   and abs(old["bbox"][1] - line["bbox"][1]) < 12 for old in unique):
+            unique.append(line)
+    return unique
+
+
 def _ocr_lines(page, flags, language, tessdata):
     from . import rtl_ocr
     codes = language.split("+")
@@ -254,15 +276,7 @@ def _ocr_lines(page, flags, language, tessdata):
             line["width"], line["height"] = page.rect.width, page.rect.height
             line["centered"] = abs((line["bbox"][0] + line["bbox"][2]) / 2 - page.rect.width / 2) < page.rect.width * .15
             mapped.append(line)
-        # Keep full-page lines that cross the crop boundary (e.g. long subtitles).
-        merged = mapped + [line for line in lines if line["bbox"][3] > clip.y1]
-        lines = sorted(merged, key=lambda line: (round(line["bbox"][1], 1), line["bbox"][0]))
-        unique = []
-        for line in lines:
-            if not any(_clean(old["text"]).casefold() == _clean(line["text"]).casefold()
-                       and abs(old["bbox"][1] - line["bbox"][1]) < 12 for old in unique):
-                unique.append(line)
-        lines = unique
+        lines = _merge_ocr_band(lines, mapped, clip.y1)
         # A sparse title page may show its first script evidence only here.
         if can_read_rtl and rtl_ocr.predominantly_arabic_script(lines):
             return rtl_ocr.recognize(page, rtl, tessdata, lines)

@@ -195,11 +195,13 @@ def _content_drawings(page: Any, lines: Optional[list[dict]] = None) -> list[dic
     return result
 
 
-def _recognize_page(page: Any, native_lines: list[dict], flags: int, language: str, tessdata: Path) -> list[dict]:
+def _recognize_page(page: Any, native_lines: list[dict], flags: int, language: str, tessdata: Path, *, scan: bool = False) -> list[dict]:
     # Shared multi-pass recognition recovers large outlined display titles which
     # Tesseract's full-page segmentation can miss. Native prose is kept verbatim.
     from .metadata import _ocr_lines
-    recognized = _ocr_lines(page, flags, language, tessdata)
+    from .scan_cleanup import recognize_scan
+    recognized = (recognize_scan(page, flags, language, tessdata, _ocr_lines) if scan and not native_lines
+                  else _ocr_lines(page, flags, language, tessdata))
     merged = [dict(line) for line in native_lines]
     for index, line in enumerate(recognized):
         if not _core_text(line, page):
@@ -226,6 +228,7 @@ def _recognize_page(page: Any, native_lines: list[dict], flags: int, language: s
         merged.append({"text": text, "runs": [{"text": text, "bold": False, "italic": False}],
                        "bbox": tuple(line["bbox"]), "size": line["size"], "block": 100000 + index,
                        "line": 0, "dir": tuple(line.get("dir", (1, 0))), "_ocr": True,
+                       "_source_bbox": line.get("_source_bbox", line["bbox"]), "_scan_cleanup": line.get("_scan_cleanup", False),
                        "_logical": line.get("_logical", False), "_rtl_model": line.get("_rtl_model")})
     return sorted(merged, key=lambda line: (round(line["bbox"][1], 1), line["bbox"][0]))
 
@@ -448,7 +451,7 @@ def _scan_has_artwork(page: Any, lines: list[dict]) -> bool:
     draw.rectangle((0, 0, border, pix.height), fill=255)
     draw.rectangle((pix.width - border, 0, pix.width, pix.height), fill=255)
     for line in lines:
-        x0, y0, x1, y1 = line["bbox"]
+        x0, y0, x1, y1 = line.get("_source_bbox", line["bbox"])
         draw.rectangle((max(0, x0 * scale - 2), max(0, y0 * scale - 2), x1 * scale + 2, y1 * scale + 2), fill=255)
     remaining = sum(image.histogram()[:150])
     return remaining > pix.width * pix.height * .012 and remaining > original_ink * .22
@@ -794,7 +797,11 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if languages:
                     try:
                         _progress(progress_path, 5 + int(index / len(selected) * 42), f"Recognizing text on page {page_no}")
-                        lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines, text_flags, languages, tessdata)
+                        lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines,
+                                                text_flags, languages, tessdata,
+                                                scan=has_page_image and not native_text.strip())
+                        if any(line.get("_scan_cleanup") for line in lines):
+                            warn("ocr_cleanup", "A temporary copy improved recognition by straightening, rotating or adjusting contrast. The source PDF is unchanged.", page_no, "info")
                         did_ocr = True
                         ocr_pages += 1
                         warn("ocr_review", "Text recognition (OCR) was used on these pages. Check the recognized text against the PDF; this is a review reminder, not a conversion error.", page_no)
