@@ -118,6 +118,8 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Small text corrections** — Use `inlineEdits.ts` to preserve styling outside a single changed range. Partially changing a superscript marker breaks its link. Keep the note readable, flag the change before save and let the reader restore the saved text. Never attach runs with mismatched text. `tests/browser/inline-edits.spec.cjs` checks mixed scripts, Unicode, changed markers and the two exported archives.
 
+**Rebuild recovery** — Keep the original assets, custom cover, validation and matching downloads together until a successful publish. Recover interrupted swaps on startup. Restore the browser anchor by revision. Never recreate links from stale files. See `test_editions.py` and `browser/editions.spec.cjs`.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.

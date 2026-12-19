@@ -1,26 +1,47 @@
 """A separate process isolates MuPDF work from the web server's threads."""
 from __future__ import annotations
 
-import json
 import shutil
 import sys
 import traceback
 import uuid
 from pathlib import Path
 
-from backend.storage import atomic_json, book_dir, read_book, save_book
+from backend import editions
+from backend.storage import book_dir, read_book, save_book, tool_path
 
 
 def extract(book_id, auto_export=False):
-    from backend.extract import extract_document
-    from backend.models import BookUpdate, Metadata
-
-    directory = book_dir(book_id)
     book = read_book(book_id)
     book.update(status="processing", stage="Reading your PDF", progress=4, error=None)
     save_book(book)
-    temporary_assets = directory / "assets-next"
-    shutil.rmtree(temporary_assets, ignore_errors=True)
+    staged = editions.stage(book)
+    try:
+        candidate = _extract_candidate(book.copy(), staged / "assets")
+        format_ = "both" if tool_path("kepubify") else "epub"
+        if auto_export and book.get("chapters"):
+            # Keep the last saved edition intact until both requested formats
+            # are safe to download. Publish job progress separately.
+            def progress(state):
+                book.update(status="exporting", stage=state["stage"], progress=state["progress"])
+                save_book(book)
+            prepare_exports(candidate, staged, format_, progress)
+        elif auto_export:
+            candidate.update(status="exporting", stage="Preparing your downloads", progress=10)
+        editions.publish(book, candidate, staged)
+    finally:
+        shutil.rmtree(staged, ignore_errors=True)
+    if auto_export and not book.get("chapters"):
+        # First imports have no edition to restore. Keep editable chapters
+        # and a successful EPUB even if the KEPUB transformation fails.
+        export(book_id, format_)
+
+
+def _extract_candidate(book, temporary_assets):
+    from backend.extract import extract_document
+    from backend.models import BookUpdate, Metadata
+
+    directory = book_dir(book["id"])
     temporary_assets.mkdir()
     result = extract_document(str(directory / "source.pdf"), str(temporary_assets), book["settings"], str(directory / "progress.json"), source_name=book["filename"])
     # Validate engine output with the same schema used by the editor.
@@ -49,62 +70,60 @@ def extract(book_id, auto_export=False):
     else:
         page = book["settings"].get("cover_page")
         book["cover"] = {"source": "pdf", "page": page} if page else {"source": "none"}
-    # Replace derived assets only after successful extraction; a failure retains prior edits.
-    shutil.rmtree(directory / "assets", ignore_errors=True)
-    temporary_assets.rename(directory / "assets")
     book.update(result)
     book["extraction_revision"] = uuid.uuid4().hex
     book.pop("previous_settings", None)
     book.update(status="ready", stage="Ready to review", progress=100, exports={}, error=None,
                 validation={"status": "not_run", "engine": "", "messages": []})
-    # Fresh extraction evidence supersedes the last standalone metadata scan.
-    # Clear it before publishing ready, while new scans are still blocked.
-    for filename in ("metadata-scan.json", "metadata-scan-progress.json", "metadata-scan-result.json"):
-        (directory / filename).unlink(missing_ok=True)
-    if auto_export:
-        book.update(status="exporting", stage="Preparing your downloads", progress=10)
-    save_book(book)
-    if auto_export:
-        from backend.storage import tool_path
-        export(book_id, "both" if tool_path("kepubify") else "epub")
+    return book
 
 
 def export(book_id, format_):
+    prepare_exports(read_book(book_id), book_dir(book_id), format_, save_book)
+
+
+def prepare_exports(book, directory, format_, progress=None):
+    """Build into the provided edition directory without publishing it."""
     from backend.epub import build_epub, build_kepub, validate_epub
 
-    directory = book_dir(book_id)
-    book = read_book(book_id)
+    def report():
+        if progress:
+            progress(book)
+
+    book_id = book["id"]
+    book["exports"] = {}
     book.update(status="exporting", stage="Typesetting your ebook", progress=20, error=None)
-    save_book(book)
+    report()
     destination = directory / "exports"
     destination.mkdir(exist_ok=True)
     epub = destination / "book.epub"
     build_epub(book, directory, epub)
     book.update(stage="Checking EPUB standards", progress=55)
-    save_book(book)
+    report()
     validation = validate_epub(epub)
     book["validation"] = validation
-    save_book(book)
+    report()
     if validation["status"] != "passed":
         raise ValueError("The ebook did not pass validation. Review the validation report before exporting again.")
     book.setdefault("exports", {})["epub"] = f"/api/books/{book_id}/download/epub"
-    save_book(book)
+    report()
     if format_ in ("kepub", "both"):
         book.update(stage="Preparing KEPUB reading features", progress=80)
-        save_book(book)
+        report()
         kobo_report = {}
         try:
             build_kepub(epub, destination / "book.kepub.epub", report=kobo_report)
         except ValueError as exc:
             book["validation"] = {"status": "failed", "engine": kobo_report.get("engine", "KEPUB checks"),
                                   "messages": ["EPUB passed. KEPUB export needs attention."] + kobo_report.get("messages", [str(exc)])}
-            save_book(book)
+            report()
             raise
         book["validation"] = {"status": "passed", "engine": validation["engine"],
                               "messages": ["EPUB:"] + validation["messages"] + ["KEPUB:"] + kobo_report["messages"]}
         book["exports"]["kepub"] = f"/api/books/{book_id}/download/kepub"
     book.update(status="ready", stage="Your ebook is ready", progress=100, error=None)
-    save_book(book)
+    report()
+    return book
 
 
 def main():
@@ -118,8 +137,8 @@ def main():
             raise ValueError("Unknown operation")
     except Exception as exc:
         book = read_book(book_id)
-        if book.get("previous_settings"):
-            book["settings"] = book.pop("previous_settings")
+        editions.recover(book)
+        editions.revert_request(book)
         book.update(status="ready" if book.get("chapters") else "error", stage="Needs your attention", progress=0,
                     error=str(exc) if isinstance(exc, ValueError) else "Processing stopped unexpectedly. Try another mode or a smaller page range; details are in the local job log.")
         save_book(book)

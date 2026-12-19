@@ -88,7 +88,7 @@ Use **Start review** to compare the highest-priority page with the PDF. Each pag
 
 The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or swipes. Text size, typeface, margins, line spacing, and paper/sepia/night themes are adjustable. It saves your reading position in this browser and keeps a text anchor when repaginating. Reader controls change the preview; your e-reader supplies its own reading controls. **Compare PDF** keeps the original source available.
 
-Reprocessing rebuilds the content and downloads from the original PDF. Metadata you edited is retained; chapter/text edits are replaced, so reprocess before detailed editing.
+Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra saves pending edits first and keeps your details and custom cover. A failed rebuild leaves the saved edition intact. **Undo rebuild** restores the preceding chapters, settings, cover and any current downloads. Your place is saved in this browser. Only one prior edition is kept, which can take extra disk space.
 
 **EPUB** is widely supported by e-readers and reading apps. **KEPUB** is for compatible devices. Iqra uses kepubify to produce the `.kepub.epub` file.
 
@@ -138,7 +138,7 @@ Automatic recognition checks for Arabic script and looks for distinctive Jawi le
 
 **Book language** controls text direction in the preview, EPUB and KEPUB. Iqra checks embedded Arabic-script text against its position on the page before making it editable. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
 
-Existing projects keep their saved settings and edited metadata. **Apply & rebuild book** recognizes the original PDF again and replaces chapter edits. Import a separate copy to preserve an edited edition.
+Existing projects keep their saved settings and edited metadata. **Apply & rebuild book** recognizes the original PDF again and replaces chapter edits. Undo once to recover the saved edition. For multiple independent versions, import a separate copy.
 
 Fresh setups install all five choices. To update an older installation, run the following command and restart Iqra.
 

@@ -91,6 +91,8 @@ An optional live cover search for the same title returned eight Open Library sug
 
 **Small text corrections** — A synthetic PDF containing two linked notes retained bold, italic and both return links after a spelling correction. Removing one marker kept both notes legible and only the other link pair in EPUB and KEPUB.
 
+**Rebuild recovery** — A failed rebuild left the edited Jawi example intact. Undo recovered its split chapter, settings, cover and both downloads byte for byte. In Chrome, cancel kept a draft and undo after reload returned to the saved position with the corrected text. An unexported edit returned with no stale downloads.
+
 ## Limits
 
 These checks ran on a computer. Physical e-reader firmware, every language, vertical writing, and all scan or page layouts remain unverified. Preserved page images retain their layout but do not support text resizing or dictionary lookup. Review complex tables, poetry, footnotes, and OCR output with the original PDF.

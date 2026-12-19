@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import covers
+from backend import covers, editions
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
@@ -51,12 +51,14 @@ async def lifespan(app):
             for path in BOOKS.glob("*/book.json"):
                 try:
                     book = json.loads(path.read_text())
+                    if book["id"] != path.parent.name:
+                        continue
+                    editions.recover_interrupted(book)
                     if book.get("status") in BUSY:
-                        if book.get("previous_settings"):
-                            book["settings"] = book.pop("previous_settings")
+                        editions.revert_request(book)
                         book.update(status="ready" if book.get("chapters") else "error", stage="Interrupted", error="The app stopped during processing. Reprocess this book to resume.", progress=0)
                         save_book(book)
-                except (ValueError, OSError):
+                except (KeyError, TypeError, ValueError, OSError):
                     continue
             recover_metadata_scans()
             yield
@@ -102,7 +104,7 @@ def get_book(book_id):
 
 
 def require_idle(book):
-    if book["status"] in BUSY:
+    if book["status"] in BUSY or editions.exchanging(book):
         raise HTTPException(409, "This book is being processed. Wait for it to finish.")
 
 
@@ -196,6 +198,8 @@ def run_job(book_id, action, *args):
                     book = read_book(book_id)
                 except FileNotFoundError:
                     return
+                if editions.exchanging(book):
+                    editions.recover(book)
                 if book["status"] in BUSY:
                     raise RuntimeError("The conversion process stopped. Try a smaller page range.")
     except Exception as exc:
@@ -206,8 +210,8 @@ def run_job(book_id, action, *args):
                 book = read_book(book_id)
             except FileNotFoundError:
                 return
-            if book.get("previous_settings"):
-                book["settings"] = book.pop("previous_settings")
+            editions.recover_interrupted(book)
+            editions.revert_request(book)
             book.update(status="ready" if book.get("chapters") else "error", error=str(exc), stage="Needs your attention", progress=0)
             save_book(book)
     finally:
@@ -248,6 +252,7 @@ def library():
         try:
             book = json.loads(path.read_text(encoding="utf-8"))
             book.pop("chapters", None)
+            book.pop("rebuild_from", None)
             result.append(book)
         except (OSError, ValueError):
             continue
@@ -310,6 +315,10 @@ def demo(sample: str = "moon"):
 @app.get("/api/books/{book_id}")
 def book_detail(book_id: str):
     book = get_book(book_id)
+    book.pop("rebuild_from", None)
+    if editions.exchanging(book):
+        book.update(status="processing", stage="Saving your edition", progress=99, exports={})
+        return book
     if book["status"] == "processing":
         progress = book_dir(book_id) / "progress.json"
         if progress.is_file():
@@ -552,10 +561,26 @@ def reprocess(book_id: str, request: Reprocess):
         book = get_book(book_id)
         require_idle(book)
         require_no_metadata_scan(book_id)
-        book["previous_settings"] = book["settings"].copy()
+        book["rebuild_from"] = {key: book[key] for key in ("settings", "exports", "validation", "updated_at")}
         book["settings"] = request.settings.model_dump()
         book.update(exports={}, validation={"status": "not_run", "engine": "", "messages": []})
-        return enqueue(book, "extract", "auto-export")
+        queued = enqueue(book, "extract", "auto-export")
+        queued.pop("rebuild_from", None)
+        return queued
+
+
+@app.post("/api/books/{book_id}/undo-rebuild")
+def undo_rebuild(book_id: str):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        require_no_metadata_scan(book_id)
+        try:
+            return editions.restore(book)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+        except (OSError, KeyError, TypeError):
+            raise HTTPException(409, "The previous edition is unavailable. Your current book has been kept.")
 
 
 @app.post("/api/books/{book_id}/export", status_code=202)

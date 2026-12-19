@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookMarked, BookOpen, Check, CheckCheck, ChevronLeft, ChevronRight, CircleHelp, FileText, Library, LoaderCircle, LockKeyhole, Plus, RotateCcw, Save, ScanText, Settings2, ShieldCheck, Sparkles, Split, Tablet, Trash2, Type, WandSparkles, X, AlertCircle, ExternalLink } from 'lucide-react';
+import { Undo2, ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookMarked, BookOpen, Check, CheckCheck, ChevronLeft, ChevronRight, CircleHelp, FileText, Library, LoaderCircle, LockKeyhole, Plus, RotateCcw, Save, ScanText, Settings2, ShieldCheck, Sparkles, Split, Tablet, Trash2, Type, WandSparkles, X, AlertCircle, ExternalLink } from 'lucide-react';
 import { api } from './api';
 import ReaderPreview, { hasCoverSection, isRtlLanguage, pageEdition, savedChapter, savedSourcePage, turnsRightToLeft } from './ReaderPreview';
 import IqraLogo from './IqraLogo';
@@ -42,6 +42,19 @@ function RecognitionLanguage({ health, value, onChange }: { health: Health | nul
       )}
     </select>
   </Field>;
+}
+
+// Keep the current reading key compatible with earlier versions. The undo
+// point is per revision so that a failed rebuild cannot erase a prior anchor.
+function editionPosition(book: Book, restore = false) {
+  const active = 'iqra-reading-' + book.id;
+  const checkpoint = active + '-' + (book.extraction_revision || 'legacy');
+  try {
+    const anchor = localStorage.getItem(restore ? checkpoint : active);
+    const destination = restore ? active : checkpoint;
+    if (anchor) localStorage.setItem(destination, anchor);
+    else localStorage.removeItem(destination);
+  } catch { /* The saved book still works when browser storage is disabled. */ }
 }
 
 export default function App() {
@@ -123,7 +136,12 @@ export default function App() {
           if (example) firstSampleView.current = null;
           const requested = interior ?? (rebuilt ? first : sourcePageRef.current);
           const selected = Math.max(first, Math.min(last, requested));
-          if (rebuilt || selected !== sourcePageRef.current) {
+          if (rebuilt && next.error && next.chapters?.length) {
+            const resume = savedChapter(next);
+            setChapterIndex(resume);
+            setSourcePage(savedSourcePage(next, resume));
+            setSourceJump(null);
+          } else if (rebuilt || selected !== sourcePageRef.current) {
             sourcePageRef.current = selected;
             setSourcePage(selected);
             if (interior) setChapterIndex(Math.max(0, next.chapters?.findIndex(c =>
@@ -207,13 +225,36 @@ export default function App() {
   }
   async function reprocess() {
     if (!book) return;
-    if (book.chapters?.length && !confirm('Rebuild this book from the original PDF? Your chapter and text edits will be replaced. Saved book details will be kept.')) return;
+    const summary = dirty ? 'Your edits will be saved first. ' : '';
+    const previous = book.previous_edition ? 'This replaces the older undo point.' : 'You can undo one rebuild.';
+    if (book.chapters?.length && !confirm(summary + 'Rebuild chapters and text from the PDF? Saved details and custom covers stay. ' + previous)) return;
+    const saved = dirty ? await save() : book;
+    if (!saved) return;
+    editionPosition(saved);
+    const proposed = { ...settings, ...Object.fromEntries(
+      (['font_family', 'paragraph_spacing', 'line_height', 'alignment', 'page_direction'] as const)
+        .map(field => [field, saved.settings[field] ?? defaults[field]])) };
     setAction('Rebuilding'); setError('');
     try {
-      const next = await api<Book>(`/books/${book.id}/reprocess`, { method: 'POST', body: JSON.stringify({ settings }) });
+      const next = await api<Book>(`/books/${book.id}/reprocess`, { method: 'POST', body: JSON.stringify({ settings: proposed }) });
       pendingExtraction.current = next.id;
       acceptBook(next); setChapterIndex(0); setSourcePage(next.settings.start_page || 1); setTab('preview');
     } catch (e) { setError((e as Error).message); } finally { setAction(''); }
+  }
+  async function restoreEdition() {
+    if (!book?.previous_edition || isBusy || dirty) return;
+    if (!confirm('Restore the previous edition? This replaces the current chapters, settings, cover and downloads.')) return;
+    setAction('Restoring'); setError('');
+    try {
+      const next = await api<Book>(`/books/${book.id}/undo-rebuild`, { method: 'POST' });
+      editionPosition(next, true);
+      acceptBook(next);
+      const resume = savedChapter(next);
+      setSourceJump(null); setChapterIndex(resume); setSourcePage(savedSourcePage(next, resume));
+      setTab('preview'); setToast('Previous edition restored.');
+      await refreshLibrary();
+    } catch (e) { setError((e as Error).message); }
+    finally { setAction(''); }
   }
   async function exportBook() {
     if (!book) return;
@@ -317,6 +358,10 @@ export default function App() {
         {busyBook(book) ? <div className="processing-card" role="status"><div className="processing-icon"><BookOpen size={35}/><LoaderCircle size={20} className="spin"/></div><div className="eyebrow">{book.status === 'exporting' ? 'ALMOST THERE' : 'IMPORTING YOUR BOOK'}</div><h2>{book.status === 'exporting' ? 'Making your ebook files.' : 'Making your PDF a book.'}</h2><p>{book.stage || 'Preparing your book…'}</p><div className="progress-track"><div style={{ width: `${Math.max(3, book.progress || 0)}%` }}/></div><span>{Math.min(100, Math.round(book.progress || 0))}% · You can leave this page; processing continues locally.</span></div> : <>
           {(book.status === 'error' || book.error) && <div className="error-banner"><AlertCircle size={20}/><div><strong>This book needs a little attention.</strong><p>{book.error || book.stage || 'Conversion did not finish. Adjust settings and try again.'}</p></div><button className="button secondary small" onClick={() => setTab('settings')}>Review settings</button></div>}
           <div className="studio-tabs" role="tablist" aria-label="Book workspace">{([['preview', BookOpen, 'Reading preview'], ['edit', Type, 'Edit chapters'], ['details', FileText, 'Book details'], ['settings', Settings2, 'Conversion']] as const).map(([value, Icon, label]) => <button key={value} role="tab" aria-selected={tab === value} className={tab === value ? 'selected' : ''} onClick={() => setTab(value)}><Icon size={17}/>{label}</button>)}{!warnings.length && <span className="review-tag"><span className="live-dot"/>Ready for your review</span>}</div>
+          {activeBook.previous_edition && <div className="review review-row">
+            <span>{dirty ? 'Save your edits before restoring.' : `Previous edition · ${activeBook.previous_edition.pages} PDF pages`}</span>
+            <button className="text-button" disabled={isBusy || dirty} onClick={() => void restoreEdition()}><Undo2 size={15}/>Undo rebuild</button>
+          </div>}
           {warnings.length > 0 && <ReviewQueue key={activeBook.id + (activeBook.extraction_revision || 'legacy')}
             book={activeBook} current={sourcePage} comparing={tab === 'preview' && preview === 'compare'}
             onCompare={showSourcePage}/>}
@@ -336,7 +381,7 @@ export default function App() {
             {tab === 'preview' ? <section className="preview-panel"><div className="preview-toolbar"><div className="segmented"><button className={preview === 'book' ? 'selected' : ''} onClick={() => setPreview('book')}><Tablet size={15}/>Reader</button><button className={preview === 'compare' ? 'selected' : ''} onClick={() => setPreview('compare')}><Split size={15}/>Compare PDF</button></div><span className="preview-caption">Check a few pages before export.</span></div>
               <div className={`reader-stage ${preview === 'compare' ? 'comparing' : ''}`}>
                 {preview === 'compare' && <div className="source-preview"><div className="source-toolbar"><span>ORIGINAL PDF</span><div><IconButton label="Previous source page" disabled={sourcePage <= firstSourcePage} onClick={() => showSourcePage(sourcePage - 1)}><ChevronLeft size={16}/></IconButton><label>Page <input aria-label="Source page" type="number" min={firstSourcePage} max={lastSourcePage} value={sourcePage} onChange={e => showSourcePage(Math.max(firstSourcePage, Math.min(lastSourcePage, Number(e.target.value))))}/></label><IconButton label="Next source page" disabled={sourcePage >= lastSourcePage} onClick={() => showSourcePage(sourcePage + 1)}><ChevronRight size={16}/></IconButton></div></div><div className="source-image"><SourceImage key={`${activeBook.id}-${sourcePage}-${activeBook.updated_at}`} src={asset(activeBook.id, `source-${sourcePage}.jpg`)} page={sourcePage} id={activeBook.id}/></div></div>}
-                <ReaderPreview key={activeBook.id} book={activeBook} chapterIndex={chapterIndex} sourcePage={sourcePage} onVisibleSource={setSourcePage} onChapterChange={changeChapter} onNavigatePage={page => navigatePage(page)} sourceTarget={sourceJump?.bookId === activeBook.id ? sourceJump : undefined}/>
+                <ReaderPreview key={activeBook.id + (activeBook.extraction_revision || 'legacy')} book={activeBook} chapterIndex={chapterIndex} sourcePage={sourcePage} onVisibleSource={setSourcePage} onChapterChange={changeChapter} onNavigatePage={page => navigatePage(page)} sourceTarget={sourceJump?.bookId === activeBook.id ? sourceJump : undefined}/>
               </div><div className="reader-bottom"><span>{fixed ? 'Each illustrated page keeps its original proportions.' : <>Pages adapt to this preview. Your {deviceName}’s page count may differ.</>}</span><button className="text-button" onClick={() => setTab('details')}>Book details & cover<ArrowRight size={14}/></button></div>
             </section> : <section className="editor-panel">{chapter ? <><div className="editor-heading"><div><div className="eyebrow">{chapterIndex < coverCount ? 'COVER' : `CHAPTER ${chapterIndex + 1 - coverCount}`}</div><input dir="auto" aria-label="Chapter title" className="chapter-title-input" value={chapter.title} onChange={e => editChapter({ title: e.target.value })}/><p>Edit the text, then save your book. Changes are included in your next export.</p></div><button className="button secondary small" onClick={() => editChapter({ blocks: [...chapter.blocks, { id: crypto.randomUUID(), type: 'paragraph', text: '', source_page: chapter.source_page }] })}><Plus size={16}/>Paragraph</button></div><div className="block-list">{chapter.blocks.map((block, i) => <div className={`edit-block ${block.type === 'image' ? 'image-edit-block' : ''}`} key={block.id}><div className="block-toolbar"><select aria-label={`Block ${i + 1} type`} disabled={block.type === 'image'} value={block.type} onChange={e => editBlock(i, { type: e.target.value as Block['type'], ...(e.target.value === 'heading' ? { level: 2 } : {}) })}><option value="paragraph">Paragraph</option><option value="heading">Heading</option><option value="quote">Quotation</option><option value="list-item">List item</option><option value="toc-entry">Contents entry</option><option value="index-entry">Index entry</option><option value="footnote">Footnote</option>{block.type === 'image' && <option value="image">{block.image_role === 'publisher-mark' ? 'Publisher logo' : 'Image'}</option>}</select><span>PDF p. {block.source_page}</span><div className="block-actions"><IconButton label={`Move block ${i + 1} up`} disabled={i === 0} onClick={() => moveBlock(i, -1)}><ArrowUp size={14}/></IconButton><IconButton label={`Move block ${i + 1} down`} disabled={i === chapter.blocks.length - 1} onClick={() => moveBlock(i, 1)}><ArrowDown size={14}/></IconButton><IconButton label={`Start a new chapter at block ${i + 1}`} disabled={i === 0} onClick={() => splitChapter(i)}><Split size={14}/></IconButton><IconButton label={`Delete block ${i + 1}`} onClick={() => { if (confirm('Remove this block? You can discard unsaved edits to restore it.')) editChapter({ blocks: chapter.blocks.filter((_, index) => index !== i) }); }}><Trash2 size={14}/></IconButton></div></div>{block.type === 'image' ? <><img src={asset(activeBook.id, block.src || '')} alt={block.alt || 'Extracted page image'}/><Field label="Image description"><input dir="auto" value={block.alt || ''} onChange={e => editBlock(i, { alt: e.target.value })}/></Field>{block.image_role !== 'publisher-mark' && <Field label="Caption"><textarea dir="auto" value={block.text || ''} rows={3} onChange={e => editBlock(i, { text: e.target.value })}/></Field>}</> : <><textarea dir="auto" aria-label={`Block ${i + 1} text`} value={block.text} rows={Math.max(2, Math.min(10, Math.ceil(block.text.length / 90)))} onChange={e => editBlock(i, { text: e.target.value }, e.target.selectionStart)}/>{referenceWarning(block, i)}{(block.type === 'toc-entry' || block.type === 'index-entry') && <div className="entry-fields"><Field label="Indent level"><select aria-label={`Block ${i + 1} indent level`} value={block.level || 1} onChange={e => editBlock(i, { level: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map(level => <option key={level} value={level}>{level}</option>)}</select></Field>{block.type === 'toc-entry' && <><Field label="Printed page"><input aria-label={`Block ${i + 1} printed page`} value={block.page_label || ''} onChange={e => editBlock(i, { page_label: e.target.value })}/></Field><Field label="Link to PDF page"><input type="number" min={1} max={activeBook.stats.total_pages || activeBook.stats.pages} aria-label={`Block ${i + 1} destination page`} value={block.target_page || ''} onChange={e => editBlock(i, { target_page: e.target.value ? Number(e.target.value) : undefined })}/></Field></>}</div>}</>}</div>)}</div></> : <div className="no-content"><p>No chapters to edit yet.</p></div>}</section>}
           </div>}
@@ -363,7 +408,7 @@ export default function App() {
               <RecognitionLanguage health={health} value={settings.ocr_language} onChange={ocr_language => updateSettings({ ocr_language })}/>
             </div>
             {health && !health.ocr && <p className="inline-note"><AlertCircle size={16}/>OCR is unavailable. Scanned pages will be kept as images.</p>}
-            <h3 className="subheading">Choose your pages</h3><div className="three-columns"><Field label="First page"><input type="number" min={1} value={settings.start_page} onChange={e => updateSettings({ start_page: Number(e.target.value) || 1 })}/></Field><Field label="Last page" hint="Leave empty for all remaining pages."><input type="number" min={settings.start_page} placeholder="Last page" value={settings.end_page || ''} onChange={e => updateSettings({ end_page: e.target.value ? Number(e.target.value) : null })}/></Field><Field label="Cover page" hint={activeBook.cover?.source === 'openlibrary' ? 'Used when you restore the PDF cover. Your online cover stays selected during rebuilding.' : 'Leave empty for no cover.'}><input type="number" min={1} placeholder="No cover" value={settings.cover_page || ''} onChange={e => updateSettings({ cover_page: e.target.value ? Number(e.target.value) : null })}/></Field></div><div className="form-footer"><span>Rebuilding replaces chapter and text edits.</span><button className="button primary" disabled={isBusy} onClick={() => void reprocess()}><RotateCcw size={16}/>{settingsChanged ? 'Apply & rebuild book' : 'Rebuild book'}</button></div>
+            <h3 className="subheading">Choose your pages</h3><div className="three-columns"><Field label="First page"><input type="number" min={1} value={settings.start_page} onChange={e => updateSettings({ start_page: Number(e.target.value) || 1 })}/></Field><Field label="Last page" hint="Leave empty for all remaining pages."><input type="number" min={settings.start_page} placeholder="Last page" value={settings.end_page || ''} onChange={e => updateSettings({ end_page: e.target.value ? Number(e.target.value) : null })}/></Field><Field label="Cover page" hint={activeBook.cover?.source === 'openlibrary' ? 'Used when you restore the PDF cover. Your online cover stays selected during rebuilding.' : 'Leave empty for no cover.'}><input type="number" min={1} placeholder="No cover" value={settings.cover_page || ''} onChange={e => updateSettings({ cover_page: e.target.value ? Number(e.target.value) : null })}/></Field></div><div className="form-footer"><span>The previous edition stays available for one undo.</span><button className="button primary" disabled={isBusy} onClick={() => void reprocess()}><RotateCcw size={16}/>{settingsChanged ? 'Apply & rebuild book' : 'Rebuild book'}</button></div>
           </section><aside className="settings-aside"><div className="tip-card"><ScanText size={26} strokeWidth={1.3}/><h3>Check before you export.</h3><p>PDF layouts do not always convert neatly.</p><p>Compare with the PDF. Check chapter breaks, reading order, and any flagged pages.</p><button className="text-button" onClick={() => { setTab('preview'); setPreview('compare'); }}>Compare with your PDF<ArrowRight size={15}/></button></div><div className="engine-status"><span className="eyebrow">YOUR LOCAL TOOLKIT</span><p><Check size={16}/>PDF extraction</p><p>{health?.ocr ? <Check size={16}/> : <AlertCircle size={16}/>}Scan recognition {health?.ocr ? 'ready' : 'unavailable'}</p><p>{health?.kepubify ? <Check size={16}/> : <AlertCircle size={16}/>}KEPUB conversion {health?.kepubify ? 'ready' : 'unavailable'}</p><p>{health?.epubcheck ? <Check size={16}/> : <AlertCircle size={16}/>}EPUBCheck {health?.epubcheck ? 'ready' : 'unavailable'}</p></div><a className="text-button source-link" href={`/api/books/${activeBook.id}/source`} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open original PDF</a></aside></div>}
         </>}
       </div>}

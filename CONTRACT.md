@@ -92,3 +92,7 @@ Cover selection/upload/reset must preserve unsaved draft metadata, typography, a
 ## Page review
 
 A successful extraction assigns a new `Book.extraction_revision`. Older projects default to `legacy`. Saves and exports retain the revision. `iqra-review-{id}-{revision}` stores reviewed absolute PDF page numbers in the browser. Reviewing never changes the book or its downloads.
+
+## Rebuild recovery
+
+`POST /api/books/{id}/undo-rebuild` consumes `previous_edition` and returns the restored book. A rebuild publishes a fresh `extraction_revision` only after staging and checking the requested formats. Busy books and missing undo points return 409. The original PDF never moves. The snapshot may have no valid downloads after edits.
