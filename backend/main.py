@@ -23,7 +23,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend import covers
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, Reprocess, Settings
-from backend.storage import BOOKS, ROOT, atomic_bytes, atomic_json, book_dir, epubcheck_paths, now, ocr_languages, read_book, save_book, tool_path
+from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
+                             book_dir, epubcheck_paths, now, ocr_languages, read_book,
+                             save_book, tool_path)
 
 MAX_UPLOAD = 100 * 1024 * 1024
 MAX_COVER_UPLOAD = 8 * 1024 * 1024
@@ -233,7 +235,9 @@ def new_book(filename, settings):
 @app.get("/api/health")
 def health():
     languages = ocr_languages()
-    return {"status": "ok", "app": "Iqra", "kepubify": bool(tool_path("kepubify")), "ocr": bool(languages), "ocr_languages": languages, "epubcheck": bool(epubcheck_paths())}
+    return {"status": "ok", "app": "Iqra", "kepubify": bool(tool_path("kepubify")),
+            "ocr": bool(languages), "ocr_languages": languages,
+            "ocr_auto_languages": automatic_ocr_languages(languages), "epubcheck": bool(epubcheck_paths())}
 
 
 @app.get("/api/books")

@@ -14,6 +14,21 @@ node frontend/scripts/audit-palette.mjs
 
 Follow [Browser tests in a separate library](AI_CONTEXT.md#browser-tests-in-a-separate-library) to isolate test projects. Playwright uses the macOS installation of Google Chrome when available or its own Chromium build. Missing OCR data, kepubify, or EPUBCheck can cause the corresponding Python tests to skip. Check the test summary.
 
+## Printed Arabic and Malay Jawi
+
+The fixtures in `tests/test_rtl_ocr.py` render original text to pixels and place the images in PDFs with no selectable text. Each scan runs with Automatic and with its specific language selected. Separate title pages follow two blank pages and check that Iqra finds an explicit author credit in the scan.
+
+| Check | Observed result |
+| --- | --- |
+| Short Arabic scan | All 29 words in order, including the year 2025 |
+| Short Jawi scan | All 28 words in order, including چ, ڤ, ڠ, ݢ and ڽ |
+| Automatic import | Editable paragraphs and the expected `ar` or `ms-Arab` tag for each scan |
+| Preview and editing | All four paragraphs on each scan matched the saved text and read right to left |
+| Both ebook formats | The four downloads retained the words in order, carried RTL page progression and passed EPUBCheck without warnings |
+| Reader navigation | Desktop and mobile tests cover mirrored controls, swipes, keyboard navigation, mixed Latin runs, footnote returns and contents jumps |
+
+Longer three-paragraph scans in two typefaces kept their paragraph boundaries, with some letter and word-spacing errors. These clean, synthetic pages provide regression checks. They cannot predict accuracy on a different book, a handwritten page or a damaged scan.
+
 ## Illustrated book
 
 The reference PDF was the [77-page edition of *Alice’s Adventures in Wonderland* by Lewis Carroll, illustrated by John Tenniel](https://commons.wikimedia.org/wiki/File:Alice%27s_Adventures_In_Wonderland_(IA_AlicesAdventuresInWonderland).pdf). The PDF has a searchable text layer. Its SHA-256 digest was `73fc3e86cd5f037c69eddf675f6bec923c5a029db78f7da977f025ea8471beaf`.

@@ -7,7 +7,6 @@ Only call this module in a worker process: MuPDF is not thread-safe.
 from __future__ import annotations
 
 import collections
-import os
 import re
 import unicodedata
 from pathlib import Path
@@ -20,10 +19,11 @@ from .contents import CONTENTS_HEADING, extract_contents, extract_index
 from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
+from .rtl_ocr import ARABIC
+from .storage import ocr_directory, resolve_ocr_language
 
 
 MAX_PAGES = 1500
-ROOT = Path(__file__).resolve().parent.parent
 CHAPTER_RE = re.compile(
     r"^(?:(?:chapter|part|book|section|appendix)\s+(?:\d+|[ivxlcdm]+|[a-z]+)\b"
     r"|prologue\b|epilogue\b|introduction$|foreword$|preface$|afterword$|acknowledg(?:e)?ments$)",
@@ -221,7 +221,8 @@ def _recognize_page(page: Any, native_lines: list[dict], flags: int, language: s
                         break
         merged.append({"text": text, "runs": [{"text": text, "bold": False, "italic": False}],
                        "bbox": tuple(line["bbox"]), "size": line["size"], "block": 100000 + index,
-                       "line": 0, "dir": tuple(line.get("dir", (1, 0)))})
+                       "line": 0, "dir": tuple(line.get("dir", (1, 0))), "_ocr": True,
+                       "_logical": line.get("_logical", False), "_rtl_model": line.get("_rtl_model")})
     return sorted(merged, key=lambda line: (round(line["bbox"][1], 1), line["bbox"][0]))
 
 
@@ -351,7 +352,9 @@ def _complex_reasons(page: Any, lines: list[dict], columns: Optional[tuple[float
     if _verse_layout(lines, page.rect.width):
         reasons.append("verse or centered stanza layout")
     text = " ".join(l["text"] for l in lines)
-    if any(unicodedata.bidirectional(char) in ("R", "AL") for char in text):
+    if ((any(line.get("_rtl_model") for line in lines)
+         or any(unicodedata.bidirectional(char) in ("R", "AL") for char in text))
+            and (columns or not all(line.get("_logical") for line in lines))):
         reasons.append("right-to-left text requiring reading-order review")
     if text.count("\ufffd") > max(2, len(text) * .01):
         reasons.append("unreliable character encoding")
@@ -417,11 +420,14 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
     blocks = []
     previous = None
     body_lines = [line for line in lines if line["size"] < body_size * 1.2]
-    def body_margin(line: dict) -> float:
+    ocr_width = max((line["bbox"][2] - line["bbox"][0] for line in body_lines if line.get("_ocr")), default=0)
+    def body_margin(line: dict, rtl: bool) -> float:
         region = body_lines
         if columns:
             middle = columns[0]
             region = [candidate for candidate in body_lines if (candidate["bbox"][0] >= middle) == (line["bbox"][0] >= middle)]
+        if rtl:
+            return max((candidate["bbox"][2] for candidate in region), default=line["bbox"][2])
         return min((candidate["bbox"][0] for candidate in region), default=line["bbox"][0])
     for line in lines:
         text = line["text"].strip()
@@ -462,19 +468,35 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
         paragraph_break = True
         if previous is not None and blocks:
             gap = line["bbox"][1] - previous["bbox"][3]
-            same_column = abs(line["bbox"][0] - previous["bbox"][0]) < body_size * 3
-            indentation = line["bbox"][0] - previous["bbox"][0]
+            rtl = bool(ARABIC.search(text) and ARABIC.search(previous["text"]))
+            indentation = (previous["bbox"][2] - line["bbox"][2] if rtl
+                           else line["bbox"][0] - previous["bbox"][0])
+            same_column = abs(indentation) < body_size * 3
             same_block = line["block"] == previous["block"]
-            ends_sentence = bool(re.search(r"[.!?][\"'”’)]?$", previous["text"]))
+            ends_sentence = bool(re.search(r"[.!?؟۔][\"'”’)]?$", previous["text"]))
             close_blocks = (0 <= gap < body_size * .6 and abs(line["size"] - previous["size"]) < body_size * .2
                             and (not ends_sentence or text[:1].islower()))
+            # OCR has no original paragraph IDs and its boxes hug the ink.
+            # Allow wider line spacing for aligned, full-length prose only.
+            prior_width = previous["bbox"][2] - previous["bbox"][0]
+            short_rtl_tail = (rtl and not ends_sentence and line["bbox"][2] - line["bbox"][0] < ocr_width * .45
+                              and .5 * previous["size"] <= line["size"] < previous["size"])
+            ocr_wrap = (not columns and previous.get("_ocr") and line.get("_ocr")
+                        and 0 <= gap < body_size * (.65 if rtl and ends_sentence else .92)
+                        and abs(indentation) < body_size * .35
+                        and (short_rtl_tail or abs(line["size"] - previous["size"]) < body_size * .15)
+                        and prior_width >= max((10 if rtl else 18) * body_size, ocr_width * .8)
+                        and (not ends_sentence or text[:1].islower() or prior_width >= ocr_width * .95))
             # Within the same text block, an indented first line or larger gap signals a paragraph.
-            indented_start = (indentation > body_size * .75 or line["bbox"][0] - body_margin(line) > body_size * .75) and ends_sentence
+            inset = body_margin(line, rtl) - line["bbox"][2] if rtl else line["bbox"][0] - body_margin(line, rtl)
+            indented_start = (indentation > body_size * .75 or inset > body_size * .75) and ends_sentence
             new_speaker = text.startswith(("‘", "“", '"', "'")) and ends_sentence and previous["text"].endswith(("’", "”", '"', "'"))
             bullet_wrap = (blocks[-1]["type"] == "list-item" and same_block
                            and line["bbox"][0] > blocks[-1]["_left"] + body_size * .5)
-            paragraph_break = not ((same_block or close_blocks) and same_column and kind == "paragraph" and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
-                                   and gap < max(5, body_size * .65) and not indented_start and not new_speaker)
+            adjacent = ((same_block or close_blocks) and gap < max(5, body_size * .65)) or ocr_wrap
+            paragraph_break = not (adjacent and same_column and kind == "paragraph"
+                                   and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
+                                   and not indented_start and not new_speaker)
         if not paragraph_break:
             blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, settings.get("dehyphenate", True))
             blocks[-1]["text"] = _text(blocks[-1]["runs"])
@@ -576,11 +598,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             pass
         if start != 1 or end != len(doc):
             warn("page_range", f"Only source pages {start}–{end} are included in this edition.", severity="info")
-        tessdata = Path(os.environ.get("TESSDATA_PREFIX", str(ROOT / ".tools" / "tessdata")))
-        languages = settings.get("ocr_language", "eng")
-        if not re.fullmatch(r"[a-zA-Z0-9_]+(?:\+[a-zA-Z0-9_]+)*", languages):
-            raise ValueError("Choose valid installed OCR language codes, such as eng or eng+msa.")
-        ocr_ready = all((tessdata / f"{language}.traineddata").is_file() for language in languages.split("+"))
+        tessdata = ocr_directory()
+        languages = resolve_ocr_language(settings.get("ocr_language", "auto"))
         cover_page = settings.get("cover_page", 1)
         if cover_page is not None:
             if not 1 <= int(cover_page) <= len(doc):
@@ -625,7 +644,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             ocr_failed = False
             should_ocr = not masked and mode != "facsimile" and (settings.get("ocr") == "always" or (settings.get("ocr", "auto") == "auto" and (needs_ocr or bad_encoding)))
             if should_ocr:
-                if ocr_ready:
+                if languages:
                     try:
                         _progress(progress_path, 5 + int(index / len(selected) * 42), f"Recognizing text on page {page_no}")
                         lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines, text_flags, languages, tessdata)
@@ -660,6 +679,23 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                           "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
                           "contents_heading": any(CONTENTS_HEADING.fullmatch(line["text"].strip()) for line in lines),
                           "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
+        # Book direction follows the dominant script, not an isolated quotation
+        # or an OCR option on a Latin book. Keep other explicit PDF languages.
+        arabic = letters = jawi = 0
+        for info in pages:
+            for line in info["lines"]:
+                value = line["text"]
+                letters += sum(char.isalpha() for char in value)
+                count = len(ARABIC.findall(value))
+                arabic += count
+                if line.get("_rtl_model") == "jawi" or re.search("[ڤڠڽݢڬۏ]", value):
+                    jawi += count
+        tag = result_metadata["language"].lower().split("-")[0]
+        if arabic >= 3 and arabic * 2 > letters and tag in {"en", "und", "ms", "msa", "ar", "ara"}:
+            if settings.get("ocr_language") == "jawi" or tag in {"ms", "msa"} or jawi * 2 > arabic:
+                result_metadata["language"] = "ms-Arab"
+            elif tag not in {"ar", "ara"}:
+                result_metadata["language"] = "ar"
         body_size = font_counts.most_common(1)[0][0] if font_counts else 12
         # Running headings often change by chapter, so a percentage of the whole
         # book misses them. Require repeated text at the same vertical position.
@@ -775,7 +811,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             if mode != "facsimile" and not (semantic_contents and semantic_contents.get("blocks")) and visible_link(page):
                 warn("links_review", "Check the printed links on these pages. Their text is retained, but the PDF link destinations may be missing.", page_no)
             if mode != "facsimile" and any(unicodedata.bidirectional(c) in ("R", "AL") for line in lines for c in line["text"]):
-                warn("rtl_review", "Right-to-left text was detected. Automatic mode preserves these pages because PDF glyph order may differ from reading order. Explicit reflow requires careful review of word order and punctuation.", page_no)
+                warn("rtl_review", "Compare right-to-left text with the PDF. Check word order, punctuation, numbers, dots and diacritics. Automatic mode keeps uncertain layouts as page images.", page_no)
             if columns and not semantic_index and not (semantic_contents and semantic_contents.get("blocks")):
                 warn("columns", "Multiple text columns were detected. Review their reading order against the original page.", page_no)
             empty = not any(l["text"].strip() for l in lines)

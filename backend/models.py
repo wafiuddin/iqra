@@ -31,7 +31,7 @@ class Settings(StrictModel):
     detect_chapters: bool = True
     include_images: bool = True
     ocr: Literal["auto", "always", "off"] = "auto"
-    ocr_language: str = Field(default="eng", max_length=120)
+    ocr_language: str = Field(default="auto", max_length=120)
     start_page: int = Field(default=1, ge=1, le=1500)
     end_page: Optional[int] = Field(default=None, ge=1, le=1500)
     cover_page: Optional[int] = Field(default=1, ge=1, le=1500)

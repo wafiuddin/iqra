@@ -41,7 +41,8 @@ npm --prefix frontend run build
 Setup downloads the dependencies and conversion tools to the project directory. This includes a local Java runtime when needed for validation. After setup, conversion and metadata detection work offline. Online cover searches are optional.
 
 - **PyMuPDF** for PDF extraction, page rendering, and Tesseract OCR integration.
-- **Tesseract English data** for recognizing scanned text; no separate Tesseract executable is required by the bundled PDF engine.
+- **Tesseract language packs** for English, Latin-script Malay, Indonesian and Arabic.
+- **[Budaya Lab’s Jawi model](https://huggingface.co/budaya-lab/Jawi-OCR-Kraken-v1)** for printed Malay in Arabic script. [Kraken](https://kraken.re/) runs it locally. Setup uses uv to install a separate Python 3.11 environment under `.tools` for Kraken, CPU inference and direct Tesseract line recognition. Allow extra disk space for the model, Python packages and installer cache.
 - **[kepubify 4.0.4](https://github.com/pgaskin/kepubify/releases/tag/v4.0.4)** for the actual KEPUB transformation, including its required reading-position spans.
 - **[EPUBCheck 5.4.0](https://github.com/w3c/epubcheck/releases/tag/v5.4.0)** for EPUB standards validation, plus structural checks for archive contents, XML, navigation, and internal references.
 
@@ -93,15 +94,31 @@ Preserve-layout output is an EPUB containing page images, not a specialist fixed
 
 ## Scans and languages
 
-English OCR data is included in the default setup. Text already embedded in a PDF is extracted without OCR. Install additional OCR languages when needed:
+Leave **Conversion → Scans & text recognition → Recognition language** on **Automatic** for most books. New imports use the available English, Malay, Indonesian, Arabic and Jawi models. Iqra reads embedded text first and runs recognition locally when needed.
+
+| Printed text | Recognition language | Book language |
+| --- | --- | --- |
+| English | English (`eng`) | `en` |
+| Malay in Latin script | Malay (`msa`) | `ms` |
+| Indonesian | Indonesian (`ind`) | `id` |
+| Arabic | Arabic (`ara`) | `ar` |
+| Malay in Jawi script | Jawi (Malay) (`jawi`) | `ms-Arab` |
+
+Automatic recognition checks for Arabic script and looks for distinctive Jawi letters and Malay words on each candidate page. Short passages and shared words can be ambiguous. Choose **Jawi (Malay)** or **Arabic** for a known single-language scan if the automatic choice is wrong. For PDFs with a broken embedded text layer, set **OCR mode** to recognize every page.
+
+**Book language** controls reading direction in the preview, EPUB and KEPUB. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
+
+Existing projects keep their saved settings and edited metadata. **Apply & rebuild book** recognizes the original PDF again and replaces chapter edits. Import a separate copy to preserve an edited edition.
+
+Fresh setups install all five choices. To update an older installation, run the following command and restart Iqra.
 
 ```sh
-.venv/bin/python scripts/bootstrap_tools.py --languages eng,msa,chi_sim,chi_tra
+.venv/bin/python scripts/bootstrap_tools.py --languages eng,msa,ind,ara,jawi
 ```
 
-Use [Tesseract language codes](https://github.com/tesseract-ocr/tessdata_fast), for example `eng` (English), `msa` (Malay), `chi_sim` (Simplified Chinese), or `chi_tra` (Traditional Chinese). Select the matching installed language in the app, or use combined codes such as `eng+msa` where supported. The book's metadata language uses a separate language tag such as `en`, `ms`, or `zh-Hans`.
+Use `--languages eng,msa,ind` for a smaller installation without the Arabic-script runtime. Add other [Tesseract codes](https://github.com/tesseract-ocr/tessdata_fast) such as `chi_sim` or `chi_tra` for additional manual choices.
 
-OCR is slower than text extraction and can misread punctuation, names, and similar-looking characters. Missing OCR models or unsuccessful recognition produce page-image fallbacks and warnings instead of silently discarding the page. Low-resolution, skewed, handwritten, mixed-script, and unusually formatted scans may need preserve-layout mode or manual correction. Right-to-left reading order and vertical writing are not independently validated.
+Check the original PDF for punctuation, diacritics, numbers and similar dotted letters. The Jawi model was trained on historical printed newspapers. Modern typefaces, handwriting, skewed scans and tightly spaced lines may need correction. Automatic layout mode keeps uncertain pages as images, including complex columns and native right-to-left text with unverified glyph order. These pages retain their appearance and cannot reflow. Missing or failed OCR also triggers a warning and image fallback.
 
 ## What “book quality” means here
 

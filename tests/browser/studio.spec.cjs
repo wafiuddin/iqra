@@ -63,6 +63,25 @@ test('actual file upload, range settings, preview and editing work together', as
     await expect(page.getByRole('tab', { name: 'Conversion', exact: true })).toBeVisible({ timeout: 60000 });
     id = new URL(page.url()).hash.slice(1);
     await page.getByRole('tab', { name: 'Conversion', exact: true }).click();
+    const language = page.getByRole('combobox', { name: 'Recognition language' });
+    await expect(language).toHaveValue('auto');
+    const health = await (await request.get('/api/health')).json();
+    const multilingual = ['eng', 'msa', 'ind'].every(code => health.ocr_languages.includes(code));
+    if (multilingual) {
+      const names = { eng: 'English', msa: 'Malay', ind: 'Indonesian', ara: 'Arabic', jawi: 'Jawi (Malay)' };
+      const labels = new Intl.ListFormat('en-GB').format(health.ocr_auto_languages.map(code => code === 'jawi' ? 'Jawi' : names[code]));
+      await expect(page.getByText(`Checks for ${labels}.`)).toBeVisible();
+      for (const code of ['ara', 'jawi']) {
+        if (health.ocr_languages.includes(code)) {
+          await language.selectOption({ label: names[code] });
+          await expect(language).toHaveValue(code);
+        }
+      }
+      await language.selectOption({ label: 'Malay' });
+      await expect(language).toHaveValue('msa');
+      await language.selectOption({ label: 'Indonesian' });
+      await expect(language).toHaveValue('ind');
+    }
     await page.getByLabel('First page', { exact: true }).fill('4');
     await page.getByLabel('Last page', { exact: false }).fill('5');
     page.once('dialog', dialog => dialog.accept());
@@ -70,6 +89,8 @@ test('actual file upload, range settings, preview and editing work together', as
     await expect(page.getByRole('tab', { name: 'Reading preview' })).toBeVisible({ timeout: 60000 });
     await page.getByRole('button', { name: 'Compare PDF', exact: true }).click();
     await expect(page.getByLabel('Source page', { exact: true })).toHaveValue('4');
+    const rebuilt = await (await request.get('/api/books/' + id)).json();
+    expect(rebuilt.settings.ocr_language).toBe(multilingual ? 'ind' : 'auto');
     await expect(page.getByRole('button', { name: 'Previous source page', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Next source page', exact: true }).click();
     await expect(page.getByLabel('Source page', { exact: true })).toHaveValue('5');

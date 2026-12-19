@@ -8,7 +8,6 @@ from __future__ import annotations
 import collections
 import json
 import time
-import os
 import re
 import unicodedata
 from pathlib import Path
@@ -16,14 +15,22 @@ from typing import Optional
 
 import pymupdf as fitz
 
-ROOT = Path(__file__).resolve().parent.parent
+from .storage import ocr_directory, resolve_ocr_language
+
 DEFAULT_SEARCH_SECONDS = 180
 GENERIC = re.compile(r"^(?:(?:untitled|unknown(?: author)?|anonymous(?: author)?|no author|not specified|unspecified|none|null|n/a|source|document|scan(?:ned)?|book|pdf|default|admin(?:istrator)?|user|owner|author|title|test|untitled document)(?:[ _-]*\d+)?)$", re.I)
 TOOLS = re.compile(r"(?:microsoft\s+(?:word|office|print)|acrobat|adobe|libreoffice|openoffice|pdfcreator|pdf24|scanner|camscanner|scanner\s+user|windows\s+user)", re.I)
 DETAILS = re.compile(r"\b(?:copyright|isbn|issn|published|publisher|publishing|press|printing|printed|edition|editions|revised|reprint|illustrated|illustrations|translated|translator|translation|foreword|preface|introduction|contents|acknowledg(?:e)?ments|all rights|reserved|library|project gutenberg|www\.|https?://)\b", re.I)
 CHAPTER = re.compile(r"^(?:chapter|part|section|volume|book)\s+(?:[ivxlcdm]+|\d+)\b", re.I)
-BYLINE = re.compile(r"^(?:by\s+|written\s+by\s+|author\s*:\s*)(.+)$", re.I)
-BYLINE_LABEL = re.compile(r"^(?:by|written by|author\s*:?)$", re.I)
+_BYLINE_MARKS = r"[\u0640\u064b-\u065f\u0670\u06d6-\u06ed]*"
+_RTL_AUTHOR_LABEL = "(?:" + "|".join(
+    "".join(re.escape(char) + _BYLINE_MARKS for char in label)
+    for label in ("تأليف", "تاليف", "بقلم", "المؤلف", "المؤلفة", "اوليه")
+) + ")"
+BYLINE = re.compile(r"^(?:by\s+|written\s+by\s+|author\s*:\s*|"
+                    + _RTL_AUTHOR_LABEL + r"(?:\s*:\s*|\s+))(.+)$", re.I)
+BYLINE_LABEL = re.compile(r"^(?:by|written by|author\s*:?|"
+                          + _RTL_AUTHOR_LABEL + r"\s*:?)$", re.I)
 AUTHOR_LOCATIONS = {"london", "new york", "boston", "toronto", "chicago", "paris", "new delhi", "singapore", "malaysia", "united states", "great britain"}
 
 
@@ -96,6 +103,25 @@ def _looks_author(value, explicit=False):
         return False
     if not any(c.isalpha() for c in value):
         return False
+    if any(c.isalpha() and "ARABIC" in unicodedata.name(c, "") for c in value):
+        # Arabic and Jawi have no uppercase letters. Only an explicit byline
+        # supplies authorship evidence; a bare RTL sentence is never a name.
+        if not explicit:
+            return False
+        plain = "".join(c for c in value if not unicodedata.category(c).startswith("M")
+                        and c not in "\u0640\u061c\u200e\u200f")
+        if any(not (c.isalpha() or c.isspace() or c in "-'’") for c in plain):
+            return False
+        name_words = plain.split()
+        # A label can occur at the start of prose ("the author explains ...",
+        # or Jawi "oleh sebab ..."). These are not contributor credits.
+        if not name_words or name_words[0] in {
+            "هذا", "هذه", "ذلك", "تلك", "هو", "هي", "هم", "نحن", "الذي", "التي",
+            "يشرح", "يتحدث", "يقول", "يكتب", "قال", "في", "من", "عن", "على", "مع", "ثم",
+            "سبب", "سباب", "کران", "كران", "ايت",
+        }:
+            return False
+        return True
     if explicit:
         # "By the time we reached ..." is prose, even at the start of a line.
         # Names can contain lowercase particles or deliberate lowercase initials
@@ -189,8 +215,23 @@ def _core_lines(lines):
 
 
 def _ocr_lines(page, flags, language, tessdata):
+    from . import rtl_ocr
+    codes = language.split("+")
+    rtl = [code for code in codes if code in {"ara", "jawi"}]
+    if rtl and len(codes) == len(rtl) and rtl_ocr.RTL_PYTHON.is_file():
+        return rtl_ocr.recognize(page, rtl, tessdata)
+    # Jawi has its own recognition model. A Tesseract probe with Arabic
+    # identifies the script on multilingual scans without loading Kraken for
+    # ordinary Latin pages.
+    probe = [code for code in codes if code != "jawi"]
+    if "jawi" in rtl and "ara" not in probe and (tessdata / "ara.traineddata").is_file():
+        probe.append("ara")
+    language = "+".join(probe)
     tp = page.get_textpage_ocr(flags=flags, language=language, dpi=220, full=True, tessdata=str(tessdata))
     lines = _page_lines(page, page.get_text("dict", flags=flags, textpage=tp))
+    can_read_rtl = rtl and rtl_ocr.RTL_PYTHON.is_file()
+    if can_read_rtl and rtl_ocr.predominantly_arabic_script(lines):
+        return rtl_ocr.recognize(page, rtl, tessdata, lines)
     # Full-page segmentation can omit a large condensed display title. A second
     # OCR pass over the upper band gives it independent layout context. Coordinates
     # are restored to the source page; the source PDF is never changed.
@@ -218,6 +259,9 @@ def _ocr_lines(page, flags, language, tessdata):
                        and abs(old["bbox"][1] - line["bbox"][1]) < 12 for old in unique):
                 unique.append(line)
         lines = unique
+        # A sparse title page may show its first script evidence only here.
+        if can_read_rtl and rtl_ocr.predominantly_arabic_script(lines):
+            return rtl_ocr.recognize(page, rtl, tessdata, lines)
     return lines
 
 
@@ -228,7 +272,7 @@ def _credit(lines, group=None):
     inline_compiler = re.compile(r"^(?:compiled by|compilers?\s*:)\s*(.+)$", re.I)
     compiler_label = re.compile(r"^(?:compiled by|compilers?\s*:?)$", re.I)
     for index, line in enumerate(lines):
-        text = line["text"]
+        text = _clean(line["text"])
         if line["bbox"][1] > line["height"] * .85:
             continue
         match = BYLINE.match(text)
@@ -241,7 +285,7 @@ def _credit(lines, group=None):
         if not value and (BYLINE_LABEL.fullmatch(text) or editor_label.fullmatch(text) or compiler_label.fullmatch(text)) and index + 1 < len(lines):
             following = lines[index + 1]
             if following["bbox"][1] - line["bbox"][3] < max(35, line["size"] * 2):
-                value = following["text"]
+                value = _clean(following["text"])
                 evidence += " " + value
                 # Credits often put the second contributor on a separate line.
                 for next_line in lines[index + 2:index + 4]:
@@ -354,9 +398,8 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
         _progress(progress_path, 0, total, True, "found", progress_range)
         return result
     flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
-    language = settings.get("ocr_language", "eng")
-    tessdata = Path(os.environ.get("TESSDATA_PREFIX", str(ROOT / ".tools" / "tessdata")))
-    ocr_ready = bool(re.fullmatch(r"[A-Za-z_]+(?:\+[A-Za-z_]+)*", language)) and all((tessdata / (part + ".traineddata")).is_file() for part in language.split("+"))
+    language = resolve_ocr_language(settings.get("ocr_language", "auto"))
+    tessdata = ocr_directory()
     fallback = None
     normalize = lambda value: re.sub(r"\W+", "", value).casefold()
     for page_index in range(total):
@@ -371,7 +414,7 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
         body_chars = sum(len(line["text"]) for line in lines)
         # Footer/copyright text cannot establish that the main page is readable.
         # Outlined font glyphs are drawings rather than embedded images.
-        if body_chars < 100 and settings.get("ocr", "auto") != "off" and ocr_ready:
+        if body_chars < 100 and settings.get("ocr", "auto") != "off" and language:
             if page.get_image_info() or page.get_drawings():
                 try:
                     recognized = _core_lines(_ocr_lines(page, flags, language, tessdata))

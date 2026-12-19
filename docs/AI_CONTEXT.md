@@ -19,6 +19,8 @@ The studio uses React, TypeScript and Vite. The Python backend uses FastAPI, Pyd
 | --- | --- | --- |
 | Library, import, job state, edits | `backend/main.py`, `backend/storage.py`, `backend/worker.py` | Server lock, worker isolation, progress, recovery, stale exports |
 | PDF interpretation | `backend/extract.py`, `backend/print_layout.py` | Native lines, OCR, margins, page order, plates, notes and page-image fallbacks |
+| OCR languages | `scripts/bootstrap_tools.py`, `backend/storage.py` | Automatic recognition uses installed English, Malay, Indonesian, Arabic and Jawi models. Both metadata and body OCR honor saved language choices. |
+| Arabic and Malay Jawi | `backend/rtl_ocr.py`, `backend/rtl_worker.py` | A local helper reads line crops using Tesseract or the pinned Budaya Lab Kraken model. Keep logical Unicode order. The preview and both exports honor `ar` and `ms-Arab`. Preserve uncertain layouts. |
 | Book structure | `backend/contents.py`, `backend/structured_text.py`, `backend/branding.py` | Printed contents, indexes, dates, lists, references and publisher artwork |
 | Credits and covers | `backend/metadata.py`, `backend/covers.py`, `frontend/src/BookDiscovery.tsx` | Evidence, scan progress, user choices and network boundaries |
 | Shared data and editor | `backend/models.py`, `frontend/src/types.ts`, `frontend/src/api.ts`, `frontend/src/App.tsx` | Strict request models, older books, draft state and saves |
@@ -71,6 +73,8 @@ Run commands from the repository root. For a fresh checkout, follow [Quick start
 | Change | Useful tests |
 | --- | --- |
 | Native text, scans and fallback decisions | `tests/test_extraction.py`, `tests/test_layout.py`, `tests/test_press_ready_pdf.py`, `tests/test_publisher_mark.py` |
+| OCR language selection and real raster scans | `tests/test_ocr_languages.py`, `tests/test_multilingual_ocr.py`, `tests/test_rtl_ocr.py` |
+| Arabic and Malay Jawi direction and credits | `tests/test_rtl_metadata.py`, `tests/test_rtl_epub.py`, `tests/browser/rtl-reader.spec.cjs` |
 | Layout and navigation | `tests/test_print_layout.py`, `tests/test_linked_layouts.py`, `tests/test_printed_structure.py`, `tests/test_semantic_epub.py` |
 | Metadata and covers | `tests/test_subtitle_metadata.py`, `tests/test_metadata_scan.py`, `tests/test_covers.py`, `tests/browser/editor-credit.spec.cjs` |
 | Job lifecycle and packaging | `tests/test_api.py`, `tests/test_epub.py`, `tests/browser/studio.spec.cjs` |

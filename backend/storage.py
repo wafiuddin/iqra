@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("IQRA_DATA_DIR", os.environ.get("FOLIO_DATA_DIR", str(ROOT / ".data")))).resolve()
 BOOKS = DATA / "books"
 TOOLS = ROOT / ".tools"
+RTL_PYTHON = TOOLS / "kraken" / "bin" / "python"
 
 
 def now():
@@ -72,9 +73,33 @@ def tool_path(name):
     return shutil.which(name)
 
 
+def ocr_directory():
+    return Path(os.environ.get("TESSDATA_PREFIX", str(TOOLS / "tessdata")))
+
+
 def ocr_languages():
-    directory = Path(os.environ.get("TESSDATA_PREFIX", str(TOOLS / "tessdata")))
-    return sorted(p.stem for p in directory.glob("*.traineddata") if p.stem != "osd")
+    directory = ocr_directory()
+    codes = [p.stem for p in directory.glob("*.traineddata")
+             if p.is_file() and p.stem not in {"osd", "jawi"} and re.fullmatch(r"[A-Za-z_]+", p.stem)]
+    if RTL_PYTHON.is_file() and (directory / "jawi.mlmodel").is_file():
+        codes.append("jawi")
+    return sorted(codes)
+
+
+def automatic_ocr_languages(installed):
+    # Keep the primary model stable regardless of file order or extra packs.
+    return [code for code in ("eng", "msa", "ind", "ara", "jawi") if code in installed]
+
+
+def resolve_ocr_language(requested: str):
+    """Resolve the installed models for both page and metadata OCR."""
+    installed = ocr_languages()
+    if requested == "auto":
+        return "+".join(automatic_ocr_languages(installed)) or None
+    if not re.fullmatch(r"[A-Za-z_]+(?:\+[A-Za-z_]+)*", requested):
+        raise ValueError("Choose valid OCR language codes such as eng or eng+msa.")
+    # Honor explicit combinations in order. Missing packs use the image fallback.
+    return requested if all(code in installed for code in requested.split("+")) else None
 
 
 def epubcheck_paths():

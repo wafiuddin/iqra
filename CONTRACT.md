@@ -7,8 +7,13 @@ Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk s
 Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?}`.
 status: `queued | processing | ready | exporting | error`.
 metadata: `{title, author, language, description}`.
-settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'eng', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
+settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'auto', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
 mode: `auto | reflow | facsimile`. ocr: `auto | always | off`.
+
+`ocr_language` selects the models for body and metadata recognition. The default `auto` uses the installed subset of `eng+msa+ind+ara+jawi` in that order. `ara` selects Arabic. `jawi` selects the separate Kraken model for Malay in Arabic script. Only Tesseract codes are passed to PyMuPDF. Automatic selection uses script evidence and Jawi letters or words to choose a line recognizer. An explicit code or combination such as `msa`, `ind` or `msa+eng` retains the requested order and requires every selected pack. Unavailable recognition preserves unreadable pages as images with a warning. The separate `metadata.language` field describes the ebook language.
+
+Predominantly Arabic-script editions can infer `ar` or `ms-Arab`. A BCP 47 script subtag takes precedence over language defaults for preview and export direction. Right-to-left editions use RTL page progression. The legacy `left` alignment value means reading start for these editions. Keep Unicode in logical order. Automatic layout preserves ambiguous native glyph order and uncertain OCR as images.
+
 stats: `{pages, total_pages, words, chapters, images, ocr_pages, preserved_pages, blank_pages?}`. pages counts selected pages; total_pages counts the original PDF pages. blank_pages counts omitted pages containing no reading content. Source-page controls use the selected absolute page range.
 warnings: `[{code, message, pages:number[], severity:'info'|'warning'}]`.
 chapters: `[{id, title, source_page, blocks:Block[]}]`.
@@ -26,11 +31,11 @@ validation: `{status:'not_run'|'passed'|'failed', engine:string, messages:string
 ## Extraction module (backend/extract.py)
 
 `extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_path: str | None = None, source_name: str | None = None) -> dict` returns `{metadata, metadata_detection, stats, warnings, chapters}`.
-Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.jpg` source previews. OCR uses `.tools/tessdata` from project root; `TESSDATA_PREFIX` may override. Write progress JSON `{progress:int,stage:str}` atomically to progress_path when given. Reject encrypted/password PDFs clearly; do not remove protections. Maximum PDF page count 1500. Render image fallbacks capped at 1800px longest side. Use UUID/string-safe IDs. Metadata title may fall back to filename stem. Errors raise ValueError with a useful message. Can use PyMuPDF (import pymupdf or fitz), Pillow, stdlib.
+Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.jpg` source previews. OCR models live in `.tools/tessdata` by default. `TESSDATA_PREFIX` may override the location. Jawi requires `jawi.mlmodel` and the isolated `.tools/kraken/bin/python` runtime. Arabic uses that runtime for direct logical line recognition when available. Write progress JSON `{progress:int,stage:str}` atomically to progress_path when given. Reject encrypted/password PDFs clearly; do not remove protections. Maximum PDF page count 1500. Render image fallbacks capped at 1800px longest side. Use UUID/string-safe IDs. Metadata title may fall back to filename stem. Errors raise ValueError with a useful message. Can use PyMuPDF (import pymupdf or fitz), Pillow, stdlib.
 
 ## API
 
-- GET /api/health => `{status:'ok', app:'Iqra', kepubify:bool, ocr:bool, ocr_languages:string[], epubcheck:bool}`
+- GET /api/health => `{status:'ok', app:'Iqra', kepubify:bool, ocr:bool, ocr_languages:string[], ocr_auto_languages:string[], epubcheck:bool}`
 - GET /api/books => Book[] (chapters omitted for list)
 - POST /api/books multipart `file` PDF, optional `settings` JSON => Book (202), extraction and automatic export start
 - POST /api/demo => Book (202), generated original sample PDF; extraction and automatic export start

@@ -5,6 +5,7 @@ import mimetypes
 import re
 import subprocess
 import tempfile
+import unicodedata
 import uuid
 import zipfile
 from collections import Counter
@@ -21,6 +22,36 @@ EPUB = "http://www.idpf.org/2007/ops"
 OPF = "http://www.idpf.org/2007/opf"
 
 
+def is_rtl_language(language):
+    """Use a BCP 47 script when supplied; language alone cannot identify Jawi.
+
+    Script precedes region/variant/extension subtags. In particular, the Arabic
+    numbering extension in en-u-nu-arab does not make English an RTL language.
+    """
+    parts = str(language or "").casefold().split("-")
+    if not 2 <= len(parts[0]) <= 8 or not parts[0].isalpha():
+        return False
+    index = 1
+    while index < len(parts) and index <= 3 and len(parts[index]) == 3 and parts[index].isalpha():
+        index += 1  # Optional extended-language subtags precede the script.
+    if index < len(parts) and len(parts[index]) == 4 and parts[index].isalpha():
+        return parts[index] in {"arab", "hebr", "syrc", "thaa", "nkoo", "adlm", "rohg", "mand", "samr"}
+    return parts[0] in {"ar", "ara", "arb", "fa", "fas", "per", "he", "heb", "iw", "ur", "urd",
+                        "ps", "pus", "sd", "snd", "ug", "uig", "yi", "yid", "ji", "dv", "div", "syr", "ckb", "nqo",
+                        "ks", "arc"}
+
+
+def text_direction(text, default="rtl"):
+    """Keep logical Unicode intact; give mixed-language blocks a base direction."""
+    for char in str(text):
+        direction = unicodedata.bidirectional(char)
+        if direction in {"R", "AL"}:
+            return "rtl"
+        if direction == "L":
+            return "ltr"
+    return default
+
+
 def xml_text(value):
     # PDF text can include characters forbidden by XML 1.0.
     value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", str(value))
@@ -28,8 +59,9 @@ def xml_text(value):
 
 
 def document(title, body, language="en", extra=""):
+    direction = ' dir="rtl"' if is_rtl_language(language) else ''
     return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
-            f'<html xmlns="{XHTML}" xmlns:epub="{EPUB}" lang="{xml_text(language)}" xml:lang="{xml_text(language)}">'
+            f'<html xmlns="{XHTML}" xmlns:epub="{EPUB}" lang="{xml_text(language)}" xml:lang="{xml_text(language)}"{direction}>'
             f'<head><title>{xml_text(title)}</title><meta charset="utf-8"/>'
             f'<link rel="stylesheet" type="text/css" href="styles.css"/>{extra}</head><body>{body}</body></html>')
 
@@ -65,17 +97,23 @@ def inline(block, note_ids=()):
     return xml_text(block.get("text", ""))
 
 
-def book_css(settings):
+def book_css(settings, language="en"):
+    rtl = is_rtl_language(language)
     spacing = settings.get("paragraph_spacing", "indented")
     indent, margin = ("1.3em", "0") if spacing == "indented" else ("0", "0.65em")
     family = "sans-serif" if settings.get("font_family") == "sans-serif" else "serif"
     alignment = "left" if settings.get("alignment") == "left" else "justify"
+    if rtl and alignment == "left":
+        alignment = "start"
+    heading_alignment = "start" if rtl else "left"
+    start_side = "right" if rtl else "left"
+    reset_padding = "padding-left: 0; " if rtl else ""
     height = max(1.1, min(2.2, float(settings.get("line_height", 1.55))))
     return f"""@charset "UTF-8";
 html {{ margin: 0; padding: 0; }}
 body {{ margin: 0 3%; padding: 0; font-family: {family}; line-height: {height}; }}
 p {{ margin: 0 0 {margin}; text-indent: {indent}; text-align: {alignment}; orphans: 2; widows: 2; }}
-h1, h2, h3, h4, h5, h6 {{ text-align: left; text-indent: 0; line-height: 1.25; font-weight: normal; page-break-after: avoid; break-after: avoid; }}
+h1, h2, h3, h4, h5, h6 {{ text-align: {heading_alignment}; text-indent: 0; line-height: 1.25; font-weight: normal; page-break-after: avoid; break-after: avoid; }}
 h1 {{ margin: 2em 0 1.5em; font-size: 1.8em; }}
 h2 {{ margin: 1.4em 0 0.7em; font-size: 1.35em; }}
 h3, h4, h5, h6 {{ margin: 1.2em 0 0.5em; font-size: 1.1em; }}
@@ -90,13 +128,13 @@ figcaption {{ font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
 .publisher-mark img {{ width: 60%; max-width: 12em; height: auto; }}
 blockquote {{ margin: 1em 5%; }}
 blockquote p {{ text-indent: 0; }}
-ul {{ padding-left: 1.4em; }}
+ul {{ {reset_padding}padding-{start_side}: 1.4em; }}
 li {{ margin-bottom: 0.35em; }}
 sup {{ font-size: 0.75em; line-height: 0; vertical-align: super; }}
 .cover {{ margin: 0; padding: 0; text-align: center; }}
 .cover img {{ max-height: 98vh; }}
 .pagebreak {{ display: none; }}
-nav ol {{ list-style-type: none; padding-left: 1em; }}
+nav ol {{ list-style-type: none; {reset_padding}padding-{start_side}: 1em; }}
 nav li {{ margin: 0.6em 0; }}
 a {{ color: inherit; }}
 .print-contents {{ list-style: none; padding: 0; margin: 1em 0; }}
@@ -104,17 +142,26 @@ a {{ color: inherit; }}
 .toc-row {{ display: block; text-decoration: none; }}
 .toc-title {{ display: inline; }}
 .toc-page {{ display: inline; font-size: .9em; white-space: nowrap; }}
-.index-entry {{ text-indent: -1em; padding-left: 1em; text-align: start; margin: 0 0 .15em; break-inside: avoid; page-break-inside: avoid; }}
+.index-entry {{ text-indent: -1em; padding-{start_side}: 1em; text-align: start; margin: 0 0 .15em; break-inside: avoid; page-break-inside: avoid; }}
 """
 
 
 def build_epub(book, directory: Path, output: Path):
     metadata = book["metadata"]
     language = metadata.get("language", "en")
+    rtl = is_rtl_language(language)
+    direction = ' dir="rtl"' if rtl else ''
+    progression = ' page-progression-direction="rtl"' if rtl else ''
+    start_side = "right" if rtl else "left"
+    # Only RTL publications gain explicit block-level directions. Latin editions
+    # retain their existing markup; an English paragraph within Jawi reads LTR.
+    def text_dir(text):
+        return f' dir="{text_direction(text)}"' if rtl else ''
+
     chapters = book.get("chapters", [])
     if not chapters or not any(ch.get("blocks") for ch in chapters):
         raise ValueError("This book has no content to export. Reprocess it or add content first.")
-    files = {"EPUB/styles.css": book_css(book["settings"])}
+    files = {"EPUB/styles.css": book_css(book["settings"], language)}
     manifest = [('css', 'styles.css', 'text/css', '')]
     spine = []
     pages = {}
@@ -184,11 +231,12 @@ def build_epub(book, directory: Path, output: Path):
             block["type"] == "heading" and " ".join(block.get("text", "").split()).casefold() == normalized_title
             for block in blocks[:4])
         if not has_opening_heading and not image_only:
-            body.append(f"<h1>{xml_text(title)}</h1>")
+            body.append(f"<h1{text_dir(title)}>{xml_text(title)}</h1>")
         in_list = None
         for block in blocks:
             kind = block["type"]
             page = block["source_page"]
+            block_direction = text_dir(block.get("text", ""))
             # Page markers must stay outside ul (only li children are allowed).
             list_tag = "ul" if kind == "list-item" else "ol" if kind == "toc-entry" else None
             if in_list and (list_tag != in_list or page not in marked_pages):
@@ -208,7 +256,7 @@ def build_epub(book, directory: Path, output: Path):
                 caption = ""
                 if block.get("text"):
                     style = ' class="plate"'
-                    caption = f'<figcaption>{inline(block)}</figcaption>'
+                    caption = f'<figcaption{block_direction}>{inline(block)}</figcaption>'
                 body.append(f'<figure{style}><img src="{source}" alt="{xml_text(alt)}"/>{caption}</figure>')
             elif kind == "footnote":
                 text = inline(block)
@@ -218,30 +266,31 @@ def build_epub(book, directory: Path, output: Path):
                     label = marker[0] if marker else "↩"
                     rest = text[marker.end():] if marker else " " + text
                     text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{label}</a>{rest}'
-                    body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p>{text}</p></aside>')
+                    body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p{block_direction}>{text}</p></aside>')
                 else:
-                    body.append(f'<aside class="footnote"><p>{text}</p></aside>')
+                    body.append(f'<aside class="footnote"><p{block_direction}>{text}</p></aside>')
             elif kind == "heading":
                 level = max(1, min(6, block.get("level") or 2))
-                body.append(f"<h{level}>{inline(block, note_ids)}</h{level}>")
+                body.append(f"<h{level}{block_direction}>{inline(block, note_ids)}</h{level}>")
             elif kind == "quote":
-                body.append(f"<blockquote><p>{inline(block, note_ids)}</p></blockquote>")
+                body.append(f"<blockquote><p{block_direction}>{inline(block, note_ids)}</p></blockquote>")
             elif kind == "list-item":
-                body.append(f"<li>{inline(block, note_ids)}</li>")
+                body.append(f"<li{block_direction}>{inline(block, note_ids)}</li>")
             elif kind == "toc-entry":
                 level = max(1, min(6, block.get("level") or 1))
-                label = (f'<span class="toc-page">&#160;&#160;{xml_text(block["page_label"])}</span>'
+                label = (f'<span class="toc-page"{text_dir(block["page_label"])}>&#160;&#160;{xml_text(block["page_label"])}</span>'
                          if block.get("page_label") else "")
-                row = f'<span class="toc-title">{inline(block)}</span>{label}'
+                row = f'<span class="toc-title"{block_direction}>{inline(block)}</span>{label}'
                 target = pages.get(block.get("target_page"))
                 row = (f'<a class="toc-row" href="{target}">{row}</a>' if target
                        else f'<span class="toc-row">{row}</span>')
-                body.append(f'<li class="toc-entry" style="margin-left: {(level - 1)}em">{row}</li>')
+                body.append(f'<li class="toc-entry" style="margin-{start_side}: {(level - 1)}em">{row}</li>')
             elif kind == "index-entry":
                 level = max(1, min(6, block.get("level") or 1))
-                body.append(f'<p class="index-entry" style="margin-left: {(level - 1)}em">{inline(block)}</p>')
+                content = f'<span{block_direction}>{inline(block)}</span>' if rtl else inline(block)
+                body.append(f'<p class="index-entry" style="margin-{start_side}: {(level - 1)}em">{content}</p>')
             else:
-                body.append(f"<p>{inline(block, note_ids)}</p>")
+                body.append(f"<p{block_direction}>{inline(block, note_ids)}</p>")
         if in_list:
             body.append(f"</{in_list}>")
         body.append("</section>")
@@ -249,11 +298,12 @@ def build_epub(book, directory: Path, output: Path):
         manifest.append((f"chapter-{index + 1}", filename, "application/xhtml+xml", ""))
         spine.append(f"chapter-{index + 1}")
 
-    toc = ''.join(f'<li><a href="{url}">{xml_text(title)}</a></li>' for title, url in nav_items)
+    toc = ''.join(f'<li><a href="{url}"{text_dir(title)}>{xml_text(title)}</a></li>' for title, url in nav_items)
     page_list = ''.join(f'<li><a href="{url}">{page}</a></li>' for page, url in sorted(pages.items()))
-    landmarks = (('<li><a epub:type="cover" href="cover.xhtml">Cover</a></li>') if has_cover else '')
-    landmarks += f'<li><a epub:type="bodymatter" href="{nav_items[0][1]}">Start reading</a></li>'
-    nav = f'<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>{toc}</ol></nav><nav epub:type="page-list" hidden="hidden"><h2>Source pages</h2><ol>{page_list}</ol></nav><nav epub:type="landmarks" hidden="hidden"><h2>Guide</h2><ol>{landmarks}</ol></nav>'
+    nav_ui = ' lang="en" xml:lang="en" dir="ltr"' if rtl else ''
+    landmarks = ((f'<li><a epub:type="cover" href="cover.xhtml"{nav_ui}>Cover</a></li>') if has_cover else '')
+    landmarks += f'<li><a epub:type="bodymatter" href="{nav_items[0][1]}"{nav_ui}>Start reading</a></li>'
+    nav = f'<nav epub:type="toc" id="toc"><h1{nav_ui}>Contents</h1><ol>{toc}</ol></nav><nav epub:type="page-list" hidden="hidden"><h2{nav_ui}>Source pages</h2><ol>{page_list}</ol></nav><nav epub:type="landmarks" hidden="hidden"><h2{nav_ui}>Guide</h2><ol>{landmarks}</ol></nav>'
     files["EPUB/nav.xhtml"] = document("Contents", nav, language)
     manifest.append(("nav", "nav.xhtml", "application/xhtml+xml", "nav"))
     uid = f"urn:uuid:{uuid.UUID(book['id'])}"
@@ -269,10 +319,10 @@ def build_epub(book, directory: Path, output: Path):
         role = "aut"
         if credit.get("value") == metadata["author"]:
             role = {"editor": "edt", "compiler": "com"}.get(credit.get("role"), "aut")
-        author = (f'<dc:creator id="creator">{xml_text(metadata["author"])}</dc:creator>'
+        author = (f'<dc:creator id="creator"{text_dir(metadata["author"])}>{xml_text(metadata["author"])}</dc:creator>'
                   f'<meta refines="#creator" property="role" scheme="marc:relators">{role}</meta>')
-    description = f'<dc:description>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''
-    files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta><meta property="rendition:layout">reflowable</meta></metadata><manifest>{manifest_xml}</manifest><spine toc="ncx">{spine_xml}</spine></package>'
+    description = f'<dc:description{text_dir(metadata["description"])}>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''
+    files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"{direction}><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title{text_dir(metadata["title"])}>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta><meta property="rendition:layout">reflowable</meta></metadata><manifest>{manifest_xml}</manifest><spine toc="ncx"{progression}>{spine_xml}</spine></package>'
     files["META-INF/container.xml"] = '<?xml version="1.0" encoding="utf-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:

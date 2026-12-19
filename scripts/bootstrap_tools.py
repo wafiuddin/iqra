@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import tarfile
 import zipfile
 
@@ -17,6 +19,10 @@ TOOLS = ROOT / '.tools'
 KEPUBIFY_VERSION = 'v4.0.4'
 EPUBCHECK_VERSION = '5.4.0'
 EPUBCHECK_SHA256 = '33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c'
+JAWI_URL = ('https://huggingface.co/budaya-lab/Jawi-OCR-Kraken-v1/resolve/'
+            '503aa4e12d5e64a3e641ee523cdfa0dc3f5006ce/real_plus_synth_200_best_250326.mlmodel')
+JAWI_SHA256 = '00153e3f89c6428473887aa45dd85b5d187ee5e43c0a3c0872c4bbeba3b1d334'
+DEFAULT_LANGUAGES = 'eng,msa,ind,ara,jawi'
 
 
 def download(url: str, target: Path, checksum: str | None = None) -> None:
@@ -72,12 +78,39 @@ def install_kepubify() -> None:
     subprocess.run([str(target), '--version'], check=True)
 
 
+def install_rtl_runtime(jawi: bool) -> None:
+    """Keep Kraken's Python and ML dependencies separate from the server."""
+    uv = TOOLS / 'uv' / 'bin' / 'uv'
+    if not uv.is_file():
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--target', str(TOOLS / 'uv'),
+                        'uv==0.9.28'], check=True)
+    env = dict(os.environ, UV_CACHE_DIR=str(TOOLS / 'uv-cache'), UV_PYTHON_INSTALL_DIR=str(TOOLS / 'python'))
+    runtime = TOOLS / 'kraken'
+    python = runtime / 'bin' / 'python'
+    if not python.is_file():
+        subprocess.run([str(uv), 'venv', '--native-tls', '--managed-python', '--python', '3.11', str(runtime)],
+                       env=env, check=True)
+    packages = ['pillow==11.3.0', 'tesserocr==2.12.0']
+    if jawi:
+        packages.extend(['kraken==6.0.2', 'protobuf==5.29.6', 'torch==2.7.1'])
+    cpu = ['--torch-backend', 'cpu'] if jawi and platform.system() == 'Linux' else []
+    subprocess.run([str(uv), 'pip', 'install', '--native-tls', '--python', str(python),
+                    '--only-binary', 'tesserocr', *cpu, *packages], env=env, check=True)
+
+
 def install_ocr(languages: list[str]) -> None:
-    for language in sorted(set(languages + ['osd'])):
+    codes = set(languages) | {'osd'}
+    if 'jawi' in codes:
+        codes.add('ara')  # Used to spot Arabic script on mixed-language pages.
+    for language in sorted(codes - {'jawi'}):
         if not language or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789' for c in language):
             raise ValueError('Invalid OCR language code')
         download('https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/' + language + '.traineddata',
                  TOOLS / 'tessdata' / (language + '.traineddata'))
+    if codes & {'ara', 'jawi'}:
+        install_rtl_runtime('jawi' in codes)
+    if 'jawi' in codes:
+        download(JAWI_URL, TOOLS / 'tessdata' / 'jawi.mlmodel', JAWI_SHA256)
 
 
 def java_works() -> bool:
@@ -147,7 +180,8 @@ def install_validation() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--languages', default='eng', help='Comma-separated Tesseract language codes, e.g. eng,msa,chi_sim')
+    parser.add_argument('--languages', default=DEFAULT_LANGUAGES,
+                        help='Tesseract codes and optional jawi (default: %(default)s)')
     parser.add_argument('--with-validation', action='store_true', help='Also install EPUBCheck and a local Java runtime if needed')
     options = parser.parse_args()
     TOOLS.mkdir(exist_ok=True)

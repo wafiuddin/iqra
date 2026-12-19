@@ -47,3 +47,18 @@
 }
 .ereader-content .reader-plate img { max-height: calc(var(--reading-height) * .6); }
 .ereader-content figcaption { font-size: .85em; margin-top: .4em; }
+
+/* Text direction is independent of the left-to-right measuring columns. */
+.ereader-content [dir=rtl] {
+  letter-spacing: normal;
+  hyphens: none;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+}
+.iqra-reader[data-reading-direction=rtl] .ereader-running-head {
+  font-family: var(--reading-font);
+  letter-spacing: normal;
+  font-size: 13px;
+}
+.ereader-content .reader-footnote[dir=rtl][aria-current] { box-shadow: 3px 0 var(--reader-secondary); }
+.reader-toc-page bdi,.reader-noteref bdi { unicode-bidi: isolate; }
