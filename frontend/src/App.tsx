@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookMarked, BookOpen, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, FileText, FolderOpen, Library, LoaderCircle, LockKeyhole, Plus, RotateCcw, Save, ScanText, Settings2, ShieldCheck, Sparkles, Split, Tablet, Trash2, Type, Upload, WandSparkles, X, AlertCircle, ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookMarked, BookOpen, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, FileText, Library, LoaderCircle, LockKeyhole, Plus, RotateCcw, Save, ScanText, Settings2, ShieldCheck, Sparkles, Split, Tablet, Trash2, Type, WandSparkles, X, AlertCircle, ExternalLink } from 'lucide-react';
 import { api } from './api';
 import ReaderPreview, { isRtlLanguage, savedChapter } from './ReaderPreview';
 import IqraLogo from './IqraLogo';
+import { Bookshelf, LibraryNav, type Shelf } from './Bookshelf';
+import Modal from './Modal';
 import { BookCoverPanel, MetadataDiscovery } from './BookDiscovery';
-import { defaults, type Block, type Book, type Chapter, type Health, type Settings } from './types';
+import { busyBook, defaults, type Block, type Book, type Chapter, type Health, type Settings } from './types';
 
 type Tab = 'preview' | 'edit' | 'details' | 'settings';
-const busyBook = (b: Book | null) => !!b && ['queued', 'processing', 'exporting'].includes(b.status);
 const asset = (id: string, name: string) => `/api/books/${id}/assets/${encodeURIComponent(name)}`;
 const number = (n?: number) => (n || 0).toLocaleString();
 const deviceName = <span className="device-name">e-reader</span>;
@@ -64,10 +65,9 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState('both');
   const [guideOpen, setGuideOpen] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
+  const [shelf, setShelf] = useState<Shelf>('all');
   const fileRef = useRef<HTMLInputElement>(null);
   const bookRef = useRef<Book | null>(null);
-  const [filter, setFilter] = useState('');
   const [showWarnings, setShowWarnings] = useState(false);
 
   const acceptBook = useCallback((next: Book) => { setBook(next); setDraft(structuredClone(next)); setSettings({ ...defaults, ...next.settings }); setDirty(false); dirtyRef.current = false; bookRef.current = next; }, []);
@@ -76,7 +76,7 @@ export default function App() {
     if (dirtyRef.current && !confirm('Leave this book and discard unsaved edits?')) return;
     setAction('Opening book'); setError('');
     try {
-      const next = await api<Book>(`/books/${id}`); acceptBook(next); const resume = savedChapter(next); setChapterIndex(resume); setSourcePage(next.chapters?.[resume]?.source_page || 1); setTab('preview'); window.history.replaceState(null, '', `#${id}`);
+      const next = await api<Book>(`/books/${id}`); setPreview('book'); setSourceJump(null); acceptBook(next); const resume = savedChapter(next); setChapterIndex(resume); setSourcePage(next.chapters?.[resume]?.source_page || 1); setTab('preview'); window.history.replaceState(null, '', `#${id}`);
     } catch (e) { setError((e as Error).message); }
     finally { setAction(''); }
   }, [acceptBook]);
@@ -130,6 +130,15 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [book?.id, book?.status, acceptBook, refreshLibrary]);
 
+  // A reader can leave a conversion running and browse the rest of the shelf.
+  useEffect(() => {
+    if (book || !books.some(busyBook)) return;
+    const timer = setInterval(() => {
+      void refreshLibrary().catch(e => setError(e.message));
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [book, books, refreshLibrary]);
+
   const markDirty = () => { setDirty(true); dirtyRef.current = true; };
   const updateDraft = (fn: (current: Book) => Book) => { setDraft(current => current ? fn(current) : current); markDirty(); };
   const updateSettings = (patch: Partial<Settings>) => { setSettings(s => ({ ...s, ...patch })); };
@@ -155,10 +164,21 @@ export default function App() {
     } catch (e) { setError((e as Error).message); }
     finally { setAction(''); if (fileRef.current) fileRef.current.value = ''; }
   }
-  async function demo() {
+  async function demo(sample: string) {
+    const existing = books.find(item => item.sample === sample && item.status !== 'error');
+    if (existing) return openBook(existing.id);
     setAction('Preparing sample'); setError('');
-    try { const next = await api<Book>('/demo', { method: 'POST' }); acceptBook(next); setChapterIndex(0); setSourcePage(next.chapters?.[0]?.source_page || next.settings.start_page || 1); setTab('preview'); window.history.replaceState(null, '', `#${next.id}`); await refreshLibrary(); }
-    catch (e) { setError((e as Error).message); } finally { setAction(''); }
+    try {
+      const endpoint = sample === 'moon' ? '/demo' : `/demo?sample=${encodeURIComponent(sample)}`;
+      const next = await api<Book>(endpoint, { method: 'POST' });
+      acceptBook(next);
+      setChapterIndex(0);
+      setSourcePage(next.settings.start_page || 1);
+      setTab('preview');
+      window.history.replaceState(null, '', `#${next.id}`);
+      await refreshLibrary();
+    } catch (e) { setError((e as Error).message); }
+    finally { setAction(''); }
   }
   async function save(): Promise<Book | null> {
     if (!draft) return null;
@@ -214,7 +234,7 @@ export default function App() {
   }
   function toLibrary() {
     if (dirty && !confirm('Return to your library and discard unsaved edits?')) return;
-    setBook(null); setDraft(null); setDirty(false); dirtyRef.current = false; bookRef.current = null; window.history.replaceState(null, '', window.location.pathname); void refreshLibrary();
+    setShelf('all'); setPreview('book'); setSourceJump(null); setBook(null); setDraft(null); setDirty(false); dirtyRef.current = false; bookRef.current = null; window.history.replaceState(null, '', window.location.pathname); void refreshLibrary();
   }
   async function deleteBook(item: Book) {
     if (!confirm(`Delete “${item.metadata.title || item.filename}” and its local files? This cannot be undone.`)) return;
@@ -239,31 +259,27 @@ export default function App() {
     setChapterIndex(chapterIndex + 1);
   }
 
-  return <div className="app-shell">
-    <aside className="sidebar">
+  return <div className={book ? 'app-shell' : 'library-shell'}>
+    <aside className={book ? 'sidebar' : 'library-masthead'}>
       <button className="wordmark" onClick={toLibrary} aria-label="Iqra library"><IqraLogo decorative/></button>
+      {book ? <>
       <span className="studio-label">GOOD BOOKS. ANYWHERE.</span>
       <nav className="main-nav" aria-label="Main navigation">
-        <button className={!book ? 'nav-item active' : 'nav-item'} onClick={toLibrary}><Library size={19}/>Your library<span className="nav-count">{books.length}</span></button>
-        {book && <button className="nav-item active" onClick={() => setTab('preview')}><BookMarked size={19}/>Book studio</button>}
+        <button className="nav-item" onClick={toLibrary}><Library size={19}/>Your library<span className="nav-count">{books.length}</span></button>
+        <button className="nav-item active" onClick={() => setTab('preview')}><BookMarked size={19}/>Book studio</button>
         <button className="nav-item" onClick={() => setGuideOpen(true)}><CircleHelp size={19}/>How it works</button>
       </nav>
       <div className="sidebar-bottom"><div className="sidebar-bookmark"><BookOpen size={25}/><span>Just one<br/>more page.</span><Sparkles size={14}/></div><div className="privacy"><LockKeyhole size={14}/><span>Your PDFs stay here.</span></div><p>Private conversion.<br/>No account needed.</p></div>
+      </> : <LibraryNav shelf={shelf} onChange={setShelf} onGuide={() => setGuideOpen(true)}/>}
     </aside>
-    <main className="main-content">
-      <header className="topbar"><div className="breadcrumb">{book ? <BookMarked size={16} aria-hidden/> : <Library size={16} aria-hidden/>}<strong>{book ? 'Book studio' : 'Your library'}</strong></div><div className="topbar-actions"><span className="offline-label"><ShieldCheck size={15}/>Local & private</span><button className="button primary small" disabled={isBusy} onClick={() => fileRef.current?.click()}><Plus size={17}/>Import PDF</button></div></header>
+    <main className={book ? 'main-content' : 'library-content'}>
+      {book && <header className="topbar"><div className="breadcrumb"><BookMarked size={16} aria-hidden/><strong>Book studio</strong></div><div className="topbar-actions"><span className="offline-label"><ShieldCheck size={15}/>Local & private</span><button className="button primary small" disabled={isBusy} onClick={() => fileRef.current?.click()}><Plus size={17}/>Import PDF</button></div></header>}
       <input ref={fileRef} className="visually-hidden" type="file" accept="application/pdf,.pdf" aria-label="Upload PDF" onChange={e => void upload(e.target.files?.[0])}/>
       {error && <div role="alert" className="error-banner"><AlertCircle size={19}/><span>{error}</span><IconButton label="Dismiss error" onClick={() => setError('')}><X size={17}/></IconButton></div>}
-      {loading ? <div className="loading-state"><LoaderCircle className="spin"/><p>Opening your library…</p></div> : !book ? <div className="library-page">
-        <div className="library-heading"><div><div className="eyebrow">A LITTLE PDF MAGIC</div><h1>Big stories. <br/>Small screens<span className="accent-dot">.</span></h1><p>Turn a PDF into an ebook for your {deviceName}.</p></div><Workflow stage={1}/></div>
-        <div className="import-layout"><section className={`dropzone ${dragOver ? 'dragging' : ''}`} aria-label="Import a PDF" onDragOver={e => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)} onDrop={e => { e.preventDefault(); setDragOver(false); void upload(e.dataTransfer.files?.[0]); }}>
-          <div className="upload-symbol"><Upload size={26} strokeWidth={1.7}/></div><h2>Give your PDF a new chapter.</h2><p>Drop it here, or choose a file.</p><button className="button primary" disabled={isBusy} onClick={() => fileRef.current?.click()}>{action ? <LoaderCircle className="spin" size={17}/> : <FolderOpen size={17}/>}Choose a PDF<ArrowRight size={16}/></button><span className="file-hint">Novels, scans, textbooks & more · Up to 100 MB</span><div className="dropzone-formats"><span>PDF</span><ArrowRight size={14}/><span>EPUB</span><span>KEPUB</span></div>
-        </section><aside className="sample-invitation"><BookMascot/><div><span className="sample-label">CURIOUS? START HERE.</span><h2>Meet your next <br/>page-turner.</h2><p>Explore the reader with a short sample. No PDF needed.</p><button className="button sample-button" disabled={isBusy} onClick={() => void demo()}><Sparkles size={16}/>Try a sample book<ArrowRight size={15}/></button></div></aside></div>
-        <div className="feature-strip"><div><ScanText size={19}/><span><strong>Scans welcome</strong><small>Text recognition built in</small></span></div><div><Type size={19}/><span><strong>A little polish</strong><small>Edit text, chapters & covers</small></span></div><div><Tablet size={19}/><span><strong>Ready for your {deviceName}</strong><small>EPUB and KEPUB exports</small></span></div></div>
-        <section className="library-section"><div className="section-heading"><h2>Your bookshelf <span>{books.length}</span></h2>{books.length > 0 && <input className="search" aria-label="Search your books" placeholder="Find a book…" value={filter} onChange={e => setFilter(e.target.value)}/>}</div>
-          {books.length === 0 ? <div className="empty-shelf"><BookOpen size={28} strokeWidth={1.4}/><div><h3>A good place to start.</h3><p>Import a PDF or try the sample. Your books will appear here.</p></div></div> : <div className="book-grid">{books.filter(b => `${b.metadata.title} ${b.metadata.author}`.toLowerCase().includes(filter.toLowerCase())).map((b, i) => <article className="book-card" key={b.id}><button className="book-open" onClick={() => void openBook(b.id)} disabled={!!action}><div className={`book-cover cover-${i % 4}`}><CoverImage key={`${b.id}-${b.updated_at}`} src={`${asset(b.id, 'cover.jpg')}?v=${encodeURIComponent(b.updated_at)}`} title={b.metadata.title || b.filename}/><span className={`book-status ${b.status}`}><span className={busyBook(b) ? 'pulse-dot' : ''}/>{busyBook(b) ? 'Converting' : b.status === 'error' ? 'Needs attention' : 'Open book'}<ArrowRight size={11}/></span></div><h3>{b.metadata.title || b.filename}</h3><p>{b.metadata.author || 'Author not set'}</p><div className="book-card-meta"><span>{number(b.stats?.pages)} PDF pages</span><span>{b.exports?.kepub ? 'KEPUB ready' : b.exports?.epub ? 'EPUB ready' : 'Review & export'}</span></div></button><IconButton label={`Delete ${b.metadata.title || b.filename}`} disabled={busyBook(b) || !!action} onClick={() => void deleteBook(b)}><Trash2 size={15}/></IconButton></article>)}</div>}
-        </section><footer className="library-footer"><span><IqraLogo decorative compact/> Read a little. Stay a while.</span><span>Made for your next chapter.</span></footer>
-      </div> : activeBook && <div className="studio-page">
+      {loading ? <div className="loading-state"><LoaderCircle className="spin"/><p>Opening your library…</p></div> : !book ?
+        <Bookshelf shelf={shelf} books={books} action={action} onShelf={setShelf}
+          onChoose={() => fileRef.current?.click()} onUpload={upload} onOpen={openBook}
+          onSample={demo} onDelete={deleteBook}/> : activeBook && <div className="studio-page">
         <button className="back-link" onClick={toLibrary}><ArrowLeft size={14}/>Back to your library</button>
         <Workflow stage={book.status === 'exporting' ? 3 : busyBook(book) ? 1 : 2}/><div className="book-heading"><div><div className="eyebrow">REVIEW, THEN MAKE IT YOURS</div><h1>{activeBook.metadata.title || activeBook.filename}</h1><div className="book-subtitle"><span>{activeBook.metadata.author || 'Add an author in Book details'}</span><span className="separator">·</span><span>{number(activeBook.stats?.pages)} pages</span><span className="separator">·</span><span>{number(activeBook.stats?.words)} words</span></div></div><div className="book-heading-actions"><span className={`save-status ${dirty ? 'unsaved' : ''}`}>{dirty ? 'Unsaved edits' : <><CheckCheck size={14}/>Saved locally</>}</span>{dirty && <button className="button secondary small" disabled={isBusy} onClick={() => void save()}><Save size={16}/>Save</button>}<button className={`button ${book.exports?.kepub && !dirty ? 'secondary' : 'primary'} small`} disabled={isBusy || !chapters.length} onClick={() => setExportOpen(true)}><ArrowDownToLine size={16}/>Export book</button>{book.exports?.kepub && !dirty && !isBusy && <a className="button primary small" href={book.exports.kepub} download><ArrowDownToLine size={16}/>Download KEPUB</a>}</div></div>
         {busyBook(book) ? <div className="processing-card" role="status"><div className="processing-icon"><BookOpen size={35}/><LoaderCircle size={20} className="spin"/></div><div className="eyebrow">{book.status === 'exporting' ? 'ALMOST THERE' : 'IMPORTING YOUR BOOK'}</div><h2>{book.status === 'exporting' ? 'Making your ebook files.' : 'Making your PDF a book.'}</h2><p>{book.stage || 'Preparing your book…'}</p><div className="progress-track"><div style={{ width: `${Math.max(3, book.progress || 0)}%` }}/></div><span>{Math.min(100, Math.round(book.progress || 0))}% · You can leave this page; processing continues locally.</span></div> : <>
@@ -311,74 +327,7 @@ export default function App() {
 function Workflow({ stage }: { stage: 1 | 2 | 3 }) {
   return <ol className="workflow" aria-label="Bookmaking steps">{['Import', 'Review', 'Export'].map((label, i) => <li key={label} className={i + 1 === stage ? 'current' : i + 1 < stage ? 'complete' : ''} aria-current={i + 1 === stage ? 'step' : undefined}><span>{i + 1 < stage ? <Check size={13}/> : i + 1}</span><strong>{label}</strong>{i < 2 && <ChevronRight size={13}/>}</li>)}</ol>;
 }
-function BookMascot() {
-  const mascot = useRef<SVGSVGElement>(null);
-
-  // On phones the invitation often starts below the fold. Wave once when seen.
-  useEffect(() => {
-    const svg = mascot.current;
-    if (!svg || !window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio < 0.6) return;
-      svg.classList.add('greeting');
-      observer.disconnect();
-    }, { threshold: 0.6 });
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, []);
-
-  return <svg ref={mascot} className="book-mascot" viewBox="0 0 220 155" fill="none" aria-hidden="true">
-    <ellipse cx="111" cy="142" rx="61" ry="6" fill="var(--brand-active)"/>
-    <g stroke="var(--ink)" strokeLinecap="round">
-      <path d="M75 115L64 137M145 115L155 137" strokeWidth="4"/>
-      <path d="M62 137H74M148 137H160" strokeWidth="5"/>
-      <path d="M60 46L44 62L52 75" strokeWidth="3"/>
-      <g className="mascot-arm" strokeWidth="3">
-        <path d="M160 46L175 59"/>
-        <path className="mascot-forearm" d="M175 59L168 72"/>
-      </g>
-    </g>
-    <path d="M57 28Q82 16 110 30Q139 16 163 28V118Q138 106 110 120Q82 106 57 118V28Z" fill="var(--canvas)" stroke="var(--ink)" strokeWidth="3"/>
-    <path d="M64 34Q86 25 110 38Q137 25 156 34V108Q134 100 110 113Q86 101 64 108V34Z" fill="var(--accent-tint)"/>
-    <path d="M110 31V119" stroke="var(--ink)" strokeWidth="2"/>
-    <path d="M75 46L94 48M75 54L94 56M126 48L145 46M126 56L145 54" stroke="var(--control-border)" strokeWidth="3" strokeLinecap="round"/>
-    <path className="mascot-eyes" d="M85 70V75M134 70V75" stroke="var(--ink)" strokeWidth="4" strokeLinecap="round"/>
-    <path d="M103 83Q110 90 117 83" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round"/>
-    <ellipse cx="78" cy="82" rx="7" ry="4" fill="var(--accent-soft)"/>
-    <ellipse cx="142" cy="82" rx="7" ry="4" fill="var(--accent-soft)"/>
-    <path d="M139 22V44L148 39L157 42V25" fill="var(--primary)"/>
-    <g stroke="var(--accent)" strokeWidth="2" strokeLinecap="round">
-      <path className="mascot-star" d="M35 24V35M29 29H41"/>
-      <path className="mascot-star" d="M182 94V104M177 99H187"/>
-    </g>
-    <circle cx="198" cy="30" r="3" fill="var(--primary)"/>
-    <circle cx="33" cy="104" r="2" fill="var(--accent)"/>
-  </svg>;
-}
-
-function CoverImage({ src, title }: { src: string; title: string }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return <>{!failed && <img src={src} alt="" loading="lazy" onLoad={() => setLoaded(true)} onError={() => setFailed(true)}/>}<div className="cover-placeholder" hidden={loaded && !failed}><BookOpen size={24}/><strong>{title}</strong></div></>;
-}
-
 function SourceImage({ src, page, id }: { src: string; page: number; id: string }) {
   const [failed, setFailed] = useState(false);
   return failed ? <div className="source-unavailable"><FileText size={25}/><p>This page preview is unavailable.</p><a href={`/api/books/${id}/source#page=${page}`} target="_blank" rel="noreferrer">Open the original PDF<ExternalLink size={14}/></a></div> : <img src={src} alt={`Original PDF page ${page}`} onError={() => setFailed(true)}/>;
-}
-function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose); closeRef.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const oldOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    ref.current?.querySelector<HTMLElement>('button')?.focus();
-    const handle = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current();
-      if (e.key === 'Tab') { const focusable = ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), summary, [tabindex="0"]'); if (!focusable?.length) return; const first = focusable[0], last = focusable[focusable.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
-    };
-    document.addEventListener('keydown', handle);
-    return () => { document.body.style.overflow = oldOverflow; document.removeEventListener('keydown', handle); previous?.focus(); };
-  }, []);
-  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal" ref={ref} role="dialog" aria-modal="true" aria-label={title}><div className="modal-top"><span className="eyebrow">IQRA · YOUR BOOK STUDIO</span><IconButton label="Close dialog" onClick={onClose}><X size={20}/></IconButton></div><h2>{title}</h2>{children}</div></div>;
 }

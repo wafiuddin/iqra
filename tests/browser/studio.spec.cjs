@@ -2,15 +2,34 @@ const { test, expect } = require('../../frontend/node_modules/@playwright/test')
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Sample cards reopen saved copies. Only show projects created by this test.
+async function visitFreshShelf(page) {
+  const created = new Set();
+  await page.route('**/api/demo*', async route => {
+    const response = await route.fetch();
+    if (response.status() === 202) created.add((await response.json()).id);
+    await route.fulfill({ response });
+  });
+  await page.route('**/api/books', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    if (!created.size) return route.fulfill({ json: [] });
+    const response = await route.fetch();
+    await route.fulfill({ json: (await response.json()).filter(book => created.has(book.id)) });
+  });
+  await page.goto('/');
+  return created;
+}
+
 test('desktop studio edits a real PDF and downloads validated EPUB and KEPUB', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/');
+  const created = await visitFreshShelf(page);
   await expect(page.getByRole('heading', { name: /Big stories/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/library-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Try a sample book' }).click();
   await expect(page.getByRole('tab', { name: 'Edit chapters' })).toBeVisible({ timeout: 60000 });
   const id = new URL(page.url()).hash.slice(1);
+  expect(created.has(id)).toBe(true);
   try {
     await page.locator('.chapter-list button').nth(1).click();
     await page.getByRole('button', { name: 'Compare PDF', exact: true }).click();
@@ -108,14 +127,29 @@ test('actual file upload, range settings, preview and editing work together', as
 
 test('mobile library and studio fit the viewport', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  const created = await visitFreshShelf(page);
   await expect(page.getByRole('heading', { name: /Big stories/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/library-mobile.png', fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-  await page.getByRole('button', { name: 'Try a sample book' }).click();
+  const sample = page.locator('.sample-card').filter({ hasText: 'The Pocket Ocean' });
+  await page.getByRole('button', { name: 'Samples', exact: true }).click();
+  await sample.click();
   await expect(page.getByRole('tab', { name: 'Reading preview' })).toBeVisible({ timeout: 60000 });
   const id = new URL(page.url()).hash.slice(1);
+  expect(created.has(id)).toBe(true);
   try {
+    await expect(page.getByRole('heading', { name: 'The Pocket Ocean', exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Back to your library' }).click();
+    await expect(page.getByRole('button', { name: 'Open The Pocket Ocean' })).toBeVisible();
+    await page.getByRole('button', { name: 'Actions for The Pocket Ocean' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download EPUB' }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.epub$/);
+    await page.getByRole('button', { name: 'Samples', exact: true }).click();
+    await sample.click();
+    await expect(page.getByRole('tab', { name: 'Reading preview' })).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#' + id);
+    expect(created.size).toBe(1);
     await page.locator('.chapter-list button').nth(1).click();
     await page.screenshot({ path: 'test-results/studio-mobile.png', fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

@@ -18,6 +18,7 @@ The studio uses React, TypeScript and Vite. The Python backend uses FastAPI, Pyd
 | Concern | Start here | What to check |
 | --- | --- | --- |
 | Library, import, job state, edits | `backend/main.py`, `backend/storage.py`, `backend/worker.py` | Server lock, worker isolation, progress, recovery, stale exports |
+| Bookshelf and samples | `frontend/src/Bookshelf.tsx`, `frontend/src/LibraryScene.tsx`, `frontend/src/library.css`, `backend/demo.py` | Match sample IDs to the shared SVGs in `frontend/src/brand/samples/`. Check favorites, filtered picks and saved views in `tests/browser/library.spec.cjs` and extraction in `tests/test_library_samples.py`. |
 | PDF interpretation | `backend/extract.py`, `backend/print_layout.py` | Native lines, OCR, margins, page order, plates, notes and page-image fallbacks |
 | OCR languages | `scripts/bootstrap_tools.py`, `backend/storage.py` | Automatic recognition uses installed English, Malay, Indonesian, Arabic and Jawi models. Both metadata and body OCR honor saved language choices. |
 | Arabic and Malay Jawi | `backend/rtl_ocr.py`, `backend/rtl_worker.py` | A local helper reads line crops using Tesseract or the pinned Budaya Lab Kraken model. Keep logical Unicode order. The preview and both exports honor `ar` and `ms-Arab`. Preserve uncertain layouts. |
@@ -35,7 +36,7 @@ The React studio calls FastAPI on loopback. A PDF upload or demo queues extracti
 
 | Action | Expected result |
 | --- | --- |
-| Import or demo | The book moves through `queued`, `processing` and `exporting`. Automatic export builds EPUB and adds KEPUB when kepubify is available. Use `backend/demo.py` to change the sample. |
+| Import or demo | The book moves through `queued`, `processing` and `exporting`. Automatic export builds EPUB and adds KEPUB when kepubify is available. The UI reopens a saved sample by `Book.sample`. A direct POST to `/api/demo` always creates a fresh copy. |
 | Detect from PDF | A separate scan updates suggestions. Keep edits in progress and let the reader choose which suggestions to apply. |
 | Save edits or change a cover | Invalidate old downloads. A cover response must preserve unsaved metadata, text and typography in the current draft. |
 | Reprocess | Rebuild from the PDF, replace extracted chapters and regenerate downloads. Retain saved metadata edits and custom cover pixels. |

@@ -2,7 +2,7 @@
 
 **Turn PDFs into EPUB and KEPUB books for your e-reader.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then read the result side by side with the original. Your library, edits, and exports stay local.
 
-![Iqra library with PDF import and the built-in sample book](docs/iqra.png)
+![Iqra library with PDF import and four illustrated sample books](docs/iqra.png)
 
 - **Convert** selectable text, scanned pages, and illustrated books. Automatic mode reflows text and preserves difficult layouts as images.
 - **Review** the chapter list, compare pages, and correct text in the browser. Try the paper, sepia, and night themes.
@@ -52,9 +52,20 @@ Without EPUBCheck installed, exports receive structural checks only; the report 
 
 ## Make a book
 
-1. Drop a PDF into the library, or try *The Moonlight Post Office*, an original short story about a squirrel delivering a letter to the moon.
+1. Drop a PDF into the library or choose one of the four illustrated stories under **Samples**. **Try a sample book** starts with *The Moonlight Post Office*, a story about a squirrel delivering a letter to the moon.
 2. Wait for Iqra to extract the content and prepare both ebook formats. Read a few pages in the preview; title, author, chapters, and ordinary page cleanup are handled automatically.
 3. Open **Export book** to choose EPUB, KEPUB, or both formats. The **Download KEPUB** shortcut downloads the KEPUB file directly. Editing remains optional; changed content can be saved and exported again.
+
+## Browse your library
+
+- Search by title, author or filename. Sort by date, title or author, and switch between covers and a list.
+- Tap a heart to save a book to **Favorites**. When at least two books in view are ready, **Surprise me** picks one. Choose **Pick another** to try a different book.
+- Open a book to return to your reading position. Use the three dots beside it to download available files or delete the local project.
+- Open **Samples** to try a story. Iqra creates a local copy the first time you open it. Choosing it again reopens that copy with your saved edits.
+
+The moon button switches the welcome illustration between daylight and moonlight. This browser remembers that choice, your favorites, sort order and view.
+
+## Read and export
 
 ![An original page from The Moonlight Post Office beside the paginated e-reader preview](docs/reader.png)
 
@@ -148,11 +159,11 @@ Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and
 
 **Working on Iqra with an AI assistant?** Start with the [AI project guide](docs/AI_CONTEXT.md). It covers the conversion pipeline, decisions to preserve, common failure cases and how to test in a separate library. The [API and document contract](CONTRACT.md) defines the data shared by the backend and reader.
 
-The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the 55 contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include paper, sepia, and night reading themes, text, controls, and focus indicators.
+The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include both library skies, the paper, sepia and night reading themes, text, controls and focus indicators.
 
 The [اقرأ logo](frontend/public/iqra-wordmark.svg) uses outlined [Amiri Bold](https://github.com/aliftype/amiri) lettering with custom spacing for the vowel marks. The footer, reader frame, and browser icon use a simpler version for small sizes. The artwork works offline without a font download. To regenerate the SVGs and inline paths, run `.venv/bin/python scripts/build_wordmark.py /path/to/Amiri-Bold.ttf`. The [Amiri license](frontend/public/licenses/amiri-OFL.txt) ships with the app.
 
-The sample book waves once when it comes into view. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to turn off these effects and interface transitions. The [motion styles](frontend/src/motion.css) apply only to the app and have no effect on exported ebooks.
+The illustrated book waves once when the library opens. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to turn off these effects and interface transitions. The [motion styles](frontend/src/motion.css) apply only to the app and have no effect on exported ebooks.
 
 Run the backend and frontend separately for development:
 
@@ -173,7 +184,7 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs tests
 npm --prefix frontend run build
 ```
 
-With Iqra running, use `npm --prefix frontend run test:browser` for browser checks. The tests use Google Chrome on macOS when available. Otherwise install Chromium with `cd frontend && npx playwright install chromium`. The browser tests create temporary projects in the running library and write screenshots to `test-results/`.
+Use [a separate temporary library](docs/AI_CONTEXT.md#browser-tests-in-a-separate-library) for browser checks. The tests create temporary projects on the server they target and write screenshots to `test-results/`. They use Google Chrome on macOS when available. Otherwise install Chromium with `cd frontend && npx playwright install chromium`.
 
 The tests cover text and image retention, running headers, selected page ranges, real raster OCR, image fallbacks, layout-preserving export, protected-PDF rejection, metadata/navigation, escaped edits, missing image failures, EPUBCheck conformance, and actual KEPUB transformation with text preservation. OCR, KEPUB, and EPUBCheck tests explicitly skip when the relevant local tools are absent.
 

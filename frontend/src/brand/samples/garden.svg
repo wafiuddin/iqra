@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#173f40"/>
+  <path d="M0 300Q98 235 176 275T400 272V580H0Z" fill="#23605b"/>
+  <circle cx="206" cy="364" r="113" fill="#f4ca8f"/>
+  <circle cx="206" cy="364" r="94" fill="#fee3b7"/>
+  <path d="M0 427Q131 362 216 425T400 384V600H0Z" fill="#123638"/>
+  <g font-family="serif" fill="#ffe4ac" font-weight="bold" text-anchor="middle"><text text-anchor="middle" font-weight="bold" x="200" y="65" font-size="27" letter-spacing="4">THE</text><text text-anchor="middle" font-weight="bold" x="200" y="131" font-size="62">Midnight</text><text text-anchor="middle" font-weight="bold" x="200" y="195" font-size="68">Garden</text></g>
+  <g fill="none" stroke="#9bb978" stroke-width="5" stroke-linecap="round">
+    <path d="M110 542Q82 416 29 321M43 505Q49 383 13 229M324 532Q320 432 381 231M292 554Q398 378 390 364"/>
+  </g>
+  <path d="M0 38Q43 43 55 98Q24 99 0 77ZM87 81Q78 40 32 35Q45 67 87 81ZM123 48Q101 22 70 18Q75 48 123 48ZM400 31Q344 44 343 95Q395 84 400 64ZM307 73Q301 30 351 18Q352 50 307 73Z" fill="#649672"/>
+  <path fill="#0f3034" d="M174 374Q157 360 164 329L167 285L196 309Q215 303 230 309L256 286L260 343Q262 368 239 380Q258 397 263 475H156Q149 432 179 374Z"/>
+  <path d="M221 465Q123 508 121 429C119 392 83 414 98 437" fill="none" stroke="#0f3034" stroke-width="21" stroke-linecap="round"/>
+  <g fill="#ffce70"><ellipse cx="190" cy="341" rx="7" ry="10"/><ellipse cx="233" cy="341" rx="7" ry="10"/></g>
+  <path d="M191 336v10M234 336v10" stroke="#0b3430" stroke-width="4" stroke-linecap="round"/>
+  <path d="M206 354h11l-6 6zM174 301l12 11-12 4ZM239 312l12-11 1 17Z" fill="#f7ac8b"/>
+  <path d="M185 353l-38-4m38 10-36 7m90-13 38-4m-38 10 36 7" stroke="#092f32" stroke-width="3"/>
+  <path fill="#659c7a" d="M55 472Q18 406 2 430Q0 487 55 493Q15 474 0 507V555l115-27Q87 479 55 472ZM47 414Q36 366 74 341Q86 384 47 414ZM80 445Q72 412 101 384Q113 422 80 445ZM55 443Q32 398 8 389Q0 433 55 443ZM103 507Q117 456 157 478Q151 515 103 507ZM291 492Q331 432 311 412Q272 424 291 492ZM341 467Q338 398 396 392Q410 450 341 467ZM353 358Q313 331 337 296Q360 308 353 358ZM371 330Q374 282 400 289V315Z"/>
+  <path fill="#adc171" d="M34 308Q15 280 55 254Q64 293 34 308ZM95 510Q56 504 58 459Q102 474 95 510ZM318 431Q265 416 273 368Q311 375 318 431ZM326 500Q365 457 400 480Q377 532 326 500ZM242 514Q241 461 286 463Q280 502 242 514ZM203 535Q163 526 169 490Q200 487 203 535Z"/>
+  <g fill="#f49888">
+    <path d="M10 315Q-2 296 19 303Q32 277 42 304Q71 288 61 316Q86 339 56 338Q39 362 28 341Q6 356 9 332Q-9 337 10 315ZM355 249Q331 218 358 220Q361 194 375 215Q401 206 391 230Q409 245 387 254Q378 273 367 256Z"/>
+    <path d="M132 475Q109 439 143 450Q164 422 174 453Q211 453 179 480Q183 505 153 491Q125 510 132 475ZM292 361Q270 349 280 332Q290 298 309 324Q351 314 333 344Q356 360 322 367Q320 393 304 369Q281 384 292 361Z"/>
+  </g>
+  <g fill="#fac15d"><circle cx="34" cy="323" r="10"/><circle cx="371" cy="238" r="9"/><circle cx="154" cy="473" r="11"/><circle cx="309" cy="347" r="11"/><circle cx="81" cy="266" r="5"/><circle cx="294" cy="226" r="4"/><circle cx="119" cy="234" r="4"/><circle cx="51" cy="178" r="4"/><circle cx="347" cy="172" r="4"/><path d="M147 196l4 18 14 4-14 4-4 18-4-18-14-4 14-4zM315 245l4 16 14 4-14 4-4 16-4-16-14-4 14-4z"/></g>
+  <text text-anchor="middle" font-weight="bold" x="200" y="570" font-size="16" font-family="sans-serif" letter-spacing="4" fill="#ffe2ab">IQRA STUDIO</text>
+</svg>

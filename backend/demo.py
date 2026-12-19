@@ -1,11 +1,9 @@
-"""Generate an original book sample without fetching copyrighted content."""
+"""Generate original sample books from local stories and shelf artwork."""
 from __future__ import annotations
 
-from pathlib import Path
 import io
-
-import pymupdf
-from PIL import Image, ImageDraw
+from pathlib import Path
+from typing import NamedTuple
 
 
 CHAPTERS = [
@@ -30,38 +28,124 @@ CHAPTERS = [
 ]
 
 
-def create_demo_pdf(path: str | Path) -> None:
+class Sample(NamedTuple):
+    title: str
+    description: str
+    chapters: list[tuple[str, list[str]]]
+
+
+SAMPLES = {
+    'moon': Sample(
+        'The Moonlight Post Office',
+        'An original short story about a squirrel, a lost letter, and emergency biscuits.',
+        CHAPTERS,
+    ),
+    'tide': Sample(
+        'The Pocket Ocean',
+        'A tiny boat in Lina’s pocket needs a lighthouse to guide it home.',
+        [
+            ('Salt in the seams', [
+                'The first time Lina heard a gull in the pocket of her raincoat, she shook out the crumbs. The second time, she put in a hand. A wave ran up her sleeve.',
+                'She was halfway up the spiral stairs of the lighthouse. She sat down on step forty-three and held the pocket open. There, between a bus ticket and a very damp mint, a little red sail bobbed on a blue sea.',
+                'A woman in a striped jersey stood in the stern of a boat the size of a walnut. She cupped her hands around her mouth. Lina bent so close that a flying fish brushed the tip of her nose.',
+                '"Have you seen our light?" the woman called. "We have the whole island choir on board, and the fog has swallowed the harbour."',
+            ]),
+            ('A spoonful of light', [
+                'Lina counted eleven singers huddled under the sail. One of them was playing a large brass instrument very quietly into his hat.',
+                '"What does your light look like?" she asked. The captain tapped the rail twice, waited, then tapped once more. "Two quick flashes and a long one. Just like that."',
+                'At the top of the stairs, Mum was polishing the great glass lens. Lina tried holding her pocket up to the lamp. The whole sea turned white. Eleven small voices yelled, "Too bright!"',
+                'On the windowsill lay the spoon Mum used to stir her tea. Lina wiped it on her knee. A speck of light danced on the ceiling. She tilted the spoon until the speck slipped into her pocket.',
+            ]),
+            ('The island choir', [
+                'Two quick flashes. One long one. Lina did it again. On the third try a tiny light answered, deep in the seam where the lining met the coat.',
+                'The boat turned. Out of the fog came a stone pier, a row of yellow houses and a lighthouse with a little red door. A man in slippers was hurrying up the path with a box of matches.',
+                'When the last singer stepped ashore, the captain raised her hand. Eleven voices sang a song so lovely that Mum came down from the ladder to listen. Even the man with the brass instrument took off his hat.',
+                'The next morning Lina found a small silver coin in her pocket. On one side was a lighthouse. On the other, in letters she needed a magnifying glass to read, were the words ADMIT TWO.',
+            ]),
+        ],
+    ),
+    'garden': Sample(
+        'The Midnight Garden',
+        'At midnight, a cat takes Sami to hear the flowers sing.',
+        [
+            ('Three knocks', [
+                'Sami knew three things about the cat next door. Her name was Toast. She could open the kitchen window from either side. And at one minute to midnight, she knocked.',
+                'Tap. Tap. Tap. Sami lifted the latch. Toast dropped a white jasmine flower on his slipper, hopped down into the garden and looked back at him. She had dressed for the occasion. A blue ribbon held her whiskers out of her eyes.',
+                'He followed her past the sleeping hens to the old greenhouse. Someone had set out a row of empty flowerpots, upside down. Toast sat on one. Sami sat on the biggest.',
+                'The clock in the hall began to strike twelve. On the last stroke, every bud in the greenhouse opened its mouth.',
+            ]),
+            ('Room for a low note', [
+                'The jasmine sang first, in little silver squeaks that tickled his ears. The moonflowers answered in long, smooth notes. A row of snapdragons supplied the snaps.',
+                'Toast lifted her tail. The whole greenhouse fell quiet. She pointed with the tip of it at a bare patch of earth between two ferns.',
+                'Sami knew what had stood there. That afternoon he and his aunt had carried a great clay pot of lilies out to the porch. They had needed a wheelbarrow, a plank and quite a lot of lemonade.',
+                'From the porch came a low, lonely hum. Toast flicked her tail again. The jasmine tried to sing the low part. It sounded like a kettle asking to be taken off the stove.',
+            ]),
+            ('Seats on the porch', [
+                'Sami looked at the empty flowerpots. Then he picked up his seat and carried it outside. Toast followed, walking backwards to keep an eye on the singers.',
+                'He propped open both greenhouse doors. On the porch he turned the lilies to face the garden. A little breeze came through, smelling of warm bricks and mint.',
+                'Toast gave the downbeat. The low notes rolled across the lawn. The high ones came skipping back. This time Sami could hear where his own part went. He whistled it through the gap left by his missing tooth.',
+                'At breakfast his aunt asked why all the flowerpots were upside down on the porch. Sami was still thinking of an answer when a hen arrived, climbed onto the front one and settled in for the show.',
+            ]),
+        ],
+    ),
+    'cloud': Sample(
+        'A Map of the Clouds',
+        'Nora and her grandfather chase a missing mountain by balloon.',
+        [
+            ('A pencil on a string', [
+                'On her first day as an assistant mapmaker, Nora was given a pencil, a ball of string and a red balloon the size of a house.',
+                '"Tie the string to the pencil," said Grandpa. "If you drop it, we have to go all the way down to get it." He showed her a little dent in the basket where he had once tried to catch an ink bottle.',
+                'Their first job was to check a map Grandpa had drawn as a boy. It showed the village, the river and a row of four mountains. The last one had a long crooked nose. Under it he had written, in very careful letters, Uncle Bert.',
+                'Nora leaned out of the basket. She counted the mountains twice. There were only three.',
+            ]),
+            ('Over the pass', [
+                'They floated over the pass and looked behind the three mountains. There was a lake, a goat and a second goat standing on a picnic table. No Uncle Bert.',
+                '"Where were you when you drew this?" Nora asked. Grandpa pointed down at the bakery. "On the flour bin. Every morning I sat there while my father made the first batch of rolls."',
+                'They landed in the meadow and bought two warm rolls. From the bakery window Nora could see the same three peaks. Then, just as she took a bite, a long crooked nose rose above the trees.',
+                'Grandpa left his change on the counter. Nora took the rolls. They ran for the balloon.',
+            ]),
+            ('Breakfast weather', [
+                'By the time they caught up, Uncle Bert was halfway across the lake. A flock of swifts flew straight through his chin. He was a mountain of cloud.',
+                'From above, Nora could see more clouds rising out of the warm valley. The wind squeezed each one through a gap in the ridge. Out came another nose, another chin, another Uncle Bert.',
+                '"How do you put that on a map?" Grandpa asked. Nora turned over the paper. On the back she drew the gap, the wind and a whole family of floating mountains. Below them she wrote, Best seen at breakfast.',
+                'Grandpa borrowed her pencil to add the bakery. It slipped through his fingers. For a moment they watched it fall. Then Nora felt a tug on her string.',
+            ]),
+        ],
+    ),
+}
+
+
+def create_demo_pdf(path: str | Path, sample: str = 'moon') -> None:
+    # Only the worker renders pages. The server needs just the catalogue.
+    import pymupdf
+    from PIL import Image, ImageDraw
+
+    story = SAMPLES[sample]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     doc = pymupdf.open()
     cover = doc.new_page(width=432, height=648)
-    cream, ink, lavender = (0.98, 0.96, 0.91), (0.22, 0.18, 0.32), (0.87, 0.83, 0.96)
-    cover.draw_rect(cover.rect, color=None, fill=cream)
-    cover.draw_circle((216, 346), 109, color=None, fill=lavender)
-    cover.draw_circle((233, 326), 68, color=None, fill=(1, 0.86, 0.48))
-    cover.draw_circle((260, 305), 57, color=None, fill=lavender)
-    for x, y in [(122, 277), (316, 369), (164, 405), (300, 240)]:
-        cover.draw_line((x - 5, y), (x + 5, y), color=ink, width=1.5)
-        cover.draw_line((x, y - 5), (x, y + 5), color=ink, width=1.5)
-    cover.draw_rect(pymupdf.Rect(171, 351, 257, 408), color=ink, fill=cream, width=1.5)
-    cover.draw_polyline([(171, 351), (214, 381), (257, 351)], color=ink, width=1.5)
-    cover.insert_textbox(pymupdf.Rect(25, 79, 407, 126), 'THE MOONLIGHT', fontsize=27, fontname='hebo', align=1, color=ink)
-    cover.insert_textbox(pymupdf.Rect(25, 121, 407, 184), 'POST OFFICE', fontsize=37, fontname='tiro', align=1, color=ink)
-    cover.insert_textbox(pymupdf.Rect(40, 480, 392, 530), 'One small squirrel. One very long delivery.', fontsize=13, fontname='tiit', align=1, color=ink)
-    cover.insert_textbox(pymupdf.Rect(40, 561, 392, 600), 'IQRA STUDIO', fontsize=11, fontname='hebo', align=1, color=ink)
+    artwork = Path(__file__).resolve().parents[1] / 'frontend' / 'src' / 'brand' / 'samples' / f'{sample}.svg'
+    with pymupdf.open(artwork) as svg:
+        scale = 1800 / svg[0].rect.height
+        cover.insert_image(cover.rect, pixmap=svg[0].get_pixmap(matrix=pymupdf.Matrix(scale, scale)))
+    # Give the illustrated front page a searchable text layer for PDF readers.
+    cover.insert_textbox(pymupdf.Rect(25, 75, 407, 180), story.title, fontsize=25, fontname='tiro', align=1, render_mode=3)
+    cover.insert_textbox(pymupdf.Rect(35, 461, 397, 550), story.description.replace('’', "'"), fontsize=13, fontname='tiit', align=1, render_mode=3)
+    cover.insert_textbox(pymupdf.Rect(35, 556, 397, 600), 'Iqra Studio', fontsize=11, fontname='hebo', align=1, render_mode=3)
     toc = []
-    for number, (title, paragraphs) in enumerate(CHAPTERS, 1):
+    for number, (title, paragraphs) in enumerate(story.chapters, 1):
         page = doc.new_page(width=432, height=648)
         toc.append([1, title, page.number + 1])
-        page.insert_text((50, 34), 'THE MOONLIGHT POST OFFICE', fontsize=8, color=(0.5, 0.5, 0.5))
+        page.insert_text((50, 34), story.title.upper(), fontsize=8, color=(0.5, 0.5, 0.5))
         page.insert_text((50, 87), 'CHAPTER ' + str(number), fontsize=9, fontname='helv', color=(0.5, 0.4, 0.25))
         page.insert_textbox(pymupdf.Rect(50, 103, 382, 150), title, fontsize=24, fontname='tiro')
         y = 170
-        for index, paragraph in enumerate(paragraphs):
+        for paragraph in paragraphs:
             if y > 480:
                 page.insert_text((211, 616), str(page.number), fontsize=9)
                 page = doc.new_page(width=432, height=648)
-                page.insert_text((50, 34), 'THE MOONLIGHT POST OFFICE', fontsize=8, color=(0.5, 0.5, 0.5))
+                page.insert_text((50, 34), story.title.upper(), fontsize=8, color=(0.5, 0.5, 0.5))
                 y = 75
             rect = pymupdf.Rect(50, y, 382, y + 160)
             remaining = page.insert_textbox(rect, paragraph, fontsize=11.5, fontname='tiro', lineheight=1.45)
@@ -69,7 +153,7 @@ def create_demo_pdf(path: str | Path) -> None:
                 raise RuntimeError('Demo paragraph did not fit')
             y += 160 - remaining + 18
         page.insert_text((211, 616), str(page.number), fontsize=9)
-        if number == 2:
+        if sample == 'moon' and number == 2:
             picture = Image.new('RGB', (840, 360), '#e9e1f5')
             draw = ImageDraw.Draw(picture)
             draw.ellipse((550, 35, 665, 150), fill='#f5cf77')
@@ -85,11 +169,11 @@ def create_demo_pdf(path: str | Path) -> None:
             image_bytes = io.BytesIO()
             picture.save(image_bytes, format='PNG')
             page = doc.new_page(width=432, height=648)
-            page.insert_text((50, 34), 'THE MOONLIGHT POST OFFICE', fontsize=8, color=(0.5, 0.5, 0.5))
+            page.insert_text((50, 34), story.title.upper(), fontsize=8, color=(0.5, 0.5, 0.5))
             page.insert_image(pymupdf.Rect(50, 180, 382, 322), stream=image_bytes.getvalue())
             page.insert_textbox(pymupdf.Rect(50, 342, 382, 390), 'Every lit window was reading a different story.', fontsize=11, fontname='tiit', align=1)
             page.insert_text((211, 616), str(page.number), fontsize=9)
-    doc.set_metadata({'title': 'The Moonlight Post Office', 'author': 'Iqra Studio', 'subject': 'An original short story about a squirrel, a lost letter, and emergency biscuits.', 'keywords': 'sample,fiction,playful'})
+    doc.set_metadata({'title': story.title, 'author': 'Iqra Studio', 'subject': story.description, 'keywords': 'sample,fiction,playful'})
     doc.set_toc(toc)
     doc.save(path, garbage=4, deflate=True)
     doc.close()

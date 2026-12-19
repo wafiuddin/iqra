@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#202d59"/>
+  <path fill="#303f75" d="M0 264Q60 217 124 291T253 297T400 247V600H0Z"/>
+  <path fill="#47538b" d="M0 319Q34 249 66 319Q139 296 157 354Q240 278 303 335Q359 270 400 299V600H0Z"/>
+  <path fill="#a2a4cc" d="M0 394Q79 341 166 396T303 395T400 359V600H0Z"/>
+  <path fill="#fcca73" d="M208 194A81 81 0 1 0 280 314A72 72 0 0 1 208 194Z"/>
+  <circle cx="171" cy="271" r="4" fill="#392d56"/>
+  <path d="M168 256q5-4 10 0m-3 30q8 12 22 4" fill="none" stroke="#392d56" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="162" cy="285" r="7" fill="#f79d6f"/>
+  <g fill="#ffeaca">
+    <path d="M45 47l3 14 13 3-13 3-3 14-3-14-13-3 13-3zM357 47l3 14 13 3-13 3-3 14-3-14-13-3 13-3zM82 194l3 15 12 3-12 3-3 15-3-15-12-3 12-3zM329 239l3 17 16 3-16 3-3 17-3-17-16-3 16-3zM112 312l2 10 10 2-10 2-2 10-2-10-10-2 10-2z"/>
+    <circle cx="115" cy="39" r="3"/><circle cx="309" cy="40" r="3"/><circle cx="37" cy="175" r="3"/><circle cx="362" cy="193" r="4"/><circle cx="114" cy="245" r="3"/><circle cx="54" cy="274" r="3"/><circle cx="236" cy="256" r="4"/><circle cx="293" cy="225" r="3"/>
+  </g>
+  <g text-anchor="middle" fill="#fff2ce" font-family="serif" font-weight="bold">
+    <text text-anchor="middle" font-weight="bold" x="200" y="60" font-size="25" letter-spacing="5">THE</text>
+    <text text-anchor="middle" font-weight="bold" x="200" y="111" font-size="61">Moonlight</text>
+    <text text-anchor="middle" font-weight="bold" x="200" y="164" font-size="59">Post Office</text>
+  </g>
+  <path d="M239 378Q320 355 310 310" fill="none" stroke="#fff0d9" stroke-linecap="round" stroke-width="3" stroke-dasharray="4 8"/>
+  <g transform="translate(267 258) rotate(19)"><rect width="55" height="35" rx="2" fill="#fff7de"/><path d="M1 1L27 21L54 1" fill="none" stroke="#c85b40" stroke-width="3"/><circle cx="27" cy="19" r="5" fill="#ea7756"/></g>
+  <path fill="#26335c" d="M0 379l18 4 12-38 17 61 27-13 12-26 16 24 56 31 106-62 30 44 37-62 19 42 31-36 19 40v212H0Z"/>
+  <path d="M0 477Q95 404 202 468Q318 413 400 469V600H0Z" fill="#151e40"/>
+  <g fill="#121e39"><path d="M282 430l31-25 28 25v40h-59zM8 440l25-33 30 33v40H8z"/></g>
+  <path d="M95 517V412L188 351L272 412V517Z" fill="#bd6147"/>
+  <path d="M95 447V411L188 354L272 411V447Z" fill="#ec9164"/>
+  <path d="M227 387V345H249V407Z" fill="#cc644d"/>
+  <path d="M67 427L187 339L292 425L279 434L187 365L78 438Z" fill="#1a2045"/>
+  <path d="M70 416L187 331L290 415" stroke="#fff0d9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <g fill="#ffd77a" stroke="#642e40" stroke-width="5"><path d="M163 519V465a22 22 0 0 1 44 0v54Z"/><circle cx="186" cy="406" r="17"/><path d="M113 451h31v38h-31zM225 451h31v38h-31z"/></g>
+  <path d="M128 452v37m-15-19h31m96-18v37m-15-19h31m-70-80v32m-16-16h32" fill="none" stroke="#8c493b" stroke-width="3"/>
+  <path d="M0 528Q80 489 175 521Q296 468 400 498V600H0Z" fill="#121c39"/>
+  <path d="M178 518Q191 531 129 543H213Q255 531 199 518Z" fill="#f2ac60"/>
+  <text text-anchor="middle" font-weight="bold" x="200" y="573" font-size="16" font-family="sans-serif" letter-spacing="4" fill="#ffe7ae">IQRA STUDIO</text>
+</svg>

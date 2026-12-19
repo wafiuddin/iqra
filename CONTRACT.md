@@ -4,7 +4,7 @@ Local Python FastAPI backend, React + TypeScript + Vite frontend. Private disk s
 
 ## Document JSON
 
-Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?}`.
+Book: `{id, filename, status, stage, progress, created_at, updated_at, metadata, settings, stats, warnings, chapters, exports, validation, error?, metadata_detection?, metadata_edited?, cover?, sample?}`.
 status: `queued | processing | ready | exporting | error`.
 metadata: `{title, author, language, description}`.
 settings defaults: `{mode:'auto', remove_headers:true, dehyphenate:true, detect_chapters:true, include_images:true, ocr:'auto', ocr_language:'auto', start_page:1, end_page:null, cover_page:1, paragraph_spacing:'indented', font_family:'serif', alignment:'justify', line_height:1.55}`.
@@ -38,7 +38,7 @@ Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.
 - GET /api/health => `{status:'ok', app:'Iqra', kepubify:bool, ocr:bool, ocr_languages:string[], ocr_auto_languages:string[], epubcheck:bool}`
 - GET /api/books => Book[] (chapters omitted for list)
 - POST /api/books multipart `file` PDF, optional `settings` JSON => Book (202), extraction and automatic export start
-- POST /api/demo => Book (202), generated original sample PDF; extraction and automatic export start
+- POST /api/demo => Book (202). The optional query parameter `sample` accepts `moon` (default), `tide`, `cloud` or `garden`. Each request creates a new original PDF and starts extraction and automatic export. Unknown values return 422 without creating a project.
 - GET /api/books/{id} => full Book; poll while queued/processing/exporting
 - PUT /api/books/{id} JSON `{metadata?,settings?,chapters?}` => Book, saves edits; invalidates exports
 - POST /api/books/{id}/reprocess JSON `{settings: {...}}` => Book (202); replaces extracted chapters, retains edited metadata and custom cover, regenerates downloads automatically
@@ -53,6 +53,12 @@ Imports, demo creation, and reprocessing transition through extraction to `expor
 Errors use `{detail:string}`. PDF upload limit 100 MiB. Frontend /api proxy to localhost:8787. Production FastAPI serves frontend/dist. Bind loopback only.
 
 Iqra uses an Arabic-only اقرأ SVG logo, serif headings, and responsive layouts with ivory, mist blue, deep blue, and apricot. Use “e-reader” in device instructions and label downloads by format (EPUB or KEPUB).
+
+## Library
+
+Generated projects include `Book.sample` in both the list and detail responses. The library reopens a matching project unless its status is `error`. It never infers sample identity from a filename or title. Uploaded PDFs and older projects can omit this field.
+
+The browser stores favorites by book ID and remembers the view, order and welcome illustration in `iqra-favorites`, `iqra-shelf-view`, `iqra-shelf-sort` and `iqra-night-sky` in local storage. These preferences do not modify book files or exports.
 
 ## Metadata and cover discovery additions
 

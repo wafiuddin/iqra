@@ -38,7 +38,7 @@
   "scope": "Computed from current CSS tokens. Checks opaque text, controls, and focus colors on all defined surfaces. Decorative separators, shadows, artwork, and disabled controls are excluded. Browser checks verify representative composed UI states separately.",
   "design": {
     "distribution": "60% warm ivory canvas, 30% mist-blue panels, 10% deep-blue and apricot emphasis; an intended visual balance, not a measured pixel ratio.",
-    "branding": "Outlined Arabic SVG: 118×88 desktop, 72×56 at widths up to 1000px; 37×30 on the reader bezel.",
+    "branding": "The outlined Arabic SVG measures 68×58 or 55×50 in the library, 118×88 or 72×56 in the studio and 37×30 on the reader bezel.",
     "browserReview": [
       "Library and studio at 1440px and 390px",
       "Arabic wordmark fits without clipping or a Latin companion label",
@@ -414,6 +414,94 @@
       "ratio": 10.219,
       "minimum": 4.5,
       "purpose": "Reader branding",
+      "passes": true
+    },
+    {
+      "foreground": "ink",
+      "background": "day-sky",
+      "ratio": 9.447,
+      "minimum": 4.5,
+      "purpose": "Library welcome text",
+      "passes": true
+    },
+    {
+      "foreground": "muted",
+      "background": "day-sky",
+      "ratio": 5.758,
+      "minimum": 4.5,
+      "purpose": "Library welcome text",
+      "passes": true
+    },
+    {
+      "foreground": "primary",
+      "background": "day-sky",
+      "ratio": 7.092,
+      "minimum": 4.5,
+      "purpose": "Library welcome text",
+      "passes": true
+    },
+    {
+      "foreground": "heading",
+      "background": "night-sky",
+      "ratio": 10.049,
+      "minimum": 4.5,
+      "purpose": "Moonlit library text",
+      "passes": true
+    },
+    {
+      "foreground": "sky-copy",
+      "background": "night-sky",
+      "ratio": 9.035,
+      "minimum": 4.5,
+      "purpose": "Moonlit library text",
+      "passes": true
+    },
+    {
+      "foreground": "emphasis",
+      "background": "night-sky",
+      "ratio": 8.076,
+      "minimum": 4.5,
+      "purpose": "Moonlit library text",
+      "passes": true
+    },
+    {
+      "foreground": "button-text",
+      "background": "button-face",
+      "ratio": 8.441,
+      "minimum": 4.5,
+      "purpose": "Moonlit import button",
+      "passes": true
+    },
+    {
+      "foreground": "heart",
+      "background": "canvas",
+      "ratio": 5.318,
+      "minimum": 3,
+      "purpose": "Favorite icon",
+      "passes": true
+    },
+    {
+      "foreground": "ready",
+      "background": "canvas",
+      "ratio": 6.687,
+      "minimum": 4.5,
+      "purpose": "Book status",
+      "passes": true
+    },
+    {
+      "foreground": "heart",
+      "background": "surface",
+      "ratio": 5.552,
+      "minimum": 3,
+      "purpose": "Favorite icon",
+      "passes": true
+    },
+    {
+      "foreground": "ready",
+      "background": "surface",
+      "ratio": 6.981,
+      "minimum": 4.5,
+      "purpose": "Book status",
       "passes": true
     },
     {

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#98d6d4"/>
+  <circle cx="132" cy="313" r="84" fill="#f99662"/>
+  <path d="M0 223h110q-12-15-39-13q-21-28-47-3q-18-8-24 1ZM400 185H286q13-17 37-13q26-38 52-4q14-8 25-4ZM400 283H278q18-14 41-11q32-44 61-8l20-1Z" fill="#fef0d7"/>
+  <g text-anchor="middle" fill="#163e50" font-family="serif" font-weight="bold"><text text-anchor="middle" font-weight="bold" x="200" y="52" font-size="25" letter-spacing="6">THE</text><text text-anchor="middle" font-weight="bold" x="200" y="116" font-size="73">Pocket</text><text text-anchor="middle" font-weight="bold" x="200" y="178" font-size="74">Ocean</text></g>
+  <g stroke="#163e50" stroke-linecap="round" stroke-width="4" fill="none"><path d="M46 88q12 0 19 10q3-12 17-18M328 49q11 0 16 8q4-10 15-12M189 240q12-3 18 5q2-10 13-14M158 264q10-3 15 3q2-7 9-10"/></g>
+  <path d="M283 228L0 252V151Z" fill="#fff7ce" opacity=".4"/>
+  <path d="M0 360h400v240H0z" fill="#348495"/>
+  <path d="M0 361H230M33 380h38m32-9h107m-48 19h46" fill="none" stroke="#ffe4be" stroke-width="5" stroke-linecap="round"/>
+  <path fill="#ffefd3" d="M254 381L272 237h31l21 144Z"/>
+  <path fill="#df5640" d="M269 250h36l4 30h-44zM260 309h54l4 29h-62z"/>
+  <path fill="#133f50" d="M261 231h54v9h-54zM267 211l20-17 22 17zM276 230v-19h25v19zM279 380v-20a8 8 0 0 1 16 0v20z"/>
+  <path fill="#ffe589" d="M280 214h16v14h-16z"/>
+  <path d="M287 201V179" fill="none" stroke="#133f50" stroke-width="4"/>
+  <path d="M287 180l-24 4 24 8Z" fill="#dc5140"/>
+  <path d="M189 412l30-28 38-14 42 1 30-21 37 3 34-42v128Z" fill="#18485a"/>
+  <path d="M0 425Q58 358 165 405T400 388V600H0Z" fill="#197789"/>
+  <path d="M0 461Q78 376 173 441T400 402V600H0Z" fill="#0c5b71"/>
+  <path d="M-10 462Q78 376 173 441T410 402" fill="none" stroke="#96ded1" stroke-width="8"/>
+  <g transform="translate(115 438) rotate(-10)"><path d="M-52 0H47L23 24H-34Z" fill="#ef7b4c"/><path d="M0 0V-94" stroke="#103548" stroke-width="4"/><path d="M5-86L43-10H5ZM-5-70L-42-10H-5Z" fill="#fff2ce"/><path d="M0-94l-23 4 23 8z" fill="#e4533f"/></g>
+  <path d="M0 456C82 394 151 532 258 457Q320 415 400 465V600H0Z" fill="#12445c"/>
+  <path d="M0 456C82 394 151 532 258 457Q320 415 400 465M45 475Q86 471 114 492M260 492Q321 448 365 475M332 515q21-13 44-4M107 515q15 12 40 12M60 397h16" stroke-width="6" stroke="#8dd7cb" stroke-linecap="round" fill="none"/>
+  <text text-anchor="middle" font-weight="bold" x="200" y="565" font-size="16" font-family="sans-serif" letter-spacing="4" fill="#fff5cd">IQRA STUDIO</text>
+</svg>

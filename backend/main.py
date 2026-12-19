@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend import covers
+from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
                              book_dir, epubcheck_paths, now, ocr_languages, read_book,
@@ -289,12 +290,16 @@ async def upload(file: UploadFile = File(...), settings: str = Form("{}")):
 
 
 @app.post("/api/demo", status_code=202)
-def demo():
+def demo(sample: str = "moon"):
+    if sample not in SAMPLES:
+        raise HTTPException(422, "Choose a sample from the library.")
     # Generate the fixture in its own process, just like other MuPDF work.
-    book = new_book("The Moonlight Post Office.pdf", Settings().model_dump())
+    book = new_book(SAMPLES[sample].title + ".pdf", Settings().model_dump())
+    book["sample"] = sample
     directory = book_dir(book["id"])
     try:
-        subprocess.run([sys.executable, "-c", "from backend.demo import create_demo_pdf; import sys; create_demo_pdf(sys.argv[1])", str(directory / "source.pdf")], cwd=str(ROOT), check=True, timeout=30, capture_output=True)
+        subprocess.run([sys.executable, "-c", "from backend.demo import create_demo_pdf; import sys; create_demo_pdf(*sys.argv[1:])",
+                        str(directory / "source.pdf"), sample], cwd=str(ROOT), check=True, timeout=30, capture_output=True)
     except (subprocess.SubprocessError, OSError):
         shutil.rmtree(directory, ignore_errors=True)
         raise HTTPException(500, "Could not create the sample book.")
