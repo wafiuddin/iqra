@@ -38,6 +38,12 @@ An e-reader can show the wrong author in its library even when every chapter is 
 
 Page turns follow the manual setting first. Automatic mode uses the PDF's reading direction when available, then the book language. A Jawi book can still turn left to right. An English comic can turn right to left. Iqra checks this independently of the text direction.
 
+## Inline emphasis
+
+The [style comparison](../backend/inline_styles.py) checks which characters carry bold, italic and superscript markup. Moving bold to a later occurrence of the same word changes its meaning. So can losing a raised reference number. The comparison covers headings, prose, quotations, lists, printed contents and index entries, notes and captions.
+
+KEPUB may split one italic passage into several reading positions. Matching ranges still pass, including adjacent runs with the same style. The check ignores layout whitespace and generated note-return arrows. It uses plain text when edited words no longer match their saved formatting. The check does not predict how a reader's fonts will display emphasis.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -57,3 +63,5 @@ In the [source-position fixture](../tests/test_source_destinations.py), moving a
 The [chapter navigation fixture](../tests/test_chapter_navigation.py) uses a right-to-left atlas with a split river map and a separate cover taken from the final chapter. The three chapters begin on sheets 2, 3 and 5. Redirecting the second chapter to sheet 4 opens the wrong half of the spread. Ten altered files, including both versions of that redirect and changes to chapter titles, passed EPUBCheck without warnings. Iqra now rejects them. The tests also cover a matching opening cover, a custom cover, duplicate chapter names, shared source labels and downloads that agree with each other after the saved chapter was renamed.
 
 The [package tests](../tests/test_package_details.py) change the Jawi title, replace an editor role with an author role and remove a manual page-turn override. All six changes across EPUB and KEPUB passed EPUBCheck without warnings. The comparison now rejects each one. The controls cover older books without a language or author field, edited names and overrides in both directions.
+
+The [inline tests](../tests/test_inline_styles.py) start with a generated PDF containing two occurrences of “west”, three short italic sentences and a superscript. The saved italic passage becomes three KEPUB positions. Twelve altered files passed EPUBCheck without warnings, including a moved bold word and a full stop taken out of italics. Iqra now rejects all twelve. Fourteen more tests change saved formatting while leaving the files untouched.

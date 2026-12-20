@@ -22,6 +22,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 16 | [Recognize Malay and Indonesian credits and protect the package metadata](ROADMAP-16.md) | [Results](#iteration-16) | `git log -1 -- docs/ROADMAP-16.md` |
 | 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `git log -1 -- docs/ROADMAP-17.md` |
 | 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `git log -1 -- docs/ROADMAP-18.md` |
+| 19 | [Preserve the emphasis of each occurrence](ROADMAP-19.md) | [Results](#iteration-19) | `git log -1 -- docs/ROADMAP-19.md` |
 
 ## Iteration 1
 
@@ -289,3 +290,11 @@ A seven-spelling search fixture showed why a reader reviewing Arabic OCR needs t
 [Find in book](FIND.md#check-a-hamza-or-vowel) now offers **Match Arabic marks** for Arabic-script queries. All seven spellings matched the broad search. The focused search selected one with a final vowel and kept its original editor range beside an emoji. Canonically equivalent spellings and elongation behaved alike. The eight combined bilingual and search checks passed, including OCR review and a 320 px draft. Reopening the dialog reset the filter. The build passed all 66 color checks.
 
 An independent format probe found six ways that both downloads could lose styling or structure while every word still matched.
+
+## Iteration 19
+
+### Detect shifted emphasis
+
+A print line said *west* twice, with only the first occurrence bold. The [reader comparison](../tests/browser/printed-lines.spec.cjs) confirmed the two different weights, an italic passage spanning three sentences and the raised 1. Both original downloads passed. All 12 changed files passed EPUBCheck with zero warnings but failed the new [style check](EXPORT_CHECKS.md). Fourteen new tests detect changes to the saved runs. The focused set passed 28 tests and the wider set passed 176, including a 100-page book.
+
+A separate probe kept the words and emphasis intact while changing a heading level, quotation or paragraph direction.

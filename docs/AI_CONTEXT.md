@@ -340,3 +340,7 @@ Retain the [wrap checks](MIXED_PROSE.md) on top of native glyph verification. Do
 ## Exact Arabic mark comparisons
 
 Keep the default search broad. In [Find](FIND.md#check-a-hamza-or-vowel), optional marks matching preserves combining marks while treating canonical variants alike. Pass the same folding options to range mapping. Test the original selection, trailing vowel, emoji, OCR context and default reset with find-in-book and find-ocr browser tests.
+
+## Emphasis in exported files
+
+Keep style verification per occurrence using [inline style checks](../tests/test_inline_styles.py). KEPUB may split a sentence across several position spans. Retain nested emphasis and superscripts. Ignore stale runs when saved text no longer agrees. Compare the two occurrences of west in the printed-lines browser test.

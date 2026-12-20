@@ -9,7 +9,7 @@ from typing import NamedTuple, Optional
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
-from . import epub, reading_positions, spreads
+from . import epub, inline_styles, reading_positions, spreads
 
 
 class Mismatch(ValueError):
@@ -104,25 +104,26 @@ def _expected(blocks, heading, targets):
     counts = Counter(key for b in blocks for key, _ in _references(b))
     paired = {b["id"] for b in blocks if b["type"] == "footnote" and counts[b["id"]] == 1}
     if heading is not None:
-        yield "heading", _saved(heading)
+        yield "heading", (_saved(heading), [])
     for block in blocks:
         kind = block["type"]
         value = _saved(block.get("text", ""))
+        styles = inline_styles.saved(block, _saved)
         if kind == "image":
             yield "image", "images/" + block["src"]
             yield "description", _saved(block.get("alt") or "")
             if value:
-                yield "caption", value
+                yield "caption", (value, styles)
         elif kind == "toc-entry":
             href = targets.get(block.get("target_page"))
-            yield "contents", (value, _saved(block.get("page_label") or ""), [href] if href else [])
+            yield "contents", (value, _saved(block.get("page_label") or ""), [href] if href else [], styles)
         elif kind in ("heading", "list-item", "index-entry"):
-            yield kind, value
+            yield kind, (value, styles)
         else:
             if kind == "footnote":
                 key = block["id"]
                 yield "return", (key, [f"#ref-{key}"]) if key in paired else (None, [])
-            yield "text", value
+            yield "text", (value, styles)
         for key, marker in _references(block):
             if key in paired:
                 yield "reference", (f"ref-{key}", f"#{key}", "noteref", marker)
@@ -196,8 +197,7 @@ def _check_navigation(archive, package, manifest, order, documents, title):
 
 
 def _actual(root):
-    # Read leaf blocks once. Inline styling and KEPUB position spans are
-    # transparent, but joining across two paragraphs must still fail.
+    # Compare each block independently so styles cannot move across paragraphs.
     handled = set()
     role = "{" + epub.EPUB + "}type"
     for element in root.find("{*}body").iter():
@@ -206,17 +206,17 @@ def _actual(root):
             yield "image", element.get("src", "")
             yield "description", _normalized(element.get("alt", ""))
         elif tag == "figcaption" and _text(element):
-            yield "caption", _text(element)
+            yield "caption", (_text(element), inline_styles.rendered(element))
         elif tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
-            yield "heading", _text(element)
+            yield "heading", (_text(element), inline_styles.rendered(element))
         elif tag == "li" and element.get("class") == "toc-entry":
             title = element.find('.//{*}span[@class="toc-title"]')
             label = element.find('.//{*}span[@class="toc-page"]')
             links = element.findall(".//{*}a")
             handled.update(links)
-            yield "contents", (_text(title), _text(label), [a.get("href") for a in links])
+            yield "contents", (_text(title), _text(label), [a.get("href") for a in links], inline_styles.rendered(element))
         elif tag == "li":
-            yield "list-item", _text(element)
+            yield "list-item", (_text(element), inline_styles.rendered(element))
         elif tag == "aside":
             links = element.findall(".//{*}a")
             handled.update(links)
@@ -234,7 +234,8 @@ def _actual(root):
             link = element.find('.//{*}a[@aria-label="Back to reference ↩"]')
             if link is not None and _text(link) == "↩":
                 value = value.removeprefix("↩").lstrip()
-            yield "index-entry" if element.get("class") == "index-entry" else "text", value
+            kind = "index-entry" if element.get("class") == "index-entry" else "text"
+            yield kind, (value, inline_styles.rendered(element))
 
 
 def _same_image(archive, directory, name):

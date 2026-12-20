@@ -1,0 +1,48 @@
+const {test,expect} = require('../../frontend/node_modules/@playwright/test');
+const {execFileSync} = require('node:child_process');
+const path = require('node:path');
+
+async function compare(page,request,info,fixture,review) {
+  const cwd=path.resolve(__dirname,'../..');
+  const {data,expected}=JSON.parse(execFileSync(path.join(cwd,'.venv/bin/python'), ['-c',`
+import sys,json,base64
+sys.path.insert(0,'tests')
+${fixture}
+print(json.dumps(dict(data=base64.b64encode(pdf).decode(),expected=expected)))
+`], {cwd,maxBuffer:8*1024*1024}));
+  const buffer=Buffer.from(data,'base64');
+  const response=await request.post('/api/books',{multipart:{file:{name:'harbour.pdf',mimeType:'application/pdf',buffer},
+    settings:JSON.stringify({cover_page:null,ocr:'off'})}});
+  expect(response.status()).toBe(202);
+  const endpoint='/api/books/'+(await response.json()).id;
+  const read=async()=>(await request.get(endpoint)).json();
+  try{
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const book=await read();
+    const blocks=book.chapters.flatMap(c=>c.blocks);
+    expect(book.validation.status).toBe('passed');
+    for(const fmt of ['epub','kepub']) expect(book.validation.content[fmt]).toEqual({blocks:blocks.length,images:0});
+    await page.goto('/#'+book.id);
+    await page.getByRole('button',{name:'Compare PDF'}).click();
+    await page.locator('.source-image img').evaluate(img=>img.decode());
+    await review(blocks,expected,page.locator('.ereader-content'));
+    await page.locator('.reader-stage').screenshot({path:info.outputPath('proof.png')});
+    expect(await read()).toEqual(book);
+    expect(await (await request.get(endpoint+'/source')).body()).toEqual(buffer);
+  }finally{ await request.delete(endpoint); }
+}
+
+test('preserve the styled occurrence, sentence breaks and superscript',async({page,request},info)=>{
+  await compare(page,request,info,`
+from test_inline_styles import log_pdf
+pdf,expected=log_pdf(),"Call west or west before sunset. Wait! Then listen.1"
+`,async(blocks,expected,view)=>{
+    expect(blocks[1].text).toBe(expected);
+    const row=view.locator('p').filter({hasText:expected});
+    await expect(row).toHaveText(expected);
+    await expect(row.getByText('west',{exact:true})).toHaveCSS('font-weight','700');
+    await expect(row.getByText('or west before',{exact:true})).toHaveCSS('font-weight','400');
+    await expect(row.getByText('sunset. Wait! Then listen.',{exact:true})).toHaveCSS('font-style','italic');
+    await expect(row.getByText('1',{exact:true})).toHaveCSS('vertical-align','super');
+  });
+});
