@@ -1,3 +1,5 @@
+/* Keep the reader's scroll lock independent from an open dialog. */
+body:has(.iqra-reader.focused-reader) { overflow: hidden; }
 .reading-toolbar .focus-toggle { flex-shrink: 0; padding: 9px; }
 .iqra-reader.focused-reader {
   position: fixed;

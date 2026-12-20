@@ -27,7 +27,7 @@ Rebuilding the book or undoing a rebuild leaves the notebook in place. When anot
 
 ## Privacy and limits
 
-Notebook entries are stored on the same computer as the library. They stay out of regular book downloads, library bundles and project backups. Deleting a project removes its notebook. Closing the dialog with an unsaved note prompts for confirmation.
+Notebook entries are stored on the same computer as the library. They stay out of regular book downloads, library bundles and project backups. Deleting a project removes its notebook. Closing the dialog or following another Iqra book address in the same tab prompts before discarding unsaved writing. Cancel to keep typing. While a save is in progress, Iqra stays on the current book. Wait for the save message before leaving.
 
 A book can hold 300 entries. A selection can use up to 1,800 text units and a comment up to 1,200. A single emoji may use more than one unit. Saving a bookmark stores a position, without copying the original illustration.
 

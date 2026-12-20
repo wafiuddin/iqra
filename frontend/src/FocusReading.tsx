@@ -13,7 +13,6 @@ export default function FocusReading({ closeLayer }: { closeLayer: () => boolean
     const button = trigger.current;
     const reader = button?.closest<HTMLElement>('.iqra-reader');
     if (!active || !button || !reader) return;
-    const previous = document.body.style.overflow;
     const scroll = window.scrollY;
     const peers: HTMLElement[] = [];
     for (let here: HTMLElement = reader; here.parentElement && here.parentElement !== document.body; here = here.parentElement) {
@@ -25,7 +24,6 @@ export default function FocusReading({ closeLayer }: { closeLayer: () => boolean
       }
     }
     reader.classList.add('focused-reader');
-    document.body.style.overflow = 'hidden';
     button.focus({ preventScroll: true });
     function keyboard(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
@@ -37,7 +35,6 @@ export default function FocusReading({ closeLayer }: { closeLayer: () => boolean
       document.removeEventListener('keydown', keyboard);
       for (const peer of peers) peer.inert = false;
       reader.classList.remove('focused-reader');
-      document.body.style.overflow = previous;
       if (button.isConnected) {
         window.scrollTo({ top: scroll, behavior: 'instant' });
         button.focus({ preventScroll: true });

@@ -109,9 +109,16 @@ function NotebookDialog({ book, kepub, bookmark, fixed, selection, dirty, visit,
   useEffect(() => {
     if (!unsaved) return;
     function warn(e: BeforeUnloadEvent) { e.preventDefault(); e.returnValue = ''; }
+    function changeBook(event: Event) {
+      if (pending || !confirm('Discard this unsaved note?')) event.preventDefault();
+    }
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+    window.addEventListener('iqra:leave-book', changeBook);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('iqra:leave-book', changeBook);
+    };
+  }, [unsaved, pending]);
   useEffect(() => {
     if (edit) field.current?.focus();
     else add.current?.focus();

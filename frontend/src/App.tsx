@@ -128,8 +128,16 @@ export default function App() {
   useEffect(() => {
     const route = () => {
       const id = window.location.hash.slice(1);
-      if (/^[\w-]+$/.test(id) && id !== bookRef.current?.id) void openBook(id);
-      else if (!id && !dirtyRef.current) { setBook(null); setDraft(null); bookRef.current = null; }
+      const current = bookRef.current?.id;
+      if (id === current || (id && !/^[\w-]+$/.test(id))) return;
+      // Changing the fragment bypasses the browser's unload prompt. Give
+      // the notebook a chance to keep its draft before starting navigation.
+      if (current && !window.dispatchEvent(new Event('iqra:leave-book', { cancelable: true }))) {
+        window.history.replaceState(window.history.state, '', '#' + current);
+        return;
+      }
+      if (id) void openBook(id);
+      else if (!dirtyRef.current) { setBook(null); setDraft(null); bookRef.current = null; }
     };
     window.addEventListener('hashchange', route);
     return () => window.removeEventListener('hashchange', route);

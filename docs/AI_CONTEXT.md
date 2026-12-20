@@ -227,6 +227,8 @@ curl --fail --silent --show-error http://127.0.0.1:5173/api/health
 IQRA_TEST_URL=http://127.0.0.1:5173 npm --prefix frontend run test:browser
 ```
 
+Use a single Playwright worker for each temporary library. Separate shards sharing one server can add or delete projects while another case compares the entire shelf. If a case fails, reproduce it in a fresh library with the same assertions.
+
 Stop the temporary server with Ctrl+C when finished. For palette changes, run `node frontend/scripts/audit-palette.mjs` and review `frontend/palette-audit.json`.
 
 ### Check the actual ebook
@@ -432,3 +434,7 @@ Set the notebook publication type only on the temporary export. In [the first se
 ## Reading examples
 
 Keep the [gallery](READING_PROOFS.md) reproducible with original examples, the normal API, the real EPUB and KEPUB downloads and a separate temporary library. Compare the complete mixed-script page to its selected notebook passages. Keep checks for quotation boundaries, omissions, author credits, note returns, EPUBCheck errors and warnings, and offline reading on narrow screens. Never use a private project or real notes for screenshots.
+
+## Unsaved notes and browser navigation
+
+Check the [notebook](NOTEBOOK.md) before a same-document route opens another book or the library. Browser unload protection alone cannot cover fragment changes. Keep the draft, focus and current address when the user cancels or a write is in progress. After an explicit discard, the library must scroll even when the notebook and Focus mode close together. Retain both address tests in [the browser suite](../tests/browser/notebook.spec.cjs).

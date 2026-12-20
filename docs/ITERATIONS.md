@@ -45,6 +45,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `git log -1 -- docs/ROADMAP-39.md` |
 | 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `git log -1 -- docs/ROADMAP-40.md` |
 | 41 | [Show the new reading and conversion results](ROADMAP-41.md) | [Results](#iteration-41) | `git log -1 -- docs/ROADMAP-41.md` |
+| 42 | [Protect a notebook draft during navigation](ROADMAP-42.md) | [Results](#iteration-42) | `git log -1 -- docs/ROADMAP-42.md` |
 
 ## Iteration 1
 
@@ -506,3 +507,11 @@ Both versions of the duplicate-title test failed on the earlier exporter. The gr
 The [offline gallery](READING_PROOFS.md) now pairs a complete mixed-script page with a separate ebook of two selected passages. Another PDF includes two footnote styles. The [reader](../README.md), [corrections](CORRECTIONS.md), [focus](FOCUS.md) and [notebook](NOTEBOOK.md) guides show the current controls with original sample content.
 
 Ten generated sources yielded 11 comparisons and 22 downloads. EPUBCheck reported zero warnings or errors. Chrome opened 101 screen views offline and checked both formats at 320 and 1250 pixels with no external requests. Both returns worked but the bold marker had an extra arrow. A separate review found a way to lose an unsaved note by changing the address.
+
+## Iteration 42
+
+### Protect writing on a same-tab address change
+
+A changed notebook draft could disappear when the address changed without unloading the page. The first attempt to intercept the address change was too late. The router now checks with the notebook before opening another book. Cancelling retains the draft and restores the address. A pending write keeps the project open. Focus mode and dialogs release their scroll locks independently.
+
+All 11 focused Chrome checks passed in a fresh library, including cancel, discard, scrolling after leaving both layers, a deliberately delayed save and leaving after completion. Both production builds matched. All 66 palette checks passed.

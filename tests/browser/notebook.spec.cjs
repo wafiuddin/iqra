@@ -165,3 +165,66 @@ test('bookmark one half of an RTL spread and open that half after a reload',asyn
     await page.locator('.iqra-reader').screenshot({path:info.outputPath('marked-half.png')});
   });
 });
+
+test('a change of book address asks before discarding a note and releases focus mode',async({page,request})=>{
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const dialog=page.getByRole('dialog');
+  const thought='Ask about the light on the jetty.';
+  await importStory(request,story(),async({id,url,read})=>{
+    await page.goto('/#'+id);
+    await button('Focus mode').click();
+    await button('Notebook').click();
+    await button('Bookmark here').click();
+    await dialog.getByRole('textbox').fill(thought);
+    const messages=[];
+    page.on('dialog',async prompt=>{
+      messages.push(prompt.message());
+      if(messages.length===1) await prompt.dismiss();
+      else await prompt.accept();
+    });
+    const route=hash=>page.evaluate(hash=>new Promise(resolve=>{
+      window.addEventListener('hashchange',()=>resolve(location.hash),{once:true});
+      location.hash=hash;
+    }),hash);
+    expect(await route('#another-book')).toBe('#'+id);
+    expect(messages).toEqual(['Discard this unsaved note?']);
+    await expect(dialog.getByRole('textbox')).toHaveValue(thought);
+    await expect(page.locator('.focused-reader')).toBeVisible();
+    expect(await route('')).toBe('');
+    expect(messages).toHaveLength(2);
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.focused-reader')).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflowY)).not.toBe('hidden');
+    const data=await request.get(url+'/notebook',{params:{updated_at:(await read()).updated_at}});
+    expect((await data.json()).entries).toEqual([]);
+  });
+});
+
+test('a notebook save holds the current address only until the write completes',async({page,request})=>{
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const dialog=page.getByRole('dialog');
+  await importStory(request,story(),async({id,url})=>{
+    await page.goto('/#'+id);
+    await button('Notebook').click();
+    await button('Bookmark here').click();
+    const prompts=[];
+    page.on('dialog',async d=>{prompts.push(d.message()); await d.accept();});
+    let capture;
+    const held=new Promise(resolve=>{capture=resolve;});
+    await page.route('**'+url+'/notebook',route=>capture(route),{times:1});
+    await button('Save bookmark').click();
+    const response=await held;
+    const library=()=>page.evaluate(()=>new Promise(resolve=>{
+      window.addEventListener('hashchange',()=>resolve(location.hash),{once:true});
+      location.hash='';
+    }));
+    try {
+      expect(await library()).toBe('#'+id);
+      await expect(dialog).toBeVisible();
+    } finally { await response.continue(); }
+    await expect(dialog.getByRole('status')).toHaveText('Bookmark saved.');
+    expect(await library()).toBe('');
+    await expect(dialog).toHaveCount(0);
+    expect(prompts).toEqual([]);
+  });
+});
