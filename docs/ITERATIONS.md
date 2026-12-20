@@ -375,3 +375,9 @@ On a page with two small corrections, whole-page replacement still overwrites th
 [Keep saved paragraph](KEEP_PARAGRAPHS.md) is available for small, unambiguous changes in distinct single-page prose. The 46 targeted API and eligibility tests include competing 20-character matches, the work limit, stale choices and matching styles. In the browser, one saved bold correction retained its exact ID and runs while another changed back from *lump* to *lamp*. The app blocked keeping every change and reset the choices on deselection. Both refreshed downloads were validated. Undo restored the previous chapter data, original EPUB and KEPUB byte for byte. The PDF stayed unchanged.
 
 The release review found two remaining losses of context. A name such as *By Oleh Koval* could be misread after adding Malay labels. Returning from a note reached via printed contents also lost the earlier return to the contents page.
+
+## Iteration 29
+
+### Protect a given name
+
+An independent regression review found that *By Oleh Koval* could retain the word *By* or lose the given name. Twelve of the initial 24 cases failed. The final metadata run passed 257 checks across eight suites, including 25 new cases. Both downloads passed EPUBCheck without warnings and the browser kept the full print line and the correct name in Book details. [An untagged bare name](MULTILINGUAL_CREDITS.md) remains ambiguous. To preserve single-name Malay and Indonesian credits, *Oleh Koval* with no other evidence suggests *Koval*.

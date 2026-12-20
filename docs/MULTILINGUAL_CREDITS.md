@@ -8,6 +8,8 @@ Iqra checks for a full title page after a half-title, publisher line or copyrigh
 | --- | --- |
 | Ditulis oleh Aisyah binti Musa | Aisyah binti Musa |
 | Oleh Amir bin Adam | Amir bin Adam |
+| Oleh Ayu in a Malay, Indonesian or untagged PDF | Ayu |
+| By Oleh Koval | Oleh Koval |
 | Pengarang followed by a nearby line reading Nur Hana | Nur Hana |
 | Penulis followed by Dewi Lestari and then dan Rani Kusuma | Dewi Lestari dan Rani Kusuma |
 | Penerbit Buku Ceria, Terjemahan Oleh Mira Tan or Ilustrasi Oleh Mira Tan | Keep looking |
@@ -19,9 +21,15 @@ An explicit name has high confidence on a readable text layer and medium confide
 
 The checks use name-like capitalization, common name particles and the position of printed lines. Unusual casing, complex layouts and OCR errors may leave a field blank. A phrase such as *Karya Agung Melayu* can be a title, so *Karya* alone does not identify an author.
 
+## When Oleh is a name
+
+An explicit English credit such as *By Oleh Koval*, *Edited by Oleh Koval* or *Compiled by Oleh Koval* keeps the full name and role, including when the name appears immediately below its label.
+
+The [name comparison](../tests/test_credit_ambiguity.py) also checks the ambiguous two-word line *Oleh Koval*. In a PDF explicitly tagged as English or Ukrainian, Iqra offers the full name with low confidence when it sits in the usual author position. The language must come from the PDF. Without a tag, *Oleh* still introduces a credit and Iqra suggests *Koval*. This can miss an unlabelled given name in an untagged book. Check the printed evidence in **Book details**. A colon after *Oleh* or a longer credit such as *Oleh Mira Tan* retains the Malay and Indonesian reading.
+
 ## Reproduce the comparison
 
-Run `.venv/bin/python -m pytest -q tests/test_multilingual_credits.py tests/test_*metadata*.py`. Install the local Malay and Indonesian OCR data, kepubify and EPUBCheck for the complete comparison.
+Run `.venv/bin/python -m pytest -q tests/test_credit_ambiguity.py tests/test_multilingual_credits.py tests/test_rtl_credits.py tests/test_*metadata*.py`. Install the local Malay and Indonesian OCR data, kepubify and EPUBCheck for the complete comparison.
 
 The [synthetic fixture](../tests/test_multilingual_credits.py) prints *Cerita Rakyat* and a publisher on page one. Page two is blank. Page three contains the full title and credit. Page four begins the story. Previously, the publisher became the author on page one, or a line close to the main title became a subtitle. The corrected search stops on page three. The tests compare evidence, printed text, source bytes and the title and creator stored in EPUB and KEPUB. Separate runs rasterize the title page at 180 dpi and exercise the local `msa` and `ind` models.
 

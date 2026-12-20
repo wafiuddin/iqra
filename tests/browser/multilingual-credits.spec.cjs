@@ -44,3 +44,26 @@ for (const [language,title,author] of [
     expect(await (await request.get(url+'/source')).body()).toEqual(buffer);
   } finally { await request.delete(url); }
 });
+
+test('an English credit keeps Oleh as a given name in the book and details',async({page,request})=>{
+  const cwd=path.resolve(__dirname,'../..');
+  const buffer=execFileSync(path.join(cwd,'.venv/bin/python'),['-c',
+    "import sys;sys.path.insert(0,'tests');from test_credit_ambiguity import name_pdf;sys.stdout.buffer.write(name_pdf())"],{cwd});
+  const upload=await request.post('/api/books',{multipart:{
+    file:{name:'journey.pdf',mimeType:'application/pdf',buffer},settings:JSON.stringify({ocr:'off',cover_page:null})}});
+  expect(upload.status()).toBe(202);
+  const url='/api/books/'+(await upload.json()).id;
+  const read=async()=>(await request.get(url)).json();
+  try{
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const saved=await read();
+    expect(saved.metadata).toMatchObject({title:'A Journey Home',author:'Oleh Koval'});
+    expect(saved.validation.status).toBe('passed');
+    expect(Object.keys(saved.exports).sort()).toEqual(['epub','kepub']);
+    await page.goto('/#'+saved.id);
+    await expect(page.locator('.ereader-content')).toContainText('By Oleh Koval');
+    await page.getByRole('tab',{name:'Book details'}).click();
+    await expect(page.getByLabel('Author',{exact:true})).toHaveValue('Oleh Koval');
+    expect(await read()).toEqual(saved);
+  }finally{await request.delete(url);}
+});

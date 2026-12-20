@@ -386,15 +386,29 @@ def _ocr_lines(page, flags, language, tessdata, *, retain_arabic=False):
     return lines
 
 
-def _credit(lines, group=None):
+def _oleh_name(value):
+    """An explicit English credit can start with the given name Oleh."""
+    first, _, rest = value.partition(" ")
+    return first in {"Oleh", "OLEH"} and len(value) <= 150 and _ms_id_name(rest)
+
+
+def _credit(lines, group=None, *, name_context=False):
+    def bare_oleh(text):
+        return name_context and len(text.split()) == 2 and _oleh_name(text)
+
     candidates = []
+    claimed = None
     inline_editor = re.compile(r"^(?:edited by|editors?\s*:)\s*(.+)$", re.I)
     editor_label = re.compile(r"^(?:edited by|editors?\s*:?)$", re.I)
     inline_compiler = re.compile(r"^(?:compiled by|compilers?\s*:)\s*(.+)$", re.I)
     compiler_label = re.compile(r"^(?:compiled by|compilers?\s*:?)$", re.I)
     for index, line in enumerate(lines):
         text = _clean(line["text"])
-        if line["bbox"][1] > line["height"] * .85:
+        if index == claimed or line["bbox"][1] > line["height"] * .85:
+            continue
+        if bare_oleh(text):
+            # A two-word name still needs the ordinary bare-name layout
+            # checks below. It does not establish a byline on its own.
             continue
         local = _ms_id_credit(lines, index)
         if local:
@@ -429,7 +443,12 @@ def _credit(lines, group=None):
                         following = next_line
                     else:
                         break
-        if value and _looks_author(value, explicit=True):
+        given_name = _oleh_name(value)
+        if value and (_looks_author(value, explicit=True) or given_name):
+            if not explicit and given_name:
+                # A stacked editor or compiler credit owns the next row.
+                # Do not reinterpret its given name as a second author label.
+                claimed = index + 1
             candidates.append((role, value, evidence, "high"))
     if candidates:
         candidates.sort(key=lambda candidate: candidate[0] != "author")
@@ -442,13 +461,15 @@ def _credit(lines, group=None):
         for index, line in enumerate(lines):
             # A translator or a distant name after a label cannot safely
             # double as an unlabelled author.
-            if _ms_id_label_above(lines, index, nearby=False):
+            if (_ms_id_label_above(lines, index, nearby=False) or BYLINE.match(line["text"])
+                    or inline_editor.match(line["text"]) or inline_compiler.match(line["text"])):
                 continue
             gap = line["bbox"][1] - bottom
             if (5 < gap < line["height"] * .32 and .35 * size <= line["size"] <= .85 * size
                 and (line["centered"] or abs(line["bbox"][0] - group["main_line"]["bbox"][0]) < 20
                      or (right_stack and _flush_right(group["main_line"], line)))
-                and _looks_author(line["text"]) and line["text"].casefold() not in group["text"].casefold()):
+                and (_looks_author(line["text"]) or bare_oleh(line["text"]))
+                and line["text"].casefold() not in group["text"].casefold()):
                 names.append(line)
         if len(names) == 1:
             return "author", names[0]["text"], names[0]["text"], "low"
@@ -594,6 +615,13 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
         _progress(progress_path, 0, total, True, "found", progress_range)
         return result
     flags = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+    # Only an explicit language can disambiguate a bare two-word name.
+    # The UI's default English setting is not evidence about the source.
+    try:
+        kind, tag = doc.xref_get_key(doc.pdf_catalog(), "Lang")
+        name_context = kind == "string" and tag.lower().split("-")[0] in {"en", "eng", "uk", "ukr"}
+    except (RuntimeError, ValueError):
+        name_context = False
     language = resolve_ocr_language(settings.get("ocr_language", "auto"))
     tessdata = ocr_directory()
     fallback = None
@@ -637,7 +665,7 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
         for group in groups:
             if title and normalize(title) not in normalize(group["text"]) and normalize(group["text"]) not in normalize(title):
                 continue
-            credit = _credit(lines, group)
+            credit = _credit(lines, group, name_context=name_context)
             if author and not title:
                 result["title"] = _record(group["text"], source, "medium", scanned, group["text"])
                 reason = "found"
