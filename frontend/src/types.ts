@@ -1,4 +1,6 @@
+export type ExportQuality = 'compact' | 'balanced' | 'original';
 export interface Settings {
+  export_quality?: ExportQuality;
   mode: 'auto' | 'reflow' | 'facsimile'; remove_headers: boolean; dehyphenate: boolean; detect_chapters: boolean; include_images: boolean;
   ocr: 'auto' | 'always' | 'off'; ocr_language: string; start_page: number; end_page: number | null; cover_page: number | null;
   page_direction?: 'auto' | 'ltr' | 'rtl';

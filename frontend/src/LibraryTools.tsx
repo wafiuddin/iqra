@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, Download, HardDrive } from 'lucide-react';
 import Modal from './Modal';
 import { api } from './api';
+import { size } from './fileSize';
 import type { Book } from './types';
 import './library-tools.css';
 
@@ -11,12 +12,6 @@ type Props = { books: Book[]; onRestored: (book: Book) => void; onClose: () => v
 const limit = 200;
 const title = (book: Book) => book.metadata.title || book.filename;
 const ready = (book: Book) => book.status === 'ready' && !!book.stats.chapters;
-
-function size(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  const unit = Math.min(4, Math.floor(Math.log2(bytes) / 10));
-  return `${Number((bytes / 1024 ** unit).toFixed(1))} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][unit]}`;
-}
 
 // Check the response before starting a download so a failed request stays in the dialog.
 async function download(path: string, filename: string, signal: AbortSignal, options: RequestInit = {}) {

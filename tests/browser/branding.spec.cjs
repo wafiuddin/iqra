@@ -35,6 +35,11 @@ async function readOnlyPreview(page) {
     } });
     if (pathname === '/api/books') return route.fulfill({ json: [previewBook] });
     if (pathname === `/api/books/${previewBook.id}`) return route.fulfill({ json: previewBook });
+    if (pathname === `/api/books/${previewBook.id}/export-sizes`) return route.fulfill({ json: {
+      quality: 'original', current: { epub: 181000, kepub: 182000 },
+      estimates: { compact: { epub: 121000, kepub: 122000 }, balanced: { epub: 161000, kepub: 162000 },
+        original: { epub: 181000, kepub: 182000 } },
+    } });
     if (pathname === `/api/books/${previewBook.id}/metadata-scan`) return route.fulfill({ json: {
       status: 'idle', stage: '', progress: 0, pages_scanned: 0, total_pages: 0,
     } });

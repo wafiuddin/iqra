@@ -9,7 +9,7 @@ import Modal from './Modal';
 import FilePreview from './FilePreview';
 import FindInBook from './FindInBook';
 import type { BookMatch } from './bookSearch';
-import ExportCheck from './ExportCheck';
+import ExportDialog, { type ExportOptions } from './ExportDialog';
 import { changedReferences, editInline } from './inlineEdits';
 import ReviewQueue from './ReviewQueue';
 import LineReview from './LineReview';
@@ -100,9 +100,9 @@ export default function App() {
   const [sourceJump, setSourceJump] = useState<{ bookId: string; page: number; request: number; blockId?: string } | null>(null);
   const [preview, setPreview] = useState<'book' | 'compare'>('book');
   const [exportOpen, setExportOpen] = useState(false);
-  // Return to the downloads dialog only if the reader stayed with this book.
-  useEffect(() => { setExportOpen(false); }, [book?.id]);
-  const [exportFormat, setExportFormat] = useState('both');
+  const [exportFormat, setExportFormat] = useState<ExportOptions['format']>('both');
+  // Keep the selected format through an export, but never carry it to another book.
+  useEffect(() => { setExportOpen(false); setExportFormat('both'); }, [book?.id]);
   const [guideOpen, setGuideOpen] = useState(false);
   const [shelf, setShelf] = useState<Shelf>('all');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -207,7 +207,6 @@ export default function App() {
   const chapters = activeBook?.chapters || [];
   const chapter = chapters[chapterIndex] || chapters[0];
   const isBusy = busyBook(book) || !!action;
-  const exportsPassed = book?.status === 'ready' && !book.error && !isBusy && !dirty && book.validation?.status === 'passed';
   const warnings = activeBook?.warnings || [];
   const fixed = !!activeBook && pageEdition(activeBook);
   const coverCount = activeBook && hasCoverSection(activeBook) ? 1 : 0;
@@ -301,11 +300,11 @@ export default function App() {
     } catch (e) { setError((e as Error).message); }
     finally { setAction(''); }
   }
-  async function exportBook() {
+  async function exportBook(options: ExportOptions) {
     if (!book) return;
     if (dirty && !(await save())) return;
     setAction('Preparing export'); setError('');
-    try { acceptBook(await api<Book>(`/books/${book.id}/export`, { method: 'POST', body: JSON.stringify({ format: exportFormat }) })); }
+    try { acceptBook(await api<Book>(`/books/${book.id}/export`, { method: 'POST', body: JSON.stringify(options) })); }
     catch (e) { setError((e as Error).message); } finally { setAction(''); }
   }
   async function updateCover(coverId?: number | string) {
@@ -519,20 +518,9 @@ export default function App() {
       </div>}
     </main>
     {toast && <div role="status" className="toast"><Check size={18}/>{toast}<IconButton label="Dismiss notification" onClick={() => setToast('')}><X size={15}/></IconButton></div>}
-    {exportOpen && book && !busyBook(book) && <Modal title={exportsPassed && book.exports?.epub && book.exports?.kepub ? 'Ready for your e-reader' : 'Export book'} onClose={() => setExportOpen(false)}><p className="modal-intro">Choose a format your {deviceName} supports, then download.</p><div className="export-choices">{[{ value: 'kepub', title: 'KEPUB', hint: 'For devices that support KEPUB', icon: Tablet }, { value: 'epub', title: 'EPUB', hint: 'Widely supported', icon: BookOpen }, { value: 'both', title: 'The complete pair', hint: 'Both files, ready for your library', icon: Library }].map(o => <label key={o.value} className={`export-choice ${exportFormat === o.value ? 'selected' : ''}`}><input type="radio" name="format" value={o.value} checked={exportFormat === o.value} disabled={isBusy || (o.value !== 'epub' && !health?.kepubify)} onChange={() => setExportFormat(o.value)}/><o.icon size={22}/><span><strong>{o.title}</strong><small>{o.hint}</small></span>{exportFormat === o.value && <Check size={18}/>}</label>)}</div>{!health?.kepubify && <p className="inline-note">KEPUB conversion is not installed. Standard EPUB is available.</p>}{dirty && <p className="inline-note"><Save size={15}/>Your current edits will be saved before exporting.</p>}<button className="button primary full-width" disabled={isBusy || (exportFormat !== 'epub' && !health?.kepubify)} onClick={() => void exportBook()}><WandSparkles size={17}/>Make my ebook{exportFormat === 'both' ? 's' : ''}<ArrowRight size={17}/></button>
-      {book.error && <p role="alert" className="inline-note"><AlertCircle size={16}/>{book.error}</p>}{book.validation?.status === 'failed' && !book.exports?.epub && !book.exports?.kepub && <div className="validation-details"><strong>Validation report</strong><pre>{book.validation.messages.join('\n')}</pre></div>}
-      {!dirty && !isBusy && (book.exports?.epub || book.exports?.kepub) && <div className="download-section">
-        <div className="download-title"><ArrowDownToLine size={18}/><strong>Available downloads</strong></div>
-        {book.exports.epub && <a className="download-link" href={book.exports.epub} download><BookOpen size={18}/><span>Download EPUB<small>Standard ebook</small></span><ArrowDownToLine size={18}/></a>}
-        {book.exports.kepub && <a className="download-link" href={book.exports.kepub} download><Tablet size={18}/><span>Download KEPUB<small>KEPUB · .kepub.epub</small></span><ArrowDownToLine size={18}/></a>}
-        {exportsPassed && <div className="validation-note"><ShieldCheck size={16}/>{book.validation.engine} checks passed.</div>}
-        {book.validation?.status === 'failed' && <div className="validation-note"><AlertCircle size={16}/>Validation found issues.{book.validation.messages.length > 0 && ' Review the report below.'}</div>}
-        {(!book.validation || book.validation.status === 'not_run') && <div className="validation-note"><AlertCircle size={16}/>Full EPUB validation has not run.</div>}
-        {exportsPassed && <ExportCheck book={book}/>}
-        {book.validation?.messages?.length > 0 && <details className="validation-details"><summary>View validation report</summary><pre>{book.validation.messages.join('\n')}</pre></details>}
-        <p className="transfer-note">If your {deviceName} supports USB transfers, copy the file to the device and safely eject it. Keep the <code>.kepub.epub</code> extension for KEPUB.</p>
-      </div>}
-    </Modal>}
+    {exportOpen && book && !busyBook(book) && <ExportDialog key={book.id} book={book} dirty={dirty}
+      busy={isBusy} kepub={!!health?.kepubify} format={health?.kepubify ? exportFormat : 'epub'}
+      onFormat={setExportFormat} onClose={() => setExportOpen(false)} onExport={exportBook}/>}
     {guideOpen && <Modal title="A small guide to a good ebook." onClose={() => setGuideOpen(false)}><div className="guide-steps"><div><span>01</span><section><h3>Start with your PDF</h3><p>Import a textbook, scanned document, or illustrated PDF. Automatic mode reflows readable text and preserves difficult pages when needed.</p></section></div><div><span>02</span><section><h3>Give it an editorial eye</h3><p>Compare the reading preview with the PDF. Correct text and chapter names, set your author and language, and review conversion notes. Scans, tables, mathematics, and footnotes need particular care.</p></section></div><div><span>03</span><section><h3>Make it feel like a book</h3><p>Choose a PDF cover page or find a cover online, then set paragraph style and line spacing. Reflowed text adapts to your {deviceName}’s font settings. Page images keep the original layout at a fixed text size.</p></section></div><div><span>04</span><section><h3>Take it to your {deviceName}</h3><p>Export EPUB for broad support, or KEPUB for devices that support it. Follow your {deviceName}’s transfer instructions, then check a few chapters on the device before settling in.</p></section></div></div><div className="guide-note"><LockKeyhole size={19}/><p>Your PDF stays on this device. If you search for a cover, Open Library or Google Images receives the title and author you enter.</p></div></Modal>}
   </div>;
 }

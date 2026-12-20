@@ -768,6 +768,39 @@ def undo_rebuild(book_id: str):
             raise HTTPException(409, "The previous edition is unavailable. Your current book has been kept.")
 
 
+size_readers = threading.BoundedSemaphore(2)
+
+
+@app.get("/api/books/{book_id}/export-sizes")
+def export_sizes(book_id: str, updated_at: Optional[str] = None):
+    from backend import export_sizes as sizing
+
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        version = book["updated_at"]
+        if updated_at is not None and version != updated_at:
+            raise HTTPException(409, "This book changed. Reopen it to check the latest sizes.")
+        if not book.get("chapters"):
+            raise HTTPException(400, "Process a PDF before estimating file sizes.")
+    if not size_readers.acquire(blocking=False):
+        raise HTTPException(503, "Size estimates are busy. You can still export.")
+    try:
+        sizes = sizing.report(book, book_dir(book_id))
+    except (ValueError, OSError):
+        raise HTTPException(409, "Sizes are unavailable. Check that all book images are still present.")
+    finally:
+        size_readers.release()
+    # A reader may start exporting or editing while the estimate is running.
+    # Do not block that work or attach the estimate to another edition.
+    with lock:
+        latest = get_book(book_id)
+        require_idle(latest)
+        if latest["updated_at"] != version:
+            raise HTTPException(409, "This book changed. Reopen it to check the latest sizes.")
+    return sizes
+
+
 @app.post("/api/books/{book_id}/export", status_code=202)
 def export(book_id: str, request: ExportRequest):
     with lock:
