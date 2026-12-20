@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
+from backend.font_subset import subset_naskh
 from backend.storage import epubcheck_paths, tool_path
 from backend import spreads
 
@@ -258,6 +259,22 @@ def _reading_text(chapters):
                 yield block["page_label"]
 
 
+def font_bytes(book, source, quality):
+    if quality == "original":
+        return source.read_bytes()
+
+    def texts():
+        yield from _reading_text(book["chapters"])
+        for key in ("title", "author", "description"):
+            yield book["metadata"].get(key) or ""
+        for chapter in book["chapters"]:
+            for block in chapter["blocks"]:
+                if block.get("alt"):
+                    yield block["alt"]
+
+    return subset_naskh(source, texts())
+
+
 def build_epub(book, directory: Path, output: Path):
     metadata = book["metadata"]
     language = metadata.get("language", "en")
@@ -290,7 +307,7 @@ def build_epub(book, directory: Path, output: Path):
     if not fixed and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
         public = Path(__file__).resolve().parents[1] / "frontend/public"
         font = "fonts/NotoNaskhArabic-Regular.otf"
-        files["EPUB/" + font] = public / font
+        files["EPUB/" + font] = font_bytes(book, public / font, book["settings"].get("export_quality", "balanced"))
         manifest.append(("naskh", font, "font/otf", ""))
         license_text = (public / "licenses/noto-naskh-arabic-OFL.txt").read_text(encoding="utf-8")
         fallback = "sans-serif" if book["settings"].get("font_family") == "sans-serif" else "serif"

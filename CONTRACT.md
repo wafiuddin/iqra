@@ -14,6 +14,8 @@ mode: `auto | reflow | facsimile`. ocr: `auto | always | off`.
 
 Predominantly Arabic-script editions can infer `ar` or `ms-Arab`. A BCP 47 script subtag takes precedence over language defaults for preview and export direction. Right-to-left editions default to RTL page progression. The legacy `left` alignment value means reading start for these editions. Keep Unicode in logical order. Automatic layout validates native rows against Unicode mappings and glyph geometry. It preserves ambiguous order and uncertain OCR as images.
 
+`settings.export_quality` accepts `compact`, `balanced` (default for new exports) or `original`. This packaging choice travels with the saved settings. Older downloads without the field used the original assets. Changing the preset needs only an export. Arabic and Jawi publications keep a complete font on Original and use a local subset on the other presets if the required glyphs and layout tables can be retained. A notebook uses its own passages and comments to select its glyphs.
+
 `settings.page_direction` accepts `auto` (default for legacy projects), `ltr` or `rtl`. The override changes page turns in the reader and the exported spine independently of text language. Saving this setting invalidates downloads without reprocessing. In automatic mode use the optional extracted `Book.page_progression` (`rtl` or `ltr` from PDF viewer preferences for preserved sheets, otherwise null or absent), then the language. Keep source order.
 
 A book with at least one block and exclusively uncaptioned full-page images (`page-{source_page}.jpg`) or their approved PNG spread halves uses a page reader and EPUB 3 pre-paginated layout with spreads disabled. Each sheet has a separate XHTML viewport matching its image dimensions. Reuse a leading PDF cover exactly once. Keep mixed blocks, captions and other image types reflowable. KEPUB retains the same page order and dimensions.
@@ -46,7 +48,7 @@ Write `cover.jpg` to assets for settings.cover_page (if set) and `source-{page}.
 - GET /api/books/{id} => full Book; poll while queued/processing/exporting
 - PUT /api/books/{id} JSON `{metadata?,settings?,chapters?}` => Book, saves edits; invalidates exports
 - POST /api/books/{id}/reprocess JSON `{settings: {...}}` => Book (202); replaces extracted chapters, retains edited metadata and custom cover, regenerates downloads automatically
-- POST /api/books/{id}/export JSON `{format:'epub'|'kepub'|'both'}` => Book (202), updates exports when ready
+- POST /api/books/{id}/export JSON `{format:'epub'|'kepub'|'both',quality?:'compact'|'balanced'|'original'}` => Book (202). Omitting quality reuses the saved choice. The response includes new downloads when the job finishes.
 - DELETE /api/books/{id} => 204; reject busy books
 - GET /api/books/{id}/assets/{filename} => image asset
 - GET /api/books/{id}/source => PDF

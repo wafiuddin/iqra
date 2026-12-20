@@ -24,6 +24,9 @@ class Metadata(StrictModel):
         return value
 
 
+ExportQuality = Literal["compact", "balanced", "original"]
+
+
 class Settings(StrictModel):
     mode: Literal["auto", "reflow", "facsimile"] = "auto"
     remove_headers: bool = True
@@ -36,6 +39,7 @@ class Settings(StrictModel):
     end_page: Optional[int] = Field(default=None, ge=1, le=1500)
     cover_page: Optional[int] = Field(default=1, ge=1, le=1500)
     page_direction: Literal["auto", "ltr", "rtl"] = "auto"
+    export_quality: ExportQuality = "balanced"
     paragraph_spacing: Literal["indented", "spaced"] = "indented"
     font_family: Literal["serif", "sans-serif"] = "serif"
     alignment: Literal["left", "justify"] = "justify"
@@ -118,6 +122,7 @@ class Reprocess(StrictModel):
 
 class ExportRequest(StrictModel):
     format: Literal["epub", "kepub", "both"] = "both"
+    quality: Optional[ExportQuality] = None
 
 
 class CoverSearch(StrictModel):

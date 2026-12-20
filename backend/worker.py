@@ -93,6 +93,7 @@ def prepare_exports(book, directory, format_, progress=None):
             progress(book)
 
     book_id = book["id"]
+    book["settings"].setdefault("export_quality", "balanced")
     book["exports"] = {}
     book.update(status="exporting", stage="Typesetting your ebook", progress=20, error=None)
     report()

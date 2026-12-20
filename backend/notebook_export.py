@@ -78,6 +78,7 @@ def export_bytes(book: dict, entries: list[dict], format_: str) -> bytes:
                      "language": metadata.get("language") or "en"},
         "settings": {"cover_page": None, "paragraph_spacing": "spaced", "alignment": "left",
                      "font_family": settings.get("font_family", "serif"),
+                     "export_quality": settings.get("export_quality", "balanced"),
                      "line_height": settings.get("line_height", 1.55),
                      "page_direction": settings.get("page_direction", "auto")},
         "page_progression": book.get("page_progression"),

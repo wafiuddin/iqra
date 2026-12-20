@@ -778,6 +778,8 @@ def export(book_id: str, request: ExportRequest):
             raise HTTPException(400, "Process a PDF before exporting.")
         if request.format in {"both", "kepub"} and not tool_path("kepubify"):
             raise HTTPException(503, "Install kepubify using scripts/bootstrap_tools.py to enable KEPUB export.")
+        if request.quality is not None:
+            book["settings"]["export_quality"] = request.quality
         book["exports"] = {}
         return enqueue(book, "export", request.format)
 
