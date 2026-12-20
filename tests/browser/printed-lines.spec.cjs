@@ -64,3 +64,26 @@ pdf,expected=compound_pdf(),EXPECTED
     await page.keyboard.press('Escape');
   });
 });
+
+test('alternating print footers no longer interrupt the story at page turns',async({page,request},info)=>{
+  await compare(page,request,info,`
+from test_numbered_margins import margin_pdf, expected
+pdf,expected=margin_pdf(),expected()
+`,async(blocks,expected,view)=>{
+    expect(blocks.map(b=>b.text)).toEqual(expected);
+    expect(blocks[2]).toMatchObject({source_page:1,source_end_page:2});
+    expect(blocks[3].source_page).toBe(2);
+    await expect(view.locator('p')).toHaveText(expected);
+    await page.getByLabel('Source page',{exact:true}).fill('2');
+    await expect(view.locator('p').nth(3)).toBeInViewport();
+    await page.getByRole('button',{name:'Find in book'}).click();
+    const input=page.getByRole('searchbox');
+    await input.fill('THE MIDNIGHT FERRIES');
+    await expect(page.getByRole('dialog').getByRole('status')).toHaveText('No matches.');
+    await input.fill('through the narrow channel');
+    await expect(page.getByRole('dialog').locator('mark')).toHaveCount(5);
+    await input.press('Enter');
+    await expect(view.locator('p').nth(2)).toBeInViewport();
+    await page.locator('.source-image img').evaluate(img=>img.decode());
+  });
+});

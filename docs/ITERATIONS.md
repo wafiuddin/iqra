@@ -28,6 +28,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 22 | [Keep your place while comparing downloads](ROADMAP-22.md) | [Results](#iteration-22) | `git log -1 -- docs/ROADMAP-22.md` |
 | 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `git log -1 -- docs/ROADMAP-23.md` |
 | 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `git log -1 -- docs/ROADMAP-24.md` |
+| 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `git log -1 -- docs/ROADMAP-25.md` |
 
 ## Iteration 1
 
@@ -339,3 +340,11 @@ The Arabic credit *من تأليف* on a verified title page still left the auth
 The [Arabic and Jawi tests](RTL_CREDITS.md) improved from 42 passes out of 72 to all 72. The final metadata set passed 242 checks. Both four-page examples credited the correct name on page 3, left the full printed byline in the text and retained right-to-left page turns. The four files passed EPUBCheck with no warnings. All four language cases passed the reader and narrow Book details checks. The Arabic-script fixtures use selectable mapped text. Scanned bylines still need review.
 
 In a six-page story with alternating folios, every footer leaked into the saved text. Even a sentence continuing across the first page turn picked up the running title and page number.
+
+## Iteration 25
+
+### Restore five sentences crossing page turns
+
+The [mirrored margins](MARGINS.md) fixture lost all six alternating footer intrusions. The resulting 13 paragraphs and 164 words include five complete cross-page sentences. The browser found them all and page 2 still had its own starting block. The 261 structural checks included 29 margin cases. Six mirrored header, footer and uncredited title downloads passed EPUBCheck with zero warnings. The rule leaves uncertain margins and four-digit years alone.
+
+A split atlas inspection then showed that a structurally valid file can change viewport dimensions or force an unintended spread while preserving all image bytes.

@@ -19,6 +19,7 @@ from . import page_layout, quality, scan_text, table_layout
 from .openings import join_split_subheads, repair_opening, repair_references
 from .scan_chapters import filter_page_bookmarks, scan_sections, restore_scan_heading
 from .scan_margins import mark_scan_margins
+from .numbered_margins import mark_numbered_margins
 from .contents_matching import match_printed_contents
 from .contents import CONTENTS_HEADING, extract_contents, extract_index
 from .structured_text import refine_structured_blocks
@@ -1092,6 +1093,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         warn("chapters_recovered", "Chapter titles were confirmed against the printed contents and PDF bookmarks.", n, "info")
         if settings.get("remove_headers", True):
             mark_scan_margins(pages)
+            if mode != "facsimile":
+                mark_numbered_margins(pages, body_size, metadata)
         scan_contents = {}
         if not outline and mode != "facsimile":
             scan_outline, scan_contents = scan_sections(doc, pages, body_size)
@@ -1141,6 +1144,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 # A contents folio or a wrapped index locator can share a
                 # baseline with another entry near the bottom of the sheet.
                 contents_margin = info["contents_heading"] or (previous_contents and page_no not in outline)
+                running_title = (line.get("_numbered_margin") and not (contents_margin or in_index or page.rotation)
+                                 and not any(fitz.Rect(link["from"]).intersects(line["bbox"]) for link in page.get_links()))
                 if (region == "bottom" and not sequential_folio
                         and (contents_margin or (in_index and not near_edge))) and any(
                         other is not line and abs(other["bbox"][3] - y1) < body_size * .35
@@ -1163,7 +1168,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     or re.fullmatch(r"\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\s+\d{1,2}:\d{2}(?:\s*[ap]m)?", line["text"], re.I))
                 # Native margin boxes cannot safely crop a rotated rendering.
                 if (settings.get("remove_headers", True) and margin_sized and not (mode == "auto" and unresolved_rotation)
-                        and (page_number or numbered_margin_row or production_footer or (header_style and repeated_key in repeated))):
+                        and (page_number or numbered_margin_row or running_title or production_footer
+                             or (header_style and repeated_key in repeated))):
                     removed = True
                     continue
                 lines.append(line)

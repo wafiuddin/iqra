@@ -1,10 +1,10 @@
-# Iqra roadmap · Iteration 25
+# Iqra roadmap · Iteration 26
 
-[Previous plan](ROADMAP-24.md) · [Results](ITERATIONS.md#iteration-24)
+[Previous plan](ROADMAP-25.md) · [Results](ITERATIONS.md#iteration-25)
 
-## Remove mirrored running titles without losing prose
+## Protect illustrated pages from layout changes
 
-1. Recover the interrupted story in a six-page book with alternating folios beside a repeated footer. Require stable typography, repeated position and page progression. Keep real dates, numbered titles, tables of contents and disabled cleanup.
-2. Check the 13 paragraphs, the first cross-page sentence, direct page 2 start, the removal note and unchanged PDF. Compare both downloads and the paginated reader.
+1. Check the fixed-layout package, spread setting and every sheet viewport against the corresponding artwork. Include an uneven split, RTL page order, a selected interior cover, rotated or landscape sheets and repeated artwork.
+2. Verify unchanged EPUB and KEPUB, reject altered layout instructions, retain ordinary prose and keep image inspection bounded. Recheck split navigation and both reading directions.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.

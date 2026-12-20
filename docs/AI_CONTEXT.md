@@ -364,3 +364,7 @@ Keep [line-wrap evidence](WORD_WRAPS.md) local to the publication. A smaller hyp
 ## Arabic and Jawi credits
 
 Preserve [printed byline evidence](RTL_CREDITS.md), distinguish translator or other works from the author, require a usable Unicode map and keep labels in the book. Rerun test_rtl_credits.py, test_multilingual_credits.py and the four multilingual-credits browser cases.
+
+## Alternating print margins
+
+Keep the [numbered margin checks](MARGINS.md) gated by font, location and consistent folios. Retain linked labels, real years, uncertain positions and disabled cleanup. Protect the five joined sentences as well as the direct starts in test_numbered_margins.py and printed-lines.spec.cjs.
