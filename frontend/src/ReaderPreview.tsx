@@ -285,7 +285,9 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
               const column = columnForRect(rect);
               if (column !== pageRef.current) goToPage(column);
             }}>
-            {chapter.blocks[0]?.type !== 'heading' && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
+            {chapter.blocks[0]?.type !== 'heading'
+              && !(chapter.blocks[0]?.image_role === 'chapter-mark' && chapter.blocks[1]?.type === 'heading')
+              && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
             {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtlText} onImageLoad={paginate} onNavigatePage={followContents} noteIds={noteIds} onNote={followNote} activeNote={noteReturn?.noteId}/>)}
           </div>
         </div>

@@ -32,6 +32,8 @@ sys.stdout.buffer.write(doc.tobytes())
     for(const width of [1280,350]) {
       await page.setViewportSize({width,height:820})
       await expect(page.locator('.ereader-content .chapter-mark img')).toBeVisible()
+      await expect(page.locator('.ereader-content [data-block-id^="title-"]')).toHaveCount(0)
+      await expect(page.locator('.ereader-content h1')).toHaveText("Under the Sky")
       await expect.poll(()=>page.locator('.ereader-viewport').evaluate(el=>{
         const bounds=el.getBoundingClientRect()
         const [art,heading,para]=['figure img','h1','p'].map(s=>el.querySelector(s)?.getClientRects()[0])
