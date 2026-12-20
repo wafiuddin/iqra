@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowUpRight, Bookmark, BookmarkPlus, NotebookPen, Pencil, Quote, Trash2 } from 'lucide-react';
+import { Download, ArrowLeft, ArrowUpRight, Bookmark, BookmarkPlus, NotebookPen, Pencil, Quote, Trash2 } from 'lucide-react';
 import { api } from './api';
 import type { Book, Chapter } from './types';
 import Modal from './Modal';
@@ -14,7 +14,7 @@ type Entry = {
 type Notes = { revision: number; entries: Entry[] };
 type Candidate = { place: Place; quote: string };
 type Reader = {
-  book: Book; chapter: Chapter; dirty: boolean; viewport: RefObject<HTMLDivElement | null>;
+  book: Book; chapter: Chapter; dirty: boolean; kepub: boolean; viewport: RefObject<HTMLDivElement | null>;
   location: () => Place; fixed?: boolean;
   visit: (page: number, place?: Place, quote?: string) => void;
 };
@@ -82,7 +82,7 @@ export default function Notebook(props: Reader) {
 }
 
 type Edit = { id?: string; original: string; note: string; quote: string; place?: Place };
-function NotebookDialog({ book, bookmark, fixed, selection, dirty, visit, close }: Reader & {
+function NotebookDialog({ book, kepub, bookmark, fixed, selection, dirty, visit, close }: Reader & {
   bookmark: Place; selection?: Candidate | string; close: () => void;
 }) {
   const endpoint = '/books/' + book.id + '/notebook';
@@ -91,6 +91,7 @@ function NotebookDialog({ book, bookmark, fixed, selection, dirty, visit, close 
     ? { ...selection, original: '', note: '' } : undefined);
   const [error, setError] = useState(typeof selection === 'string' ? selection : '');
   const [pending, setPending] = useState(false);
+  const [savingFile, setSavingFile] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -143,6 +144,31 @@ function NotebookDialog({ book, bookmark, fixed, selection, dirty, visit, close 
       if (!id) list.current?.scrollTo(0, 0);
     } catch (e) { setError((e as Error).message); }
     finally { setPending(false); }
+  }
+
+  async function download(format: 'epub' | 'kepub') {
+    if (!notes || pending || dirty) return;
+    setPending(true); setError(''); setNotice(''); setSavingFile(format.toUpperCase());
+    try {
+      const response = await fetch('/api' + endpoint + '/download/' + format, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updated_at: book.updated_at, revision: notes.revision }),
+      });
+      if (!response.ok) {
+        const reason = await response.json().catch(() => null);
+        throw new Error(reason?.detail || 'Could not download this notebook.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      const title = book.metadata.title.replace(/[\\/:*?"<>|\p{Cc}]/gu, '').trim();
+      link.download = 'Reading notes - ' + (Array.from(title).slice(0, 44).join('') || 'Iqra')
+        + (format === 'kepub' ? '.kepub.epub' : '.epub');
+      link.href = url;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setNotice('Notebook checked. Download started.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setSavingFile(''); setPending(false); }
   }
 
   const entries = notes?.entries.slice().reverse().filter(item =>
@@ -212,7 +238,14 @@ function NotebookDialog({ book, bookmark, fixed, selection, dirty, visit, close 
             </li>;
           })}
         </ul>}
-        <p className="notebook-hint">Saved locally, separate from book downloads and backups. Deleting this book removes its notebook.</p>
+        {!!notes.entries.length && <div className="notebook-export">
+          <div><Download size={16} aria-hidden/><strong>Download notes</strong></div>
+          {savingFile ? <p role="status">Checking {savingFile}…</p> : <div>
+            <button className="text-button" disabled={pending || dirty} onClick={() => void download('epub')}>EPUB</button>
+            {kepub && <button className="text-button" disabled={pending || dirty} onClick={() => void download('kepub')}>KEPUB</button>}
+          </div>}
+        </div>}
+        <p className="notebook-hint">Private notes stay out of your book and backups. Deleting this book removes its notebook.</p>
       </>)}
     </div>
   </Modal>;

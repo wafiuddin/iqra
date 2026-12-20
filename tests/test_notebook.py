@@ -235,3 +235,33 @@ def test_notebook_edits_survive_an_actual_rebuild_and_undo_without_changing_file
     assert read(client, url) == dict(revision=2, entries=[dict(entry, note="Still here")])
     assert client.get(path + "/source").content == source
     assert {link: client.get(link).content for link in files} == files
+
+
+def test_only_the_requested_notebook_version_can_be_exported(client, saved, monkeypatch):
+    from backend import notebook_export
+
+    book, url = saved
+    path = url + "/download/epub"
+    assert client.post(path, json=version(book, 0)).status_code == 409
+    created = write(client, url, mark(book, note="For later"))
+    assert client.post(path, json=version(book, 0)).status_code == 409
+    assert client.post(path, json={"revision": 1, "updated_at": "stale"}).status_code == 409
+    assert client.post(url + "/download/other", json=version(book, 1)).status_code == 422
+    assert client.post(path, json=dict(version(book, 1), entries=[])).status_code == 422
+
+    def fail(*args):
+        raise ValueError("A private passage should not appear in an error.")
+
+    with monkeypatch.context() as local:
+        local.setattr(notebook_export, "export_bytes", fail)
+        response = client.post(path, json=version(book, 1))
+        assert response.status_code == 422 and "private passage" not in response.text
+    with main.notebook_writer:
+        assert client.post(path, json=version(book, 1)).status_code == 409
+    response = client.post(path, json=version(book, 1))
+    assert response.status_code == 200 and response.content.startswith(b"PK")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-type"] == "application/epub+zip"
+    assert 'filename="reading-notes.epub"' in response.headers["content-disposition"]
+    assert read(client, url) == created
+    assert storage.read_book(book["id"]) == book

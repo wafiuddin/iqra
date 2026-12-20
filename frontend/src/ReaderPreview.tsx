@@ -104,6 +104,7 @@ type ReaderProps = {
   onSpreadSide: (side?: 'left' | 'right') => void;
   onVisibleSource: (page: number) => void;
   dirty: boolean;
+  kepub: boolean;
   onNotebookVisit: (page: number, place?: Place, quote?: string) => void;
   findTarget?: BookMatch;
   sourceTarget?: { page: number; request: number; blockId?: string };
@@ -113,7 +114,7 @@ export default function ReaderPreview(props: ReaderProps) {
   return pageEdition(props.book) ? <PageReader {...props}/> : <TextReader {...props}/>;
 }
 
-function TextReader({ book, dirty, onNotebookVisit, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
+function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
   const chapter = book.chapters?.[chapterIndex];
   const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -319,7 +320,7 @@ function TextReader({ book, dirty, onNotebookVisit, chapterIndex, onChapterChang
       : contentsReturn && <button className="reader-return" onClick={returnToContents}>{rtl ? <ArrowRight size={14}/> : <ArrowLeft size={14}/>}Back to contents</button>}
     <div className="reading-toolbar">
       <span><span className="reading-dot"/>Reading preview</span>
-      <Notebook book={book} chapter={chapter} dirty={dirty} viewport={viewportRef} visit={onNotebookVisit}
+      <Notebook book={book} chapter={chapter} dirty={dirty} kepub={kepub} viewport={viewportRef} visit={onNotebookVisit}
         location={() => {
           const here = anchorRef.current;
           const current = here?.chapterId === chapter.id && chapter.blocks.find(b => b.id === here.blockId);
@@ -394,7 +395,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
 
 // Keep each preserved sheet intact. Only the visible page is decoded, even
 // when the PDF has hundreds of panels and no chapter bookmarks.
-function PageReader({ book, dirty, onNotebookVisit, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
+function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
   const rtl = turnsRightToLeft(book);
   const sheets = useMemo(() => book.chapters!.flatMap(chapter => {
     const rows = [...chapter.blocks];
@@ -449,7 +450,7 @@ function PageReader({ book, dirty, onNotebookVisit, sourcePage, sourceTarget, on
   return <div className="iqra-reader page-reader" aria-label="Illustrated ebook reader" data-reading-direction={rtl ? 'rtl' : 'ltr'}>
     <div className="reading-toolbar">
       <span><span className="reading-dot"/>Full-page preview</span>
-      <Notebook book={book} chapter={chapter} dirty={dirty} fixed viewport={viewport} visit={onNotebookVisit}
+      <Notebook book={book} chapter={chapter} dirty={dirty} kepub={kepub} fixed viewport={viewport} visit={onNotebookVisit}
         location={() => ({ chapterId: chapter.id, blockId: block.id, start: 0 })}/>
       <button className="reader-settings-button" onClick={() => { setZoomed(!zoomed); viewport.current?.focus({ preventScroll: true }); }}>
         {zoomed ? <ZoomOut size={16}/> : <ZoomIn size={16}/>}{zoomLabel}

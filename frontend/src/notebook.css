@@ -35,6 +35,10 @@
   border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
 .notebook > blockquote { max-height: 30dvh; overflow: auto; }
 .notebook .notebook-thought { font-size: 15px; color: var(--ink); white-space: pre-wrap; }
+.notebook-export, .notebook-export > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.notebook-export { border-top: 1px solid var(--line); padding-top: 10px; justify-content: space-between; }
+.notebook-export > div:first-child { gap: 7px; font-size: 13px; }
+.notebook-export .text-button { text-decoration: underline; text-underline-offset: 4px; }
 .notebook .notebook-hint { font-size: 12px; }
 @media (max-width: 540px) {
   .notebook li { padding: 12px 10px 6px; }

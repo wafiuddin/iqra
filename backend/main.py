@@ -841,6 +841,35 @@ def remove_mark(book_id: str, entry_id: str, request: notebook.Version):
     return _change_notebook(book_id, request, entry_id)
 
 
+notebook_writer = threading.BoundedSemaphore(1)
+
+
+@app.post("/api/books/{book_id}/notebook/download/{format}")
+def download_notes(book_id: str, format: str, request: notebook.Version):
+    from backend.notebook_export import export_bytes
+
+    if format not in ("epub", "kepub"):
+        raise HTTPException(422, "Choose EPUB or KEPUB.")
+    # Only the snapshot needs the project lock. Validation can take seconds.
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        entries = notebook.read(book, request)["entries"]
+        if not entries:
+            raise HTTPException(409, "Add an entry before exporting your notebook.")
+    if not notebook_writer.acquire(blocking=False):
+        raise HTTPException(409, "Another notebook is being prepared. Try again shortly.")
+    try:
+        data = export_bytes(book, entries, format)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise HTTPException(422, "Could not produce a checked notebook. Your notes are still saved.") from exc
+    finally:
+        notebook_writer.release()
+    suffix = ".kepub.epub" if format == "kepub" else ".epub"
+    return Response(data, media_type="application/epub+zip",
+                    headers={"Content-Disposition": f'attachment; filename="reading-notes{suffix}"'})
+
+
 @app.post("/api/books/{book_id}/screen")
 def file_screen(book_id: str, request: screens.Screen):
     return retry_action(book_id, screens.preview, request)

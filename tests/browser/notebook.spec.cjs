@@ -99,6 +99,33 @@ test('save a styled passage, return across chapters, edit and remove a local not
     await button('Remove entry').first().click();
     await expect(dialog.getByRole('listitem')).toHaveCount(1);
     await expect(dialog.locator('blockquote')).toHaveText(quote);
+    await dialog.getByRole('button',{name:'Edit note'}).click();
+    await dialog.getByRole('textbox').fill('The harbour in the moonlight.\nڤاڬي 🌙');
+    await button('Update note').click();
+    await expect(dialog.getByRole('status')).toHaveText('Note updated.');
+    for (const format of ['EPUB','KEPUB']) {
+      const [file]=await Promise.all([
+        page.waitForEvent('download',{timeout:45000}),
+        dialog.getByRole('button',{name:format,exact:true}).click()
+      ]);
+      expect(file.suggestedFilename()).toBe('Reading notes - Lights across the bay'+(format==='KEPUB'?'.kepub.epub':'.epub'));
+      execFileSync(path.resolve(__dirname,'../../.venv/bin/python'),['-c',[
+        'import sys,zipfile,pymupdf,xml.etree.ElementTree as ET',
+        'data=open(sys.argv[1],"rb").read()',
+        'with zipfile.ZipFile(sys.argv[1]) as z:',
+        '    root=ET.fromstring(z.read("EPUB/chapter-1.xhtml"))',
+        '    text="".join(root.itertext())',
+        '    assert text.count("lantern glowed above the jetty")==1',
+        '    assert "The harbour in the moonlight." in text and "ڤاڬي 🌙" in text',
+        '    assert "children followed" not in text',
+        '    assert "EPUB/fonts/NotoNaskhArabic-Regular.otf" in z.namelist()',
+        'with pymupdf.open(stream=data,filetype="epub") as d:',
+        '    d.layout(width=320,height=460,fontsize=19)',
+        '    visible=" ".join(" ".join(p.get_text() for p in d).split())',
+        '    assert "lantern glowed above the jetty" in visible,visible',
+        '    assert "The harbour in the moonlight." in visible,visible',
+      ].join('\n'),await file.path()]);
+    }
     expect(await read()).toEqual(saved);
     for(const [i,file] of Object.values(saved.exports).entries())
       expect((await (await request.get(file)).body()).equals(downloads[i])).toBe(true);

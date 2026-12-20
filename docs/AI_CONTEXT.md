@@ -408,3 +408,7 @@ Detect Arabic script anywhere in reflowable text. Keep Latin-first paragraphs le
 ## Reading notes
 
 Keep the [notebook](NOTEBOOK.md) in a separate per-project file across rebuild and undo. Never put entries into the ordinary publication, reading position, backup, logs or library list. Derive page spans and spread side on the server. Validate UTF-16 offsets and both versions. Prefer the original unchanged block before testing for a unique match in the same span. Keep unlinked entries readable. Run test_notebook.py and browser/notebook.spec.cjs, including an RTL spread.
+
+## Reading notebook files
+
+Keep notebook files separate from ordinary exports. Snapshot the saved entries with both versions under the lock. Release the lock before calling the standard export pipeline in a temporary directory. Preserve source attribution without crediting the source author for private notes. Check ebook contents, chapter navigation, mixed-script font, page ranges and cleanup on failure in test_notebook_export.py, test_notebook.py and the real browser downloads.

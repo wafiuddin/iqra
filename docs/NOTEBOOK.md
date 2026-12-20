@@ -9,6 +9,12 @@ Open a saved book in **Reading preview**. The notebook icon sits above the scree
 
 Save any edits to the book before creating or opening an entry. For a passage crossing printed pages, the location names the paragraph’s source range. Reader screen numbers can change with type size.
 
+## Take your notebook with you
+
+Under **Download notes**, choose **EPUB** or **KEPUB**. KEPUB appears when the converter is installed. Iqra builds a new book titled *Reading notes · [book title]*. The first selected chapter names the source. A contents entry opens each chapter you marked. Bookmarks use the printed location and any comment. Passages include your exact selection. No original page images are copied.
+
+The file lists entries in PDF order within each chapter. Entries on the same page keep the order you saved them. Both formats go through the regular validation and content checks. This is a readable copy. It cannot restore editable notes to another project. Keep the file private if it contains personal writing.
+
 ## If the words change
 
 A passage stores the exact text you selected. An unchanged paragraph reopens at its saved character position. After a correction or a rebuild, Iqra can follow a unique match in the same PDF page range. A repeated or missing passage keeps its quotation and your comment. **View PDF page** opens the source when it is still in the selected page range.

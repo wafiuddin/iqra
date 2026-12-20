@@ -459,7 +459,7 @@ export default function App() {
                       void refreshLibrary();
                     }}/>
                 </div>}
-                <ReaderPreview dirty={dirty} onNotebookVisit={(page, place, quote) => {
+                <ReaderPreview dirty={dirty} kepub={!!health?.kepubify} onNotebookVisit={(page, place, quote) => {
                   if (!place) showSourcePage(page);
                   else if (fixed) navigatePage(page, false, place.blockId);
                   else pickPassage({ ...place, end: place.start + (quote?.length ?? 0) });

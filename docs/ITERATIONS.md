@@ -39,6 +39,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `git log -1 -- docs/ROADMAP-33.md` |
 | 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `git log -1 -- docs/ROADMAP-34.md` |
 | 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `git log -1 -- docs/ROADMAP-35.md` |
+| 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `git log -1 -- docs/ROADMAP-36.md` |
 
 ## Iteration 1
 
@@ -452,3 +453,11 @@ The extended Python run passed 175 tests. Four serif and sans-serif downloads pa
 The [notebook](NOTEBOOK.md) now keeps selected passages and bookmarks in each local project. It can return to the selected words or one physical half of an illustrated spread. The reader checks the saved edition and notebook revision, preserves an exact jump when opening the panel, warns on unsaved text and keeps a quotation if its position is lost.
 
 All ten API tests passed, including concurrent windows and a rebuild followed by undo. The two browser scenarios passed with the three existing reader tests, then passed again after the stale-tab and unsaved-text checks. The saved book, PDF and both downloads stayed byte-identical. Repeating the edition 30 comparison gave 640 matching screens and 320 resolved source links. The next cycle takes the private notebook to the e-reader as a separate book.
+
+## Iteration 36
+
+### A separate book of reading notes
+
+[Download notes](NOTEBOOK.md#take-your-notebook-with-you) builds a separate publication in a temporary directory. It preserves source credits, chapter navigation, exact quotations, personal writing, PDF references and spread halves. Regular downloads remain unchanged.
+
+The 22 notebook API and packaging tests passed, including a full 300-entry example and an interrupted export. Two browser tests passed. From the browser we downloaded both formats, checked the stored XHTML, verified a Jawi note and the font, and opened the books at 320 × 460 points with 19 point type. Both showed the quotation and comment. The original downloads and source PDF matched the earlier bytes. Reading on a small screen also showed how much of the window is occupied by the studio.

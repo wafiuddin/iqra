@@ -162,3 +162,5 @@ New export reports can include `validation.content` keyed by checked format. Eac
 - Each entry includes a permanent `id`, the original position fields, `chapter_title`, `page`, `end_page`, `side`, `quote` and `note`. Its computed `target` is either `{chapterId,blockId,start}` or null. [Relinking and limits](docs/NOTEBOOK.md) apply independently of the book's editor, validation, backup and export state.
 
 The server writes `notebook.json` atomically in the project directory. The file is outside both the active and previous edition swaps. Project deletion removes it.
+
+`POST /api/books/{id}/notebook/download/{format}` takes the same two versions. The format is `epub` or `kepub`. A nonempty snapshot produces a separate binary attachment with a fresh publication ID, chapter navigation and PDF references. Only one notebook is packaged at once. A stale snapshot, busy writer or empty notebook returns 409. Failed validation returns 422. Rendering happens in a temporary folder outside the book and releases the project lock. The original validation, exports and notebook revision are unchanged.

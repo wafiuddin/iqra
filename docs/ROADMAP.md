@@ -1,11 +1,11 @@
-# Iqra roadmap · Iteration 36
+# Iqra roadmap · Iteration 37
 
-[Previous plan](ROADMAP-35.md) · [Results](ITERATIONS.md#iteration-35)
+[Previous plan](ROADMAP-36.md) · [Results](ITERATIONS.md#iteration-36)
 
-## Take your notes to an e-reader
+## Give the page room without losing your place
 
-Make a separate, reflowable reading notebook with chapter navigation, source credits and PDF page references. Keep the selected words distinct from personal notes, preserve page ranges and label spread halves. Generate EPUB and KEPUB on request. Never append private notes to ordinary downloads or modify the original book.
+Add a single optional focus control in Reading preview. Keep the existing reader mounted and adapt it to the available window. Retain type, page direction, the highlighted passage, note returns and physical spread side. Keep the rest of the studio out of the tab order until the reader exits.
 
-Test right-to-left writing and inline Arabic, punctuation, long notes, same-titled chapters and a full notebook. Reject stale export requests, clear temporary files on error and verify both ebook formats against the saved entries. Open the resulting files with a separate renderer.
+Check phone and desktop, raised text, darkness, reduced motion, Escape, focus return and navigation after resizing. A notebook dialog must dismiss before focus mode. The focused layout is a reading preference. It must never change how a book is exported.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
