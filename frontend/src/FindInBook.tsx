@@ -25,6 +25,7 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
   const afterSearch = useRef<'pick' | 'focus' | undefined>(undefined);
   const [query, setQuery] = useState(initialQuery);
   const [whole, setWhole] = useState(false);
+  const [matchMarks, setMatchMarks] = useState(false);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [skip, setSkip] = useState(0);
   const [results, setResults] = useState<SearchResults>();
@@ -35,11 +36,11 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
     if (!active) return;
     const task = new AbortController();
     const timer = window.setTimeout(async () => {
-      const next = await searchBook(chapters, query, skip, task.signal, { whole, caseSensitive });
+      const next = await searchBook(chapters, query, skip, task.signal, { whole, caseSensitive, matchMarks });
       if (!task.signal.aborted && next) setResults(next);
     }, 100);
     return () => { clearTimeout(timer); task.abort(); };
-  }, [chapters, query, active, skip, whole, caseSensitive]);
+  }, [chapters, query, active, skip, whole, caseSensitive, matchMarks]);
 
   useEffect(() => {
     if (!results) return;
@@ -87,6 +88,10 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
           onChange={e=>{ restart(); setWhole(e.target.checked); }}/>Whole words</label>
         <label><input type="checkbox" checked={caseSensitive}
           onChange={e=>{ restart(); setCaseSensitive(e.target.checked); }}/>Match case</label>
+        {(matchMarks || /\p{Script=Arabic}/u.test(query)) && <label>
+          <input type="checkbox" checked={matchMarks}
+            onChange={e=>{ restart(); setMatchMarks(e.target.checked); }}/>Match Arabic marks
+        </label>}
       </div>
       <p role="status">{status}</p>
       {results && total > 0 && <>

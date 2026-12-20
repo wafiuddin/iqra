@@ -25,3 +25,7 @@ Choose a result to see that passage beside the PDF. Escape returns to the same s
 ## Narrow the results
 
 **Whole words** keeps a short query like `la` out of `laut`, `pelaut` and `la-la`. It treats letters, combining marks, numbers and connector punctuation as part of a word. A hyphen or apostrophe between letters also keeps them together. **Match case** distinguishes `La` from `la`. Both filters start off and reset the results to the first screen when changed. The usual Arabic search normalization still applies. Word boundaries follow this character rule, so languages without spaces may work better with Whole words off.
+
+## Check a hamza or vowel
+
+Enter an Arabic-script query. Turn on **Match Arabic marks** to distinguish أمل, امل and أملُ. The default search groups them together. The filter still treats a precomposed letter and the same letter with a combining mark alike, and ignores elongation. It keeps a final vowel attached to its letter. Choose a result to select the original text, including its marks. The next search starts with the filter off.

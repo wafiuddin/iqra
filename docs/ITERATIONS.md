@@ -21,6 +21,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 15 | [Read newspaper columns across a single printing rule](ROADMAP-15.md) | [Results](#iteration-15) | `git log -1 -- docs/ROADMAP-15.md` |
 | 16 | [Recognize Malay and Indonesian credits and protect the package metadata](ROADMAP-16.md) | [Results](#iteration-16) | `git log -1 -- docs/ROADMAP-16.md` |
 | 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `git log -1 -- docs/ROADMAP-17.md` |
+| 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `git log -1 -- docs/ROADMAP-18.md` |
 
 ## Iteration 1
 
@@ -280,3 +281,11 @@ The one-page multilingual comparison still fell back to an image when just one l
 Six initial failures included five layouts that became full-sheet images. The [wrapped comparison](MIXED_PROSE.md) now recovers all 61 words from nine printed rows in six paragraphs. There were 277 distinct structural passes and six representative files passed EPUBCheck without warnings. The combined package, credits and wrapping run passed 116 tests. The eight browser checks included a side-by-side import, exact text and direction in the reader, unchanged source and matching export counts. Capitalized continuations and ambiguous sentence boundaries still use the safe fallback.
 
 A seven-spelling search fixture showed why a reader reviewing Arabic OCR needs to distinguish a hamza or a final vowel after the default broad search.
+
+## Iteration 18
+
+### Inspect one spelling
+
+[Find in book](FIND.md#check-a-hamza-or-vowel) now offers **Match Arabic marks** for Arabic-script queries. All seven spellings matched the broad search. The focused search selected one with a final vowel and kept its original editor range beside an emoji. Canonically equivalent spellings and elongation behaved alike. The eight combined bilingual and search checks passed, including OCR review and a 320 px draft. Reopening the dialog reset the filter. The build passed all 66 color checks.
+
+An independent format probe found six ways that both downloads could lose styling or structure while every word still matched.

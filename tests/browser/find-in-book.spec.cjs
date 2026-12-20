@@ -122,3 +122,35 @@ test('find preserves Jawi letters, selects exact marked Arabic, includes drafts 
     await request.delete(endpoint);
   }
 });
+
+test('distinguish hamza and vowel marks while preserving the original editor selection',async({page,request},info)=>{
+  const {endpoint,saved,read}=await fixture(page,request);
+  try {
+    await page.setViewportSize({width:320,height:760});
+    await page.getByRole('tab',{name:'Edit chapters'}).click();
+    const original=await find(page,'ڤاڬي');
+    await original.locator('mark').click();
+    const field=page.locator('[data-edit-id="rtl"]');
+    const forms=['أمل','ا\u0654مل','امل','أَمَل','أملُ','أمـل','ٱمل'];
+    await field.fill('🌙 '+forms.join(' · ')+' · ڤاڬي');
+    const dialog=await find(page,'امل');
+    await expect(dialog.locator('mark')).toHaveText(forms);
+    await dialog.getByLabel('Match Arabic marks').check({timeout:3000});
+    await expect(dialog.locator('mark')).toHaveText(['امل']);
+    await dialog.getByRole('searchbox').fill('أمل');
+    await expect(dialog.locator('mark')).toHaveText(['أمل','ا\u0654مل','أمـل']);
+    await dialog.getByLabel('Whole words').check();
+    await expect(dialog.locator('mark')).toHaveText(['أمل','ا\u0654مل','أمـل']);
+    await dialog.getByRole('searchbox').fill('أملُ');
+    await expect(dialog.locator('mark')).toHaveText(['أملُ']);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await dialog.screenshot({path:info.outputPath('marks.png')});
+    await dialog.locator('mark').click();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd))).toBe('أملُ');
+    const again=await find(page,'امل');
+    await expect(again.getByLabel('Match Arabic marks')).not.toBeChecked();
+    await expect(again.locator('mark')).toHaveText(forms);
+    expect(await read()).toEqual(saved);
+  } finally { await request.delete(endpoint); }
+});

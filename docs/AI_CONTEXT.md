@@ -336,3 +336,7 @@ Keep [title-page evidence](MULTILINGUAL_CREDITS.md) separate from a publisher, r
 ## Wrapped bilingual text
 
 Retain the [wrap checks](MIXED_PROSE.md) on top of native glyph verification. Do not loosen the gap between scripts to recover line wraps. Include the shuffled and three-line cases in test_mixed_wrapping.py and the wrapped fixture in mixed-reader.spec.cjs.
+
+## Exact Arabic mark comparisons
+
+Keep the default search broad. In [Find](FIND.md#check-a-hamza-or-vowel), optional marks matching preserves combining marks while treating canonical variants alike. Pass the same folding options to range mapping. Test the original selection, trailing vowel, emoji, OCR context and default reset with find-in-book and find-ocr browser tests.
