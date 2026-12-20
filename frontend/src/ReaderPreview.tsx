@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Settings2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Block, Book } from './types';
+import type { BookMatch } from './bookSearch';
 import './reader.css';
 import IqraLogo from './IqraLogo';
 
@@ -28,6 +29,26 @@ function textNodes(element: Element): Text[] {
   for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.textContent?.length) nodes.push(node as Text);
   return nodes;
 }
+function markPassage(element: HTMLElement, match: BookMatch) {
+  // The search uses the same UTF-16 units as DOM Range and textarea selections.
+  // Preserve inline runs and the column widths used to restore reading position.
+  if (typeof Highlight !== 'undefined' && CSS.highlights) {
+    const range = document.createRange();
+    let offset = 0;
+    for (const node of textNodes(element)) {
+      if (match.start >= offset && match.start < offset + node.length) range.setStart(node, match.start - offset);
+      if (match.end <= offset + node.length) {
+        range.setEnd(node, match.end - offset);
+        CSS.highlights.set('iqra-passage', new Highlight(range));
+        return () => { CSS.highlights.delete('iqra-passage'); };
+      }
+      offset += node.length;
+    }
+  }
+  element.classList.add('found-passage');
+  return () => element.classList.remove('found-passage');
+}
+
 function pointRange(node: Text, offset: number) {
   const range = document.createRange(); const start = Math.min(Math.max(0, offset), Math.max(0, node.length - 1));
   range.setStart(node, start); range.setEnd(node, Math.min(node.length, start + 1)); return range;
@@ -72,6 +93,7 @@ type ReaderProps = {
   onChapterChange: (index: number) => void;
   onNavigatePage: (page: number, blockId?: string) => void;
   onVisibleSource: (page: number) => void;
+  findTarget?: BookMatch;
   sourceTarget?: { page: number; request: number; blockId?: string };
 };
 
@@ -79,7 +101,7 @@ export default function ReaderPreview(props: ReaderProps) {
   return pageEdition(props.book) ? <PageReader {...props}/> : <TextReader {...props}/>;
 }
 
-function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, onVisibleSource }: ReaderProps) {
+function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
   const chapter = book.chapters?.[chapterIndex];
   const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -187,6 +209,24 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
       || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
     if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
   }, [sourceTarget?.request]);
+  useLayoutEffect(() => {
+    if (!findTarget || findTarget.chapterId !== chapter?.id) return;
+    const element = contentRef.current?.querySelector<HTMLElement>(
+      `[data-block-id="${CSS.escape(findTarget.blockId)}"]`);
+    if (!element) return;
+    setNoteReturn(null);
+    setContentsReturn(null);
+    anchorRef.current = { chapterId: chapter.id, blockId: findTarget.blockId, offset: findTarget.start };
+    remember(`iqra-reading-${book.id}`, anchorRef.current);
+    targetEdge.current = null;
+    paginate();
+    const clear = markPassage(element, findTarget);
+    const focus = requestAnimationFrame(() => {
+      viewportRef.current?.focus({ preventScroll: true });
+      viewportRef.current?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => { cancelAnimationFrame(focus); clear(); };
+  }, [findTarget, chapter?.id]);
   useLayoutEffect(() => {
     setMeasured(false); paginate();
     let live = true;

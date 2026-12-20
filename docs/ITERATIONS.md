@@ -110,3 +110,9 @@ The English and Arabic browser cases passed. At 360 px the Arabic fixture showed
 The expanded OCR run passed 163 tests, including 25 difficult pages, the independent five-language set and the new Arabic controls. The original 125 paragraph boundaries were intact. Automatic OCR still had 16 character edits in 6,135 characters on the 25 pages.
 
 ## Iteration 7
+
+### Find in book
+
+The new [draft search](FIND.md) returns 40 results per screen and includes Arabic and Jawi. Standalone tests on 1,500 synthetic blocks scanned 2.1 million Arabic characters in 38 ms and 3 million Latin characters in 19 ms locally. Timings exclude rendering and vary with hardware. A separate 320 px check exercised keyboard focus and cancellation.
+
+The integrated tests selected the first word of a styled phrase in a long paragraph, resized the reader, reopened it and followed a note. The first reload assertion measured the browser viewport before scrolling to the reader. The revised test brings the reader into view and checks the start of the phrase. At 360 px, search paged through 210 occurrences, selected marked Arabic after an emoji and found an unsaved edit without saving it. The book on disk stayed unchanged.

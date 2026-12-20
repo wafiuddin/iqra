@@ -1,0 +1,85 @@
+.find-trigger {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 37px;
+  margin: 12px 10px 0;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--brand-tint);
+}
+.find-trigger:hover { background: var(--brand-soft); }
+.book-find { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.book-find-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  color: var(--primary);
+}
+.book-find-field:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.book-find-field input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 10px 11px 0;
+  color: var(--ink);
+  font-size: 16px;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.book-find-field input::placeholder { color: var(--muted); }
+.book-find p { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0; }
+.book-find ol {
+  max-height: min(46dvh, 410px);
+  list-style: none;
+  padding: 0 3px;
+  margin: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.book-find li + li { border-top: 1px solid var(--line); }
+.book-find li button {
+  display: block;
+  width: 100%;
+  padding: 12px 10px;
+  text-align: start;
+  border-radius: 9px;
+  outline-offset: -3px;
+}
+.book-find li button:is(:hover, :focus-visible) { background: var(--brand-tint); }
+.book-find-place {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.book-find-place bdi { overflow: hidden; text-overflow: ellipsis; }
+.book-find-place span { color: var(--muted); font-weight: 500; }
+.book-find-snippet {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.book-find mark { color: var(--ink); background: var(--accent-soft); border-radius: 2px; }
+.book-find-pages { display: flex; justify-content: space-between; gap: 10px; }
+.book-find-pages .text-button { min-height: 36px; font-size: 13px; }
+
+@media (max-width: 540px) {
+  .contents-panel:has(.find-trigger) { max-height: none; }
+  .contents-panel .find-trigger { margin: 0 10px 9px; }
+  .book-find li button { padding-inline: 6px; }
+}

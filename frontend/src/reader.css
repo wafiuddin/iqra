@@ -126,3 +126,10 @@
   break-after: avoid;
 }
 .ereader-content .chapter-mark + h1 { margin-top: .3em; }
+
+.ereader-content ::highlight(iqra-passage) {
+  color: var(--ink);
+  background-color: var(--accent-soft);
+  text-decoration: underline;
+}
+.ereader-content .found-passage { outline: 2px solid var(--accent); outline-offset: -2px; }
