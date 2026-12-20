@@ -301,7 +301,7 @@ def _promote_subheads(blocks, lines, width, body_size, settings=None, columns=No
 
 
 def _reference_blocks(blocks, lines, groups, body_size, settings, columns):
-    from .extract import _join_runs, _paragraphs
+    from .extract import _group_runs, _paragraphs
     page_no = blocks[0]['source_page']
     starts = {id(group[0]): group for group in groups}
     consumed = {id(line) for group in groups for line in group}
@@ -312,9 +312,7 @@ def _reference_blocks(blocks, lines, groups, body_size, settings, columns):
                 result.extend(_paragraphs(pending, page_no, body_size, settings, columns))
                 pending = []
             group = starts[id(line)]
-            runs = []
-            for item in group:
-                runs = _join_runs(runs, item['runs'], settings.get('dehyphenate', True))
+            runs = _group_runs(group, settings)
             result.append({'id': '', 'type': 'paragraph', 'text': ''.join(run['text'] for run in runs),
                 'runs': runs, 'source_page': page_no, '_top': group[0]['bbox'][1],
                 '_bottom': group[-1]['bbox'][3], '_left': group[0]['bbox'][0],
@@ -346,7 +344,7 @@ def refine_structured_blocks(blocks, ordered_lines, page_width, body_size, setti
     rows = _date_rows(ordered_lines, body_size) or _roster_rows(ordered_lines, body_size)
     if not rows:
         return _promote_subheads(deepcopy(blocks), ordered_lines, page_width, body_size, settings, columns)
-    from .extract import _join_runs, _paragraphs
+    from .extract import _continued_runs, _join_runs, _paragraphs
     page_no = blocks[0]['source_page']
     consumed = {id(line) for label, _, values, annotations in rows for line in [label] + values + annotations}
     # Date lines with an inline event create a synthetic value; the original
@@ -356,8 +354,10 @@ def refine_structured_blocks(blocks, ordered_lines, page_width, body_size, setti
     for label, label_runs, values, annotations in rows:
         runs = [{**run, 'bold': True} for run in label_runs]
         runs = _join_runs(runs, [{'text': '— ', 'bold': False, 'italic': False}], False)
+        previous = {}
         for value in values:
-            runs = _join_runs(runs, value['runs'], settings.get('dehyphenate', True))
+            runs = _continued_runs(runs, value['runs'], settings, previous)
+            previous = value
         bottom = max([label['bbox'][3]] + [value['bbox'][3] for value in values])
         assembled.append({'id': '', 'type': 'paragraph', 'text': ''.join(r['text'] for r in runs), 'runs': runs,
             'source_page': page_no, '_top': label['bbox'][1], '_bottom': bottom,

@@ -11,6 +11,8 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 
+from .word_wrap import join_runs
+
 
 CONTENTS_HEADING = re.compile(r"^(?:table\s+of\s+contents|c\s*o\s*n\s*t\s*e\s*n\s*t(?:\s*s)?|sommaire|table\s+des\s+mati[eè]res|inhalt(?:sverzeichnis)?|[íi]ndice|contenido(?:s)?|目次|目录|目錄)\s*[:.]?$", re.I)
 ROMAN = re.compile(r"M{0,4}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$", re.I)
@@ -314,7 +316,7 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
     return result
 
 
-def extract_index(page: Any, lines: list[dict], *, heading_present: bool, columns=None, dehyphenate=True) -> Optional[list[dict]]:
+def extract_index(page: Any, lines: list[dict], *, heading_present: bool, columns=None, dehyphenate=True, compounds=()) -> Optional[list[dict]]:
     """Preserve index entries and their indentation without inventing hyperlinks."""
     if not heading_present or len(lines) < 6:
         return None
@@ -357,15 +359,9 @@ def extract_index(page: Any, lines: list[dict], *, heading_present: bool, column
                           and prior_incomplete and (hanging_indent or near_right or starts_reference or prior.endswith((",", "-", "–"))))
         if continuing:
             old = blocks[-1]
-            join_hyphen = dehyphenate and bool(re.search(r"[^\W\d_]\-$", old["text"])) and text[:1].islower()
-            if join_hyphen:
-                old["text"] = old["text"][:-1]
-                old["runs"][-1]["text"] = old["runs"][-1]["text"][:-1]
-            else:
-                old["text"] += " "
-                old["runs"].append({"text": " "})
-            old["text"] += text
-            old["runs"].extend(dict(run) for run in line["runs"])
+            old["runs"] = join_runs(old["runs"], line["runs"], dehyphenate,
+                                    soft=previous.get("_soft", False), compounds=compounds)
+            old["text"] = "".join(run["text"] for run in old["runs"])
             old["_bottom"] = line["bbox"][3]
         else:
             blocks.append({"id": "", "type": "index-entry", "text": text, "runs": [dict(run) for run in line["runs"]],

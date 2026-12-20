@@ -1058,7 +1058,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             semantic_contents = (scan_contents.get(page_no) or extract_contents(
                 doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents
             )) if not original else None
-            semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if not original and not semantic_contents else None
+            semantic_index = extract_index(
+                page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns,
+                dehyphenate=settings.get("dehyphenate", True), compounds=settings.get("_compounds", ()),
+            ) if not original and not semantic_contents else None
             table = None
             if (drawings and mode == "auto" and settings.get("include_images", True)
                     and not (original or info["ocr"] or info["ocr_failed"] or info["scan"] or info["layered"]

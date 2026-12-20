@@ -196,17 +196,17 @@ def repair_references(blocks, ordered_lines, body_size, settings):
     groups = _compact_references(ordered_lines[1:], body_size)
     if not groups:
         return blocks
-    from .extract import _join_runs
+    from .extract import _continued_runs
     result = [blocks[0]]
     for group in groups:
         runs = _citation_runs(group[0])
-        for line in group[1:]:
+        for previous, line in zip(group, group[1:]):
             # A URL hyphen belongs to its address, even with dehyphenation
             # enabled. Query parameters and paths must not gain spaces.
             if _OPEN_URL.search("".join(r["text"] for r in runs)) and re.match(r"[\w%#/?]", line["text"]):
                 runs = runs + _citation_runs(line)
             else:
-                runs = _join_runs(runs, _citation_runs(line), settings.get("dehyphenate", True))
+                runs = _continued_runs(runs, _citation_runs(line), settings, previous)
         result.append({"id": "", "type": "paragraph", "text": "".join(run["text"] for run in runs),
                        "runs": runs, "source_page": blocks[0]["source_page"], "_structured": True,
                        "_reference_row": True, "_top": group[0]["bbox"][1], "_bottom": group[-1]["bbox"][3],

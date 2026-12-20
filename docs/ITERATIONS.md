@@ -6,7 +6,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | --- | --- | --- |
 | 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) |
 | 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) |
-| 3 | [Words across lines and pages](ROADMAP.md) | [Results](#iteration-3) |
+| 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) |
+| 4 | [Cover and chapter integrity](ROADMAP.md) | [Results](#iteration-4) |
 
 ## Iteration 1
 
@@ -62,3 +63,11 @@ The next probe found 16 literal wrap errors in 23 small examples, including lost
 ### Wrapped words and page edges
 
 The [23 exact wrap examples](WORD_WRAPS.md) now pass, including all 16 previous failures. The suite checks saved text, inline emphasis and cross-page ranges. The 14 positive line and page examples also compare literal XHTML in both formats. A second set checks OCR exclusion, competing spellings, a standalone hyphen run, links and descending or incomplete years. An ambiguous compound without printed evidence still follows the existing cleanup choice.
+
+### Structured text
+
+A second failure fixture showed that the index had its own join rule. A hanging entry printed `Anakanak`. Indexes, references, chronologies and notes now share the wrap logic. The targeted suite passed all 72 cases, including linked contents, structured text, layout, page retry and the new index entry.
+
+The 22 scan checks passed, including both five-language matrices. Across eight stories, 304 rendered screen pairs matched and the paragraph break differences remained zero. The additional linked note passed. The next cycle addresses a map missing from both otherwise valid downloads.
+
+## Iteration 4

@@ -198,3 +198,24 @@ def test_index_hanging_wraps_and_semantic_subentries_are_distinct(tmp_path):
     assert before == after
     assert extract_index(page, lines, heading_present=False) is None
     doc.close()
+
+
+def test_index_continuations_preserve_word_and_folio_hyphens():
+    with fitz.open() as doc:
+        page = doc.new_page(width=500, height=700)
+        page.insert_text((55, 80), "Index", fontsize=22)
+        rows = [(55, "Anak-"), (80, "anak, 22"), (55, "Buku, 34-"), (80, "36"),
+                (55, "Extra-"), (80, "ordinary, 82"), (55, "Harbour, 92"),
+                (55, "Lights, 100"), (55, "River, 155")]
+        for index, (left, text) in enumerate(rows):
+            page.insert_text((left, 125 + index * 14), text, fontsize=10,
+                             fontname="heit" if left == 80 else "helv")
+        lines = _ordered_lines(native_lines(page), None)
+        entries = extract_index(page, lines, heading_present=True)
+        assert [block["text"] for block in entries] == [
+            "Index", "Anak-anak, 22", "Buku, 34-36", "Extraordinary, 82",
+            "Harbour, 92", "Lights, 100", "River, 155",
+        ]
+        assert entries[1]["runs"][-1]["italic"]
+        assert entries[2]["runs"][-1]["text"] == "36"
+        assert all(block["text"] == "".join(run["text"] for run in block["runs"]) for block in entries)

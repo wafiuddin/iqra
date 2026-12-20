@@ -1,17 +1,17 @@
-# Iqra roadmap · Iteration 3
+# Iqra roadmap · Iteration 4
 
-[Previous plan](ROADMAP-02.md) · [Results and decision log](ITERATIONS.md#iteration-2)
+[Previous plan](ROADMAP-03.md) · [Results and decision log](ITERATIONS.md#iteration-3)
 
-## 1. Keep punctuation and emphasis
+## 1. Keep the selected cover and every interior illustration
 
-Compare the exact source lines, saved runs and both formats on synthetic Malay, Indonesian and English text. Preserve repeated words, printed compounds, URLs, numeric ranges and hard hyphens. Join ordinary split words and discretionary hyphens. Respect the existing cleanup option. Require a counterexample for every new rule.
+A later map selected as a PDF cover vanished from an otherwise valid book. Preserve the first cover once when it is truly the first uncaptioned source sheet. Keep subsequent matching artwork, edited captions, single-sheet books and independent covers. Test fixed and reflowable layouts.
 
-## 2. Handle page turns and structured text
+## 2. Verify the route to the map
 
-Reuse the same evidence when a paragraph crosses a page or continues inside an index. Require strong geometry and syntax to join year ranges at page edges. Check source spans, italics, short numbers, headings, competing spellings and disabled cleanup. Verify against the sample corpus and scan tests.
+Import an original four-page PDF with printed links and chapter bookmarks. Check all saved chapters, all three links, exact asset bytes in EPUB and KEPUB and the rendered map at the link destination. Make the browser follow the link in File preview. Check both existing and regenerated books without changing originals.
 
 ## Next decision
 
-Trace the remaining illustrated-book omission found during destination testing. A map chosen for a cover was missing from the body of a book. Measure both saved and packaged copies before changing the cover rule.
+A standards pass missed this omission. Design an independent check of the saved reading order against the packaged spine, including repeated pictures and edited text.
 
 Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.

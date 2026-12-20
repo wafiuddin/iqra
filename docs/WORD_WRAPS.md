@@ -28,3 +28,9 @@ The [wrap tests](../tests/test_word_wraps.py) create small PDFs with two exact s
 Run `.venv/bin/python -m pytest -q tests/test_word_wraps.py`. The original converter failed 16 of the 23 cases. Seven controls already passed. After the change, **all 23 passed**.
 
 The normal text-coverage check ignores spaces and punctuation, so these tests compare literal characters. All 14 examples in the table passed the chapter schema check, retained the correct source page range and matched the saved styled runs. The paragraph text and italic second line matched in all 14 EPUB and 14 KEPUB files. Both formats passed structural checks. With `kepubify` and EPUBCheck installed, the KEPUB build also ran full standards validation.
+
+### Indexes, citations and structured text
+
+Use the same decision when reconstructing lines already identified as one index entry, source citation, chronology or note. The hanging-index test originally printed `Anakanak` and separated the two sides of a page range. It now keeps `Anak-anak`, `34-36` and the italic continuation, while `Extra-│ordinary` still joins. The layout rules that decide whether to join entries stay separate.
+
+Compound evidence is limited to native text in the selected extraction range. A one-page retry cannot use evidence outside that range. Compare the proposed spelling with the saved text before replacing it.
