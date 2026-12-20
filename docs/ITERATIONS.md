@@ -225,3 +225,7 @@ The next independent mixed-language fixture retained the right words but misplac
 ### Bilingual downloads
 
 The final [glyph checks](MIXED_SCRIPTS.md) put the opening parenthesis, closing parenthesis and period at x positions 346, 325 and 322 in both downloads. Before the fix they appeared at 76, 174 and 179. The English line stayed in place. All six English, Malay and Indonesian exports passed EPUBCheck without warnings. The broader set passed 115 tests and the final focused check passed 53.
+
+### One sheet with six passages
+
+A native [mixed page](MIXED_PROSE.md) that previously became one image now keeps all six passages in print order, including Latin italics and embedded digits. The 13 focused cases include forced modes, out-of-order drawing instructions and nine protected page layouts. Closely spaced lines still need separate reading-order evidence.

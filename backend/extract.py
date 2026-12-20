@@ -402,6 +402,43 @@ def _ordered_lines(lines: list[dict], columns: Optional[tuple[float, float]]) ->
     return sorted(lines, key=key)
 
 
+def _separate_native_scripts(page: Any, rows: list[dict]) -> bool:
+    """Allow separated Latin and verified Arabic-script paragraphs on native pages."""
+    if (page.rotation or any(row.get("_ocr") or row.get("_rtl_model") or row.get("_logical") is False
+                             or row["dir"][0] < .99 or abs(row["dir"][1]) > .01 for row in rows)):
+        return False
+    latin, arabic = [], []
+    for row in rows:
+        letters = [c for c in row["text"] if c.isalpha()]
+        if len(letters) < 3 or any(run.get("superscript") for run in row["runs"]):
+            return False
+        if row.get("_logical"):
+            # The glyph validator already reconstructed inline digits and
+            # labels. A Latin-led mixed row needs a different proof of order.
+            if not ARABIC.fullmatch(letters[0]):
+                return False
+            arabic.append(row)
+        else:
+            if not all("LATIN" in unicodedata.name(c, "") for c in letters):
+                return False
+            latin.append(row)
+    if not latin or not arabic:
+        return False
+    # Require actual paragraph gaps. Staggering labels across two columns
+    # can also give them different baselines, so require horizontal overlap.
+    if any(b["bbox"][1] - a["bbox"][3] < .75 * max(a["size"], b["size"])
+           for a, b in zip(rows, rows[1:])):
+        return False
+    left = max(min(r["bbox"][0] for r in group) for group in (latin, arabic))
+    right = min(max(r["bbox"][2] for r in group) for group in (latin, arabic))
+    if (right - left < min(r["size"] for r in rows) or page.get_drawings() or page.get_image_info()
+            or page.get_links() or page.first_annot or page.first_widget):
+        return False
+    # Unknown PDF glyphs can appear as Latin letters with the default flags.
+    raw = page.get_text(flags=fitz.TEXTFLAGS_TEXT & ~fitz.TEXT_CID_FOR_UNKNOWN_UNICODE)
+    return not any(c == "\ufffd" or unicodedata.category(c) in {"Cf", "Co"} for c in raw)
+
+
 def _complex_reasons(page: Any, lines: list[dict], columns: Optional[tuple[float, float]], recognized_vectors: bool = False,
                      retained_artwork: Optional[list] = None) -> list[str]:
     reasons = []
@@ -417,7 +454,8 @@ def _complex_reasons(page: Any, lines: list[dict], columns: Optional[tuple[float
         # there are too few rows for the regular column detector.
         parallel = any(b["bbox"][1] - a["bbox"][1] < min(a["size"], b["size"]) * .35
                        for a, b in zip(rows, rows[1:]))
-        if columns or parallel or not all(line.get("_logical") for line in lines):
+        if (columns or parallel or (not all(line.get("_logical") for line in lines)
+                                    and not _separate_native_scripts(page, rows))):
             reasons.append("right-to-left text requiring reading-order review")
     if text.count("\ufffd") > max(2, len(text) * .01):
         reasons.append("unreliable character encoding")
