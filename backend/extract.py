@@ -25,6 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
+from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
 
@@ -75,29 +76,9 @@ def _text(runs: list[dict]) -> str:
     return "".join(r["text"] for r in runs)
 
 
-def _join_runs(left: list[dict], right: list[dict], dehyphenate: bool) -> list[dict]:
-    result = [dict(r) for r in left]
-    if not result:
-        return [dict(r) for r in right]
-    if not right:
-        return result
-    previous, following = _text(result), _text(right)
-    # Bibliographies often wrap a web address immediately before its TLD.
-    wrapped_domain = (re.search(r"\bhttps?://[\w.-]+\.$", previous, re.I)
-                      and re.match(r"[a-z]{2,20}/\S", following, re.I))
-    wrapped_range = previous.endswith("–") and previous[-2:-1].isdigit() and following[:1].isdigit()
-    if dehyphenate and re.search(r"[^\W\d_]\-$", previous, re.UNICODE) and re.match(r"[^\W\d_]", following, re.UNICODE) and following[0].islower():
-        result[-1]["text"] = result[-1]["text"][:-1]
-    elif not wrapped_domain and not wrapped_range and not previous.endswith(" "):
-        result.append({"text": " ", "bold": False, "italic": False})
-    result.extend(dict(r) for r in right)
-    merged = []
-    for run in result:
-        if merged and all(merged[-1].get(key, False) == run.get(key, False) for key in ("bold", "italic", "superscript", "note_id")):
-            merged[-1]["text"] += run["text"]
-        else:
-            merged.append(run)
-    return merged
+def _continued_runs(left, right, settings, previous):
+    return _join_runs(left, right, settings.get("dehyphenate", True),
+                      soft=previous.get("_soft", False), compounds=settings.get("_compounds", ()))
 
 
 def _lines(data: dict) -> list[dict]:
@@ -126,6 +107,9 @@ def _lines(data: dict) -> list[dict]:
                 result.append({"text": _text(runs), "runs": runs, "bbox": bbox, "size": size,
                                "block": block_no, "line": line_no, "dir": tuple(line.get("dir", (1, 0))),
                                "_logical": line.get("_logical")})
+            # _clean strips discretionary marks. Keep the hint only on this
+            # physical row so an unrelated paragraph can never consume it.
+            result[-1]["_soft"] = "".join(span.get("text", "") for span in line["spans"]).rstrip().endswith("\u00ad")
     return result
 
 
@@ -654,7 +638,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                                    and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
                                    and not new_speaker and not line.get("_speaker_start"))
         if not paragraph_break:
-            blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, settings.get("dehyphenate", True))
+            blocks[-1]["runs"] = _continued_runs(blocks[-1]["runs"], line_runs, settings, previous)
             blocks[-1]["text"] = _text(blocks[-1]["runs"])
             blocks[-1]["_bottom"] = line["bbox"][3]
         else:
@@ -665,6 +649,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
             if line.get("_logical") and not line.get("_ocr"):
                 block["_right"] = line["bbox"][2]
             blocks.append(block)
+        blocks[-1]["_soft"] = line.get("_soft", False)
         if "_right" in blocks[-1]:
             blocks[-1]["_rtl_full"] = (not columns and line.get("_logical")
                                        and line["bbox"][2] - line["bbox"][0] >= max(10 * body_size, .85 * rtl_width))
@@ -679,8 +664,10 @@ def _image_block(src: str, page: int, alt: str, top: float = 0) -> dict:
 
 def _group_runs(lines, settings):
     runs = []
+    previous = {}
     for line in lines:
-        runs = _join_runs(runs, line["runs"], settings.get("dehyphenate", True))
+        runs = _continued_runs(runs, line["runs"], settings, previous)
+        previous = line
     return runs
 
 
@@ -743,7 +730,7 @@ def _chapter_notes(notes, blocks, page_no, settings):
                 if run.get("superscript") and run["text"] == number:
                     run["note_id"] = note_id
         result.append({"id": note_id, "type": "footnote", "text": _text(runs), "runs": runs,
-                       "source_page": page_no})
+                       "source_page": page_no, "_soft": lines[-1].get("_soft", False)})
     return result
 
 
@@ -927,6 +914,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                           "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
                           "contents_heading": any(CONTENTS_HEADING.fullmatch(line["text"].strip()) for line in lines),
                           "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
+        # Keep spelling evidence local to this extraction, out of saved settings.
+        if settings.get("dehyphenate", True) and mode != "facsimile":
+            settings = dict(settings, _compounds=printed_compounds(pages))
         # Book direction follows the dominant script, not an isolated quotation
         # or an OCR option on a Latin book. Keep other explicit PDF languages.
         arabic = letters = jawi = 0
@@ -1178,8 +1168,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         previous_note = current["_endnotes"][-1]
                         continued = note_continuation(page, ordered_lines, notes, previous_note)
                         if continued:
-                            previous_note["runs"] = _join_runs(previous_note["runs"], _group_runs(continued, settings),
-                                                               settings.get("dehyphenate", True))
+                            previous_note["runs"] = _continued_runs(previous_note["runs"], _group_runs(continued, settings),
+                                                                    settings, previous_note)
+                            previous_note["_soft"] = continued[-1].get("_soft", False)
                             previous_note["source_end_page"] = page_no
                             previous_note["text"] = _text(previous_note["runs"])
                             ordered_lines = ordered_lines[:-len(continued)]
@@ -1292,12 +1283,16 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 rtl_continuation = (previous_page_last.get("_rtl_full") and "_right" in first and not columns
                     and len(prev_text.split()) >= 10 and ARABIC.match(first["text"])
                     and sum(abs(line["bbox"][2] - first["_right"]) < body_size * .2 for line in matching_body) >= 3)
-                if ((first["text"][:1].islower() or capital_continuation or rtl_continuation or chronology_wrap)
+                if ((first["text"][:1].islower() or capital_continuation or rtl_continuation or chronology_wrap
+                     or (not columns and year_continuation(prev_text, first["text"])))
                     and not re.search(r"[.!?:;؟؛۔][\"'”’»)]?\d{0,3}$", prev_text)
                     and first.get("_top", 9999) < info["height"] * .28 and previous_page_last.get("_near_bottom")
                     and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size))
                     < (max(1, body_size * .1) if first["text"][:1].islower() else 1)):
-                    previous_page_last["runs"] = _join_runs(previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []), settings.get("dehyphenate", True))
+                    previous_page_last["runs"] = _continued_runs(
+                        previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []),
+                        settings, previous_page_last)
+                    previous_page_last["_soft"] = first.get("_soft", False)
                     previous_page_last["text"] = _text(previous_page_last["runs"])
                     previous_page_last["source_end_page"] = page_no
                     previous_page_last["_bottom"] = first.get("_bottom", 0)

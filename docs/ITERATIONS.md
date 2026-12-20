@@ -58,3 +58,7 @@ A new [eight-block test](../tests/test_destination_screens.py) exposed a second 
 The next probe found 16 literal wrap errors in 23 small examples, including lost hyphens in Malay and Indonesian. Word counts alone missed these. Cycle 3 addresses them.
 
 ## Iteration 3
+
+### Wrapped words and page edges
+
+The [23 exact wrap examples](WORD_WRAPS.md) now pass, including all 16 previous failures. The suite checks saved text, inline emphasis and cross-page ranges. The 14 positive line and page examples also compare literal XHTML in both formats. A second set checks OCR exclusion, competing spellings, a standalone hyphen run, links and descending or incomplete years. An ambiguous compound without printed evidence still follows the existing cleanup choice.

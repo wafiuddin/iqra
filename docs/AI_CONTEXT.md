@@ -244,3 +244,7 @@ Keep diffs focused and preserve unrelated work. Check `git status --short` and `
 Keep visible-layout, empty page markers as the first child of the target text block, list item or figure. A marker outside the block or hidden with CSS can pass EPUBCheck and open the wrong screen. Set explicit block display on footnotes, figures and captions. In `test_destination_screens.py`, check the actual words and image on the resolved page. Run `scripts/check_samples.py` for the eight render sizes and use `--save-to` for the extra linked-note book.
 
 [File preview](FILE_PREVIEW.md) resolves labels from the page list. Preserve shared destinations for continued paragraphs, the owning chapter fallback in older books and the preview request queue. Browser cancellation cannot release an active server render lock. Test rapid reopen and the reader position after a note round trip.
+
+## Printed words at a wrap
+
+Keep [word joins](WORD_WRAPS.md) separate from layout detection. Only consume a discretionary mark at a confirmed wrap. Do not remove repeated words’ hyphens, hard hyphens, URL punctuation or range punctuation. Require unambiguous native evidence for an ordinary printed compound. Do not learn spellings from OCR. Keep note IDs, inline style boundaries and source spans. Never serialize temporary spelling evidence. Test literal punctuation and spaces in both formats with `test_word_wraps.py` and `test_wrap_boundaries.py`.

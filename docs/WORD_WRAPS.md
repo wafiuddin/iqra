@@ -1,0 +1,30 @@
+# Words split across PDF lines
+
+A line ending with a hyphen can mark a word break, a compound, a repeated word or part of a web address. Iqra [uses the text of the selected PDF pages](../backend/word_wrap.py) to decide how to join a confirmed wrap. Only native PDF lines provide evidence for a compound spelling. OCR guesses cannot establish one.
+
+## Reference cases
+
+The [wrap tests](../tests/test_word_wraps.py) create small PDFs with two exact source lines and an italic second line. Each example below runs within a page and across a page turn. The vertical bar marks a line break.
+
+| PDF text | Before | Expected reading text |
+| --- | --- | --- |
+| `buku-│buku` | `bukubuku` | `buku-buku` |
+| `Anak-│anak` | `Anakanak` | `Anak-anak` |
+| `well-│known`, with `well-known` printed earlier | `wellknown` | `well-known` |
+| `well‑│known` with U+2011 | `well‑ known` | `well‑known` |
+| `extra│ordinary` with U+00AD at the break | `extra ordinary` | `extraordinary` |
+| `https://example.org/field-│notes/1908` | `…/fieldnotes/1908` | `…/field-notes/1908` |
+| `1940-│1945` | An extra space or a new paragraph | `1940-1945` |
+
+## Boundaries to preserve
+
+- Match complete repeated words of three or more letters without changing capitalization. Keep `ibu-ibu` and allow `ha-│ha` to join as `haha`.
+- Require an exact printed compound. A longer token such as `re-creationist` is insufficient evidence for `re-creation`. Where both `re-creation` and `recreation` appear, keep the ordinary dehyphenation behavior.
+- Keep the conversion setting effective. An ASCII `extra-│ordinary` becomes `extraordinary` with cleanup enabled and `extra- ordinary` with cleanup disabled.
+- Join an in-paragraph range such as `12-15` without adding a space. Across pages, a short number is insufficient. The year rule requires two ascending years between 1000 and 2999, a single-column continuation and the existing page-edge and type-size checks.
+
+## Verification
+
+Run `.venv/bin/python -m pytest -q tests/test_word_wraps.py`. The original converter failed 16 of the 23 cases. Seven controls already passed. After the change, **all 23 passed**.
+
+The normal text-coverage check ignores spaces and punctuation, so these tests compare literal characters. All 14 examples in the table passed the chapter schema check, retained the correct source page range and matched the saved styled runs. The paragraph text and italic second line matched in all 14 EPUB and 14 KEPUB files. Both formats passed structural checks. With `kepubify` and EPUBCheck installed, the KEPUB build also ran full standards validation.
