@@ -332,3 +332,7 @@ Retain the strict [printing-rule limits](COLUMNS.md#thin-printing-rules). Confir
 ## Credits and package checks
 
 Keep [title-page evidence](MULTILINGUAL_CREDITS.md) separate from a publisher, role, connective phrase or low-confidence bare name. Preserve embedded choices, page references and user edits. Verify both [package records](EXPORT_CHECKS.md) independently, including explicitly changed roles and directions. Cover tests/test_multilingual_credits.py, tests/test_package_details.py and the multilingual-credits and metadata-scan browser suites.
+
+## Wrapped bilingual text
+
+Retain the [wrap checks](MIXED_PROSE.md) on top of native glyph verification. Do not loosen the gap between scripts to recover line wraps. Include the shuffled and three-line cases in test_mixed_wrapping.py and the wrapped fixture in mixed-reader.spec.cjs.

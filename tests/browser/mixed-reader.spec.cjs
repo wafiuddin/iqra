@@ -50,15 +50,19 @@ test('Arabic punctuation and Jawi flow right to left within a left-to-right book
   await expect(reader).toHaveAttribute('data-reading-direction','ltr');
 });
 
-for(const separate of [false,true])test('source, reader and both files keep mixed passages · '+(separate?'different pages':'one page'),async({page,request},info)=>{
+for (const [label,fixture] of [
+  ['one page','from test_mixed_prose import mixed_pdf,PHRASES as lines'],
+  ['wrapped','from test_mixed_wrapping import wrapped_pdf as mixed_pdf,WRAPPED as lines'],
+  ['different pages','from test_mixed_epub import mixed_pdf,LATIN,ARABIC,JAWI; lines=LATIN+ARABIC+JAWI'],
+]) test('source, reader and both files keep mixed passages · '+label,async({page,request},info)=>{
+  const separate = label === 'different pages';
   const {execFileSync}=require('node:child_process');
   const root=require('node:path').resolve(__dirname,'../..');
   const {data,lines}=JSON.parse(execFileSync(root+'/.venv/bin/python',['-c',`
 import sys,json,base64
 sys.path.insert(0,'tests')
-from ${separate?'test_mixed_epub import mixed_pdf,LATIN,ARABIC,JAWI':'test_mixed_prose import mixed_pdf,PHRASES'}
+${fixture}
 data=mixed_pdf(${separate?'"ms"':''})
-lines=${separate?'LATIN+ARABIC+JAWI':'PHRASES'}
 print(json.dumps(dict(data=base64.b64encode(data).decode(),lines=lines)))
 `],{cwd:root,maxBuffer:8*1024*1024}));
   const buffer=Buffer.from(data,'base64');

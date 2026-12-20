@@ -402,6 +402,29 @@ def _ordered_lines(lines: list[dict], columns: Optional[tuple[float, float]]) ->
     return sorted(lines, key=key)
 
 
+def _verified_native_wrap(previous, following, measure):
+    """Require a full, unfinished line and a same-script continuation."""
+    rtl = bool(previous.get("_logical"))
+    if (rtl != bool(following.get("_logical"))
+            or re.search(r"""[.!?؟۔:;؛…]["'”’»)]?$""", previous["text"])
+            or not following["text"][0].isalpha()):
+        return False
+    a, b = previous["bbox"], following["bbox"]
+    size = max(previous["size"], following["size"])
+    margin = 2 if rtl else 0
+    if (abs(a[margin] - b[margin]) > size * .25
+            or abs(previous["size"] - following["size"]) > size * .08
+            or not size <= _line_distance(previous, following) <= size * 1.9
+            or not -.3 * size <= b[1] - a[3] < .5 * size
+            or a[2] - a[0] < max(size * (10 if rtl else 14), measure * .85)):
+        return False
+    # MuPDF often puts shaped Arabic lines in distinct blocks. Both rows
+    # have independently passed the glyph check. Latin rows need the same
+    # paragraph block and a lower-case continuation in source line order.
+    return rtl or (previous["block"] == following["block"] and following["line"] == previous["line"] + 1
+                   and following["text"][0].islower())
+
+
 def _separate_native_scripts(page: Any, rows: list[dict]) -> bool:
     """Allow separated Latin and verified Arabic-script paragraphs on native pages."""
     if (page.rotation or any(row.get("_ocr") or row.get("_rtl_model") or row.get("_logical") is False
@@ -424,11 +447,16 @@ def _separate_native_scripts(page: Any, rows: list[dict]) -> bool:
             latin.append(row)
     if not latin or not arabic:
         return False
-    # Require actual paragraph gaps. Staggering labels across two columns
-    # can also give them different baselines, so require horizontal overlap.
-    if any(b["bbox"][1] - a["bbox"][3] < .75 * max(a["size"], b["size"])
-           for a, b in zip(rows, rows[1:])):
-        return False
+    # A change of script always needs a paragraph gap. Within a paragraph
+    # measure a full line against other lines in the same writing direction.
+    latin_width = max(r["bbox"][2] - r["bbox"][0] for r in latin)
+    arabic_width = max(r["bbox"][2] - r["bbox"][0] for r in arabic)
+    for a, b in zip(rows, rows[1:]):
+        if b["bbox"][1] - a["bbox"][3] >= .75 * max(a["size"], b["size"]):
+            continue
+        if not _verified_native_wrap(a, b, arabic_width if a.get("_logical") else latin_width):
+            return False
+    # Staggered labels across columns can also have different baselines.
     left = max(min(r["bbox"][0] for r in group) for group in (latin, arabic))
     right = min(max(r["bbox"][2] for r in group) for group in (latin, arabic))
     if (right - left < min(r["size"] for r in rows) or page.get_drawings() or page.get_image_info()

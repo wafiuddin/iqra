@@ -20,6 +20,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 14 | [Open the intended chapter and spread half](ROADMAP-14.md) | [Results](#iteration-14) | `git log -1 -- docs/ROADMAP-14.md` |
 | 15 | [Read newspaper columns across a single printing rule](ROADMAP-15.md) | [Results](#iteration-15) | `git log -1 -- docs/ROADMAP-15.md` |
 | 16 | [Recognize Malay and Indonesian credits and protect the package metadata](ROADMAP-16.md) | [Results](#iteration-16) | `git log -1 -- docs/ROADMAP-16.md` |
+| 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `git log -1 -- docs/ROADMAP-17.md` |
 
 ## Iteration 1
 
@@ -271,3 +272,11 @@ Six altered packages passed EPUBCheck without warnings even with the wrong title
 On a Malay half-title the old browser test credited *Penerbit Buku Ceria* as the author. The [new checks](MULTILINGUAL_CREDITS.md) found Aisyah binti Musa and Dewi Lestari on page 3 and confirmed the same names in Book details and the saved packages. Local Malay and Indonesian scan tests reported medium confidence. All 69 focused checks passed, up from 18, and 160 metadata checks passed. The six browser scenarios covered both imports, existing cover choices, progress, reload and drafts. Unusual casing remains a reason to check the name.
 
 The one-page multilingual comparison still fell back to an image when just one long sentence wrapped onto another line.
+
+## Iteration 17
+
+### Wrapped quotations
+
+Six initial failures included five layouts that became full-sheet images. The [wrapped comparison](MIXED_PROSE.md) now recovers all 61 words from nine printed rows in six paragraphs. There were 277 distinct structural passes and six representative files passed EPUBCheck without warnings. The combined package, credits and wrapping run passed 116 tests. The eight browser checks included a side-by-side import, exact text and direction in the reader, unchanged source and matching export counts. Capitalized continuations and ambiguous sentence boundaries still use the safe fallback.
+
+A seven-spelling search fixture showed why a reader reviewing Arabic OCR needs to distinguish a hamza or a final vowel after the default broad search.
