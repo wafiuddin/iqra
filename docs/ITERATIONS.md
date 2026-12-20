@@ -136,3 +136,7 @@ The [Chrome comparison](../tests/browser/rotated-prose.spec.cjs) confirmed the s
 Five of seven [newspaper fixtures](COLUMNS.md) initially failed even though the words were present. The measured gutter restored both asymmetric layouts and the left-column subheading. The centered control kept its order. All three sheets with a second full-width heading were preserved as images. Both files matched the saved order, emphasis or preserved artwork as appropriate.
 
 The focused run passed 91 tests, including ten checks on when to apply the new rule. The paginated comparison showed the title followed by the left article. Chrome confirmed the order of all 24 paragraphs, the right-column search destination and the unchanged input at desktop and phone widths.
+
+### Show the current app
+
+The four [README](../README.md) screenshots now show the current sample shelf, short stories, paginated PDF comparison and right-to-left manga. All were taken with original sample books in an isolated library. The captures include **Manage library**, **Find in book**, **File preview** and **Retry page** where available.
