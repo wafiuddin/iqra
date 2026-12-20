@@ -25,7 +25,8 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import batch, change_preview, collection, covers, editions, line_review, notebook, page_retry, portable, screens
+from backend import (batch, change_preview, collection, covers, delivery, ebook_folder, editions,
+                     line_review, notebook, page_retry, portable, screens, shelves)
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
@@ -118,7 +119,8 @@ def get_book(book_id):
 
 
 def require_idle(book):
-    if book["status"] in BUSY or book["id"] in retrying or editions.exchanging(book):
+    if (book["status"] in BUSY or book["id"] in retrying or book["id"] in delivery.pending
+            or editions.exchanging(book)):
         raise HTTPException(409, "This book is being processed. Wait for it to finish.")
 
 
@@ -255,11 +257,12 @@ def run_batch(task):
 def enqueue(book, action, *args):
     book.update(status="queued" if action == "extract" else "exporting", stage="Waiting to process" if action == "extract" else "Preparing export", progress=0, error=None)
     save_book(book)
+    revision = delivery.automatic_revision(book)
     if book.get("batch_status") == "pending":
         task = batch_jobs[book["id"]] = batch.Import(book)
-        jobs[book["id"]] = pool.submit(run_batch, task)
+        jobs[book["id"]] = pool.submit(delivery.run, book["id"], revision, run_batch, task)
     else:
-        jobs[book["id"]] = pool.submit(run_job, book["id"], action, *args)
+        jobs[book["id"]] = pool.submit(delivery.run, book["id"], revision, run_job, book["id"], action, *args)
     return book
 
 
@@ -280,6 +283,69 @@ def health():
     return {"status": "ok", "app": "Iqra", "kepubify": bool(tool_path("kepubify")),
             "ocr": bool(languages), "ocr_languages": languages,
             "ocr_auto_languages": automatic_ocr_languages(languages), "epubcheck": bool(epubcheck_paths())}
+
+
+@app.get("/api/library/folder")
+def folder_settings():
+    try:
+        return ebook_folder.settings()
+    except (ValueError, OSError):
+        raise HTTPException(409, "Could not read the ebook folder settings.")
+
+
+@app.put("/api/library/folder")
+def set_folder(request: ebook_folder.Preferences):
+    try:
+        result = ebook_folder.configure(request)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    except OSError:
+        raise HTTPException(409, "Could not save the ebook folder. Check its permissions.")
+    delivery.reports.clear()
+    return result
+
+
+@app.post("/api/library/folder/choose")
+def choose_folder():
+    try:
+        return ebook_folder.choose()
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise HTTPException(409, "Could not open the folder picker. You can enter the folder path instead.")
+
+
+@app.post("/api/books/{book_id}/save-copy")
+def save_copy(book_id: str, request: delivery.CopyRequest):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        require_no_metadata_scan(book_id)
+        if request.updated_at != book["updated_at"]:
+            raise HTTPException(409, "This edition has changed. Reopen it to save the latest files.")
+        retrying.add(book_id)
+    try:
+        result = delivery.copy(book, request.revision)
+        if not result:
+            raise HTTPException(409, "Export your chosen format before saving a copy.")
+        return result
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    except OSError:
+        raise HTTPException(409, "Could not save a copy. Check available space and folder permissions.")
+    finally:
+        with lock:
+            retrying.discard(book_id)
+
+
+@app.put("/api/books/{book_id}/shelf")
+def organize_book(book_id: str, request: shelves.Membership):
+    with lock:
+        get_book(book_id)
+        try:
+            return shelves.save(book_id, request)
+        except ValueError:
+            raise HTTPException(409, "Your shelf changed. Refresh the library and try again.")
+        except OSError:
+            raise HTTPException(409, "Could not save this book’s place on the shelf.")
 
 
 @app.get("/api/library/usage")
@@ -336,8 +402,14 @@ def library():
             book.pop("rebuild_from", None)
             if task := batch_jobs.get(book.get("id")):
                 task.progress(book)
-            result.append(book)
-        except (OSError, ValueError):
+            try:
+                membership = shelves.read(book["id"])
+                if membership:
+                    book["shelf"] = membership
+            except (OSError, ValueError):
+                pass  # Organization data must never hide a readable book.
+            result.append(delivery.describe(book))
+        except (OSError, ValueError, KeyError):
             continue
     return sorted(result, key=lambda book: book.get("created_at", ""), reverse=True)
 
@@ -434,7 +506,7 @@ def book_detail(book_id: str):
     book.pop("rebuild_from", None)
     if task := batch_jobs.get(book_id):
         task.progress(book)
-        return book
+        return delivery.describe(book)
     if editions.exchanging(book):
         book.update(status="processing", stage="Saving your edition", progress=99, exports={})
         return book
@@ -446,7 +518,7 @@ def book_detail(book_id: str):
                 book.update({key: state[key] for key in ("progress", "stage") if key in state})
             except (ValueError, OSError):
                 pass
-    return book
+    return delivery.describe(book)
 
 
 @app.exception_handler(covers.CoverError)
@@ -674,14 +746,19 @@ def update_book(book_id: str, update: BookUpdate):
         return book
 
 
-def retry_action(book_id, operation, *args):
+def retry_action(book_id, operation, *args, publish=False):
     with lock:
         book = get_book(book_id)
         require_idle(book)
         require_no_metadata_scan(book_id)
         retrying.add(book_id)
     try:
-        return operation(book, *args)
+        revision = delivery.automatic_revision(book) if publish else None
+        result = operation(book, *args)
+        if publish:
+            delivery.after_export(result, revision)
+            return delivery.describe(result)
+        return result
     except ValueError as exc:
         raise HTTPException(409, str(exc))
     except (OSError, subprocess.SubprocessError):
@@ -708,7 +785,7 @@ async def preview_changes(book_id: str, request: change_preview.Preview):
 
 @app.post("/api/books/{book_id}/preview-changes/{token}")
 def apply_changes(book_id: str, token: str, request: change_preview.Choices):
-    return retry_action(book_id, change_preview.finish, token, request)
+    return retry_action(book_id, change_preview.finish, token, request, publish=True)
 
 
 @app.delete("/api/books/{book_id}/preview-changes/{token}", status_code=204)
@@ -728,7 +805,7 @@ def preview_retry(book_id: str, request: PageRetry):
 
 @app.post("/api/books/{book_id}/page-retry/{token}")
 def apply_retry(book_id: str, token: str, confirm_boundaries: bool = False):
-    return retry_action(book_id, page_retry.finish, token, True, confirm_boundaries)
+    return retry_action(book_id, page_retry.finish, token, True, confirm_boundaries, publish=True)
 
 
 @app.delete("/api/books/{book_id}/page-retry/{token}", status_code=204)
@@ -824,6 +901,7 @@ def delete(book_id: str):
         require_idle(book)
         require_no_metadata_scan(book_id)
         shutil.rmtree(book_dir(book_id))
+        delivery.reports.pop(book_id, None)
     return Response(status_code=204)
 
 
