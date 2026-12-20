@@ -276,4 +276,4 @@ def test_automatic_matrix(tmp_path):
         print(f"{code:4} {elapsed:.2f}s  CER {before/count:.2%} -> {after/count:.2%} "
               f"({after}/{count})  paragraph breaks +{extra} -{missing}  images {preserved}")
         assert not preserved and after / count < .02
-        assert extra + missing <= 1
+        assert not extra and not missing

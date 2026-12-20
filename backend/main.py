@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend import batch, covers, editions, page_retry
+from backend import line_review
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend import screens
@@ -638,6 +639,11 @@ def retry_action(book_id, operation, *args):
     finally:
         with lock:
             retrying.discard(book_id)
+
+
+@app.post("/api/books/{book_id}/line-review")
+def review_lines(book_id: str, request: line_review.LineReviewRequest):
+    return retry_action(book_id, line_review.review, request)
 
 
 @app.post("/api/books/{book_id}/page-retry")

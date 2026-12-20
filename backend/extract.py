@@ -622,8 +622,15 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                         and prior_width >= max(10 * body_size, rtl_width * (.95 if ends_sentence else .8)))
             short_rtl_tail = (rtl and not ends_sentence and line["bbox"][2] - line["bbox"][0] < ocr_width * .45
                               and .5 * previous["size"] <= line["size"] < previous["size"])
+            # Deskewing can inflate ink boxes just enough to close a real
+            # paragraph gap. In the absence of recurring RTL line spacing,
+            # require a tighter fit across a complete OCR sentence.
+            gap_limit = .65 if rtl and ends_sentence else .92
+            if (aligned_rtl and ends_sentence and not rtl_spacing
+                    and previous.get("_scan_cleanup") and line.get("_scan_cleanup")):
+                gap_limit = .55
             ocr_wrap = (not columns and previous.get("_ocr") and line.get("_ocr")
-                        and 0 <= gap < body_size * (.65 if rtl and ends_sentence else .92)
+                        and 0 <= gap < body_size * gap_limit
                         and abs(indentation) < body_size * .35
                         and (short_rtl_tail or abs(line["size"] - previous["size"]) < body_size * .15)
                         and prior_width >= max((10 if rtl else 18) * body_size, ocr_width * .8)

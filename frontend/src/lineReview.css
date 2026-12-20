@@ -1,0 +1,20 @@
+.line-control { display: flex; justify-content: flex-end; padding: 0 14px 12px; }
+.modal:has(.line-review) { width: 790px; }
+.line-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; color: var(--ink); }
+.line-review p { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.line-review select { width: 100%; min-width: 0; }
+.line-clip { overflow: auto; border: 1px solid var(--line); background: white; border-radius: 9px; }
+.line-clip img { display: block; width: auto; max-width: max(600px, 100%); margin: 0 auto; }
+.line-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.line-pair > div { background: var(--brand-tint); border-radius: 10px; padding: 12px; }
+.line-pair strong { font-size: 13px; }
+.line-pair p, .line-review textarea { font: 17px/1.65 Georgia, serif; }
+.line-review :dir(rtl) { font-size: 20px; line-height: 1.85; }
+.line-review [role=alert] { color: var(--accent); }
+.line-actions { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; }
+.line-actions button:last-child { margin-left: auto; }
+@media (max-width: 590px) {
+  .line-pair { grid-template-columns: minmax(0, 1fr); }
+  .line-pair > div { padding: 9px; }
+  .line-actions button:last-child { margin-left: 0; }
+}

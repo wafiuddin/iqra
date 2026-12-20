@@ -132,3 +132,7 @@ A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads 
 ## Simulated file screens
 
 `POST /api/books/{id}/screen` accepts the exact saved `version` (updated_at), `format` (epub or kepub), `source` PDF page, optional 1-based `screen`, `size` (compact or large) and `enlarged`. The result includes the grayscale data URL, current and total screens, and normalized boxes for internal links. No HTML from a publication runs in the browser. Only current validated downloads are eligible.
+
+## OCR line comparison
+
+`POST /api/books/{id}/line-review` accepts a selected OCR page and saved `updated_at`. It returns source crops, aligned passages and alternate readings. Only one unambiguous saved occurrence is editable. Applying selected corrections changes the browser draft. Saving still runs normal validation and invalidates prior downloads.
