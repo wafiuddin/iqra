@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Sett
 import type { Block, Book } from './types';
 import type { BookMatch } from './bookSearch';
 import './reader.css';
+import Notebook, { type Place } from './Notebook';
 import IqraLogo from './IqraLogo';
 
 type Anchor = { chapterId: string; blockId: string; offset: number };
@@ -102,6 +103,8 @@ type ReaderProps = {
   onNavigatePage: (page: number, blockId?: string) => void;
   onSpreadSide: (side?: 'left' | 'right') => void;
   onVisibleSource: (page: number) => void;
+  dirty: boolean;
+  onNotebookVisit: (page: number, place?: Place, quote?: string) => void;
   findTarget?: BookMatch;
   sourceTarget?: { page: number; request: number; blockId?: string };
 };
@@ -110,7 +113,7 @@ export default function ReaderPreview(props: ReaderProps) {
   return pageEdition(props.book) ? <PageReader {...props}/> : <TextReader {...props}/>;
 }
 
-function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
+function TextReader({ book, dirty, onNotebookVisit, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
   const chapter = book.chapters?.[chapterIndex];
   const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -232,12 +235,12 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
     remember(`iqra-reading-${book.id}`, anchorRef.current);
     targetEdge.current = null;
     paginate();
-    const clear = markPassage(element, findTarget);
+    const clear = findTarget.end > findTarget.start ? markPassage(element, findTarget) : undefined;
     const focus = requestAnimationFrame(() => {
       viewportRef.current?.focus({ preventScroll: true });
       viewportRef.current?.scrollIntoView({ block: 'nearest' });
     });
-    return () => { cancelAnimationFrame(focus); clear(); };
+    return () => { cancelAnimationFrame(focus); clear?.(); };
   }, [findTarget, chapter?.id]);
   useLayoutEffect(() => {
     setMeasured(false); paginate();
@@ -314,7 +317,16 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
     {noteReturn
       ? <button className="reader-return" onClick={() => { jumpToAnchor(noteReturn.anchor); setNoteReturn(null); }}>{rtl ? <ArrowRight size={14}/> : <ArrowLeft size={14}/>}Back to text</button>
       : contentsReturn && <button className="reader-return" onClick={returnToContents}>{rtl ? <ArrowRight size={14}/> : <ArrowLeft size={14}/>}Back to contents</button>}
-    <div className="reading-toolbar"><span><span className="reading-dot"/>Reading preview</span><button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
+    <div className="reading-toolbar">
+      <span><span className="reading-dot"/>Reading preview</span>
+      <Notebook book={book} chapter={chapter} dirty={dirty} viewport={viewportRef} visit={onNotebookVisit}
+        location={() => {
+          const here = anchorRef.current;
+          const current = here?.chapterId === chapter.id && chapter.blocks.find(b => b.id === here.blockId);
+          return { chapterId: chapter.id, blockId: (current || chapter.blocks[0])?.id ?? '',
+            start: current && here ? here.offset : 0 };
+        }}/>
+      <button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
       <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont, '--reading-rtl-font': rtlFont } as CSSProperties}>
@@ -382,7 +394,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
 
 // Keep each preserved sheet intact. Only the visible page is decoded, even
 // when the PDF has hundreds of panels and no chapter bookmarks.
-function PageReader({ book, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
+function PageReader({ book, dirty, onNotebookVisit, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
   const rtl = turnsRightToLeft(book);
   const sheets = useMemo(() => book.chapters!.flatMap(chapter => {
     const rows = [...chapter.blocks];
@@ -437,6 +449,8 @@ function PageReader({ book, sourcePage, sourceTarget, onNavigatePage, onSpreadSi
   return <div className="iqra-reader page-reader" aria-label="Illustrated ebook reader" data-reading-direction={rtl ? 'rtl' : 'ltr'}>
     <div className="reading-toolbar">
       <span><span className="reading-dot"/>Full-page preview</span>
+      <Notebook book={book} chapter={chapter} dirty={dirty} fixed viewport={viewport} visit={onNotebookVisit}
+        location={() => ({ chapterId: chapter.id, blockId: block.id, start: 0 })}/>
       <button className="reader-settings-button" onClick={() => { setZoomed(!zoomed); viewport.current?.focus({ preventScroll: true }); }}>
         {zoomed ? <ZoomOut size={16}/> : <ZoomIn size={16}/>}{zoomLabel}
       </button>

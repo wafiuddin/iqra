@@ -152,3 +152,13 @@ New export reports can include `validation.content` keyed by checked format. Eac
 ## Preview saved page ranges
 
 [Preview changes](docs/PREVIEW_CHANGES.md#api) uses a saved revision, one to eight consecutive pages and a single-use comparison token. The response contains changed groups, unchanged pages and explained skips. Each group includes [zero-based review positions](docs/CHANGED_BLOCKS.md) for the saved and proposed sides. Only explicitly selected groups are published after checks. For eligible groups, `keepable` lists saved paragraph positions. An optional [`keep` list](docs/KEEP_PARAGRAPHS.md) sends a page and zero-based indices. The server rechecks them against the saved book and staged proposal. A failed or expired token requires a fresh comparison. This operation keeps one undo point.
+
+## Personal reading notebook
+
+`GET /api/books/{id}/notebook` returns `{revision,entries}` for the saved book. The reader sends `updated_at` in the query to reject a stale tab. An absent notebook starts at revision zero without writing to disk. Each successful mutation returns the current view and increments the notebook revision. Mutations require an idle project and the exact saved book's `updated_at` and notebook `revision` in the JSON body. Conflicts return 409.
+
+- `POST` to the same URL adds `{kind,chapter_id,block_id,start,quote?,note?}`. A `passage` must equal the original substring starting at the UTF-16 offset. A `bookmark` has no quotation. The server derives title, page range and spread half from the saved block. Duplicate positions with the same kind and quote are rejected.
+- `PUT /api/books/{id}/notebook/{entry_id}` accepts the versions and the replacement `note`. Send an empty string to clear the comment. `DELETE` uses the same URL with just the versions.
+- Each entry includes a permanent `id`, the original position fields, `chapter_title`, `page`, `end_page`, `side`, `quote` and `note`. Its computed `target` is either `{chapterId,blockId,start}` or null. [Relinking and limits](docs/NOTEBOOK.md) apply independently of the book's editor, validation, backup and export state.
+
+The server writes `notebook.json` atomically in the project directory. The file is outside both the active and previous edition swaps. Project deletion removes it.

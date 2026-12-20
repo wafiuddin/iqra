@@ -122,6 +122,8 @@ Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) o
 
 The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or swipes. Text size, typeface, margins, line spacing, and paper/sepia/night themes are adjustable. It saves your reading position in this browser and keeps a text anchor when repaginating. Reader controls change the preview; your e-reader supplies its own reading controls. **Compare PDF** keeps the original source available.
 
+**[Reading notebook](docs/NOTEBOOK.md)** keeps quotations and personal notes with each local project. Select a passage in one paragraph or bookmark your place, including either half of a split manga spread. Return to the passage after changing text size. Normal exports and project backups exclude these private notes.
+
 [**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. Use **Whole words** to skip partial matches or match case for names. You can search Arabic without vowel marks. Turn on **Match Arabic marks** to distinguish a hamza or a final vowel. Image-only books cannot be searched.
 
 For a repeated OCR error, choose [**Review corrections**](docs/CORRECTIONS.md). Enter the new spelling, check the passages you want and apply them together to your draft. You can undo the batch before closing the dialog.

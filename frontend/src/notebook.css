@@ -1,0 +1,44 @@
+.iqra-reader { container-type: inline-size; }
+.notebook-open { margin-left: auto; }
+.notebook-open.has-passage, .notebook-open:hover { background: var(--brand-soft); }
+@container (max-width: 395px) {
+  .notebook-open span { display: none; }
+  .reading-toolbar { gap: 6px; }
+  .reading-toolbar .reader-settings-button { padding-inline: 9px; gap: 5px; }
+}
+@container (max-width: 300px) {
+  .reading-toolbar > span:first-child { display: none; }
+  .notebook-open { margin-left: 0; }
+  .notebook-open span { display: inline; }
+}
+.notebook { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
+.notebook p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.notebook p[role="alert"] { color: var(--accent); }
+.notebook p[role="status"] { font-weight: 600; color: var(--primary); }
+.notebook .field textarea, .notebook-search { font-size: 16px; }
+.notebook-search { width: 100%; border: 1px solid var(--control-border); background: var(--surface); border-radius: 8px; padding: 10px; }
+.notebook-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; }
+.notebook-actions > div { display: flex; gap: 4px; }
+.notebook .text-button { font-size: 13px; min-height: 38px; }
+.notebook-empty { background: var(--brand-tint); text-align: center; padding: 24px 18px; border-radius: 12px; }
+.notebook-empty svg { color: var(--accent); }
+.notebook-empty strong { display: block; margin: 8px 0; font: 600 21px/1.25 Georgia, serif; }
+.notebook-empty p { max-width: 34ch; margin: auto; }
+.notebook ul { list-style: none; display: grid; gap: 12px; margin: 0; padding: 1px 5px 2px 1px;
+  max-height: min(45dvh, 425px); overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.notebook li { min-width: 0; display: grid; gap: 10px; padding: 15px 15px 8px; border: 1px solid var(--line); border-radius: 12px; }
+.notebook li:first-child { background: var(--brand-tint); }
+.notebook-location { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; color: var(--primary); font-weight: 600; }
+.notebook-location bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.notebook-location svg { color: var(--accent); }
+.notebook blockquote { margin: 0; font: 17px/1.55 Georgia, "Iqra Naskh", serif; white-space: pre-wrap;
+  border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
+.notebook > blockquote { max-height: 30dvh; overflow: auto; }
+.notebook .notebook-thought { font-size: 15px; color: var(--ink); white-space: pre-wrap; }
+.notebook .notebook-hint { font-size: 12px; }
+@media (max-width: 540px) {
+  .notebook li { padding: 12px 10px 6px; }
+  .notebook-location { grid-template-columns: auto minmax(0,1fr); }
+  .notebook-location span { grid-column: 2; }
+  .notebook .notebook-actions { gap: 4px; }
+}

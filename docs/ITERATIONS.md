@@ -38,6 +38,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `git log -1 -- docs/ROADMAP-32.md` |
 | 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `git log -1 -- docs/ROADMAP-33.md` |
 | 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `git log -1 -- docs/ROADMAP-34.md` |
+| 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `git log -1 -- docs/ROADMAP-35.md` |
 
 ## Iteration 1
 
@@ -443,3 +444,11 @@ All six correction tests passed. On a 320 px screen we selected two of three occ
 The renderer's installed fallback concealed missing Arabic glyph coverage in a Latin-first sentence. Restricting a font using only CSS also changed Latin digits in one renderer. Iqra now scopes the font to [inline Arabic and Jawi](MIXED_SCRIPTS.md) in ebooks and uses a script range in Chrome. The original direction, style and text remain intact.
 
 The extended Python run passed 175 tests. Four serif and sans-serif downloads passed EPUBCheck without warnings. The mixed and right-to-left browser cases passed in a 20-test run. Chrome reported the bundled face for Arabic and Jawi and the chosen Latin face for adjacent text. The next cycle lets a reader save a passage without editing it.
+
+## Iteration 35
+
+### Take a note without changing the book
+
+The [notebook](NOTEBOOK.md) now keeps selected passages and bookmarks in each local project. It can return to the selected words or one physical half of an illustrated spread. The reader checks the saved edition and notebook revision, preserves an exact jump when opening the panel, warns on unsaved text and keeps a quotation if its position is lost.
+
+All ten API tests passed, including concurrent windows and a rebuild followed by undo. The two browser scenarios passed with the three existing reader tests, then passed again after the stale-tab and unsaved-text checks. The saved book, PDF and both downloads stayed byte-identical. Repeating the edition 30 comparison gave 640 matching screens and 320 resolved source links. The next cycle takes the private notebook to the e-reader as a separate book.

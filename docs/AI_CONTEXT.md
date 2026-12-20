@@ -404,3 +404,7 @@ Keep [corrections](CORRECTIONS.md) separate from normalized search. Never edit b
 ## Short phrases in a different script
 
 Detect Arabic script anywhere in reflowable text. Keep Latin-first paragraphs left to right. Scope the Naskh face to inline Arabic and Jawi without swallowing Latin punctuation, linked numbers or emphasis. A local font can mask missing packaging. Check the archived font and stylesheet in test_inline_naskh.py and the actual painted faces in mixed-reader.spec.cjs. Recompare the original screen kit.
+
+## Reading notes
+
+Keep the [notebook](NOTEBOOK.md) in a separate per-project file across rebuild and undo. Never put entries into the ordinary publication, reading position, backup, logs or library list. Derive page spans and spread side on the server. Validate UTF-16 offsets and both versions. Prefer the original unchanged block before testing for a unique match in the same span. Keep unlinked entries readable. Run test_notebook.py and browser/notebook.spec.cjs, including an RTL spread.

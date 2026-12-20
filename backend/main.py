@@ -25,7 +25,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import batch, change_preview, collection, covers, editions, line_review, page_retry, portable, screens
+from backend import batch, change_preview, collection, covers, editions, line_review, notebook, page_retry, portable, screens
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
@@ -807,6 +807,38 @@ def asset(book_id: str, filename: str):
 def source(book_id: str):
     book = get_book(book_id)
     return FileResponse(book_dir(book_id) / "source.pdf", media_type="application/pdf", filename=book["filename"], content_disposition_type="inline")
+
+
+@app.get("/api/books/{book_id}/notebook")
+def get_notebook(book_id: str, updated_at: Optional[str] = None):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        if updated_at is not None and updated_at != book["updated_at"]:
+            raise HTTPException(409, "The book changed in another window. Reopen it to see your notes.")
+        return notebook.view(book, notebook.read(book))
+
+
+def _change_notebook(book_id, request, entry_id=None):
+    with lock:
+        book = get_book(book_id)
+        require_idle(book)
+        return notebook.change(book, request, entry_id)
+
+
+@app.post("/api/books/{book_id}/notebook")
+def add_mark(book_id: str, request: notebook.Mark):
+    return _change_notebook(book_id, request)
+
+
+@app.put("/api/books/{book_id}/notebook/{entry_id}")
+def edit_note(book_id: str, entry_id: str, request: notebook.Note):
+    return _change_notebook(book_id, request, entry_id)
+
+
+@app.delete("/api/books/{book_id}/notebook/{entry_id}")
+def remove_mark(book_id: str, entry_id: str, request: notebook.Version):
+    return _change_notebook(book_id, request, entry_id)
 
 
 @app.post("/api/books/{book_id}/screen")
