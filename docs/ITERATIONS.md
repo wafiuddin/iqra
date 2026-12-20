@@ -41,6 +41,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `git log -1 -- docs/ROADMAP-35.md` |
 | 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `git log -1 -- docs/ROADMAP-36.md` |
 | 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `git log -1 -- docs/ROADMAP-37.md` |
+| 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `git log -1 -- docs/ROADMAP-38.md` |
 
 ## Iteration 1
 
@@ -470,3 +471,11 @@ The 22 notebook API and packaging tests passed, including a full 300-entry examp
 [Focus mode](FOCUS.md) uses the current reader and its chapter, passage, appearance and return history. A 320 px illustration check uncovered a pre-existing mismatch between a 30 px footer row and a minimum height of 38 px. The row now reserves 38 px in both views.
 
 Both focused browser cases passed after the correction. They check the exact selected words, the original reader element, keyboard isolation, night theme, larger type, portrait and landscape, image zoom and a nested notebook. The production build and 66 palette checks passed. A separate comparison with the earlier conversion identified an indented date mistakenly read as a new note.
+
+## Iteration 38
+
+### Preserve a continuation that starts with a number
+
+A comparison with the previous edition found a lost return link when *12 June 1931* started an indented line. A separate numbered caption could also absorb the start of a note. The [continuation guard](PLAIN_NOTES.md#dates-and-measurements-on-the-next-line) now checks line endings, indentation, type and a missing superscript before treating an unpunctuated number as prose.
+
+All 30 plain-note tests passed, including four PDF regressions and six nearby negative cases. Checks on the eight new archives found the expected text, forward links and returns. A second problem emerged on very short extracts where the small type outnumbered the main text.

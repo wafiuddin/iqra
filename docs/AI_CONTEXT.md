@@ -416,3 +416,7 @@ Keep notebook files separate from ordinary exports. Snapshot the saved entries w
 ## Focus mode and footer clearance
 
 Keep the [reader](FOCUS.md) mounted across focus changes. Isolate the studio without locking its notebook dialog. Escape should dismiss only the top layer. Preserve exact character offsets and spread identity. Check the visible footer within the display as well as the browser viewport. A 30 px grid track once cropped 8 px from illustrated footers. See focus-reading.spec.cjs.
+
+## Numbers inside notes
+
+Treat a bare number as a [hanging continuation](PLAIN_NOTES.md#dates-and-measurements-on-the-next-line) only with an unfinished line and reliable geometry. A fresh matching reference, a dot, closing parenthesis or aligned marker rules it out. Preserve detached numbered captions with separate position evidence. Keep the date, distance, caption and negative tests in test_plain_notes.py.

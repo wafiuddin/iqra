@@ -92,6 +92,69 @@ def test_numbered_caption_leaves_dedicated_markers_and_year_continuations_alone(
     assert split_notes(body + rows, 12, 600) == (body, [("2", rows)])
 
 
+@pytest.mark.parametrize("mixed, lead, tail, caption", [
+    (False, "The harbour register was signed on", "12 June 1931, before the storm.", False),
+    (True, "The signal was visible from", "3 nautical miles east of the pier.", False),
+    (True, "The harbour register was signed on", "1 June 1931, before the storm.", True),
+    (False, "Consult the original harbour register.", "", True),
+])
+def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, lead, tail, caption):
+    words = ["The lighthouse was built to guide fishing boats home.", "The old charts show a distant building."]
+    label = "3. The wooden lighthouse."
+    with fitz.open() as doc:
+        page = doc.new_page(width=425, height=600)
+        for i, sentence in enumerate(words):
+            y = 110 + 45 * i
+            page.insert_text((44, y), sentence, fontsize=12)
+            if mixed or i == 0:
+                x = 44 + fitz.get_text_length(sentence, fontsize=12)
+                page.insert_text((x, y - 5), str(i + 1), fontsize=8)
+        page.insert_text((44, 205), "The harbour light shone out across the water.", fontsize=12)
+        # Body type must remain dominant even on the two-note page with a caption.
+        page.insert_text((44, 221), "The fishermen lifted one final trawl before the wind rose.", fontsize=12)
+        if caption:
+            page.insert_text((128, 330), label, fontsize=9)
+        page.draw_line((44, 447), (144, 447))
+        page.insert_text((44, 464), "1", fontsize=9, fontname="hebo")
+        page.insert_text((49, 464), " " + lead, fontsize=9)
+        if tail:
+            page.insert_text((54, 477), tail, fontsize=9)
+        if mixed:
+            page.insert_text((44, 490), "2. " + SECOND, fontsize=9)
+        original = doc.tobytes()
+    source = tmp_path / "source.pdf"
+    source.write_bytes(original)
+    settings = Settings(cover_page=None, ocr="off").model_dump()
+    result = extract_document(str(source), str(tmp_path / "assets"), settings)
+    book = dict(result, settings=settings, id=uuid4().hex)
+    blocks = book["chapters"][0]["blocks"]
+    expected = [" ".join(["1", lead, tail]).strip()] + (["2. " + SECOND] if mixed else [])
+    assert [b["text"] for b in blocks if b["type"] == "footnote"] == expected
+    assert [b["text"] for b in blocks if b["text"] == label] == ([label] if caption else [])
+    refs = ["note-1-1", "note-1-2"][:len(expected)]
+    assert [r.get("note_id") for b in blocks for r in b.get("runs", []) if r.get("superscript")] == refs
+    for documents, _, _ in editions(book, tmp_path):
+        chapter = documents["EPUB/chapter-1.xhtml"]
+        assert [text(a).removeprefix("↩ ") for a in chapter.iter(X + "aside")] == expected
+        assert [a.get("href") for a in chapter.iter(X + "a")] == [
+            f"#{prefix}{ref}" for prefix in ("", "ref-") for ref in refs]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("tail, x, y, lead", [
+    ("12 June 1931.", 40, 493, "The log was dated"),
+    ("12 June 1931.", 90, 493, "The log was dated"),
+    ("12 June 1931.", 50, 515, "The log was dated"),
+    ("12 June 1931.", 50, 493, "The log was lost."),
+    ("12. Another source.", 50, 493, "The log was dated"),
+    ("12) Another source.", 50, 493, "The log was dated"),
+])
+def test_indentation_alone_does_not_merge_an_unconfirmed_marker(tail, x, y, lead):
+    one = line("1 " + lead, 480, size=9, runs=[{"text": "1"}, {"text": " " + lead}])
+    rows = [reference("1", 150), one, line(tail, y, size=9, left=x)]
+    assert split_notes(rows, 12, 600) == (rows, [])
+
+
 def test_single_plain_note_needs_real_rule_in_source(tmp_path):
     with fitz.open() as doc:
         page = doc.new_page(width=425, height=600)

@@ -12,6 +12,12 @@ Iqra now checks the [printed rows](../backend/print_layout.py) before grouping t
 - Each note needs one matching superscript in the body. Numbers must run consecutively and in the same order as the references. An apparent exponent after a number or a short unit is weak evidence.
 - A single plain note also needs a short horizontal rule aligned just above it.
 
+## Dates and measurements on the next line
+
+A line starting with *12 June 1931* or *3 nautical miles* can continue the preceding note. Iqra looks for an unfinished line, a small hanging indent, consistent type size and close spacing before joining the lines. A new matching superscript, a marker such as *12.* or *12)*, or a number aligned with the previous marker prevents this shortcut.
+
+A numbered caption can also appear above the notes in the same small type. If there is a clear gap and the caption sits well to one side or above a short dividing rule, Iqra leaves it with the body when it has no matching reference.
+
 When the evidence conflicts, Iqra keeps the text in reading order without guessing the links. Numbers in a separate style still have their own detection path. OCR, multicolumn pages and Arabic-script layout recovery stay outside the new rule. For an existing book, compare the affected pages in [Preview changes](PREVIEW_CHANGES.md) before replacing any edits.
 
 ## Check a conversion

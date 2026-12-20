@@ -140,6 +140,20 @@ def _confirmed_plain_notes(body, notes, body_size, height, drawings, width):
     return True
 
 
+def _hanging_number(group, row):
+    """A date or measurement can wrap onto an indented line of a note."""
+    first, previous = group[0], group[-1]
+    size = first["size"]
+    x, y = row["bbox"][:2]
+    return (re.match(r"^\d{1,3}\s+[^\W\d_]", row["text"])
+            and re.search(r"[^\W\d_]$", previous["text"])
+            and .55 * size <= x - first["bbox"][0] <= 2.5 * size
+            and .8 * size <= y - previous["bbox"][1] <= 1.9 * size
+            and all(abs(line["size"] - size) < .65 and not line.get("_ocr")
+                    and not line.get("_logical") and line.get("dir", (0, 0))[0] > .99
+                    for line in (first, previous, row)))
+
+
 def split_notes(lines, body_size, height, *, drawings=(), width=0):
     """Separate a small-type note band only with unique matching superscripts."""
     # Only inspect the trailing small type. A numbered caption in the middle
@@ -149,7 +163,17 @@ def split_notes(lines, body_size, height, *, drawings=(), width=0):
         row = lines[i]
         if row["bbox"][1] <= height * .3 or row["size"] > body_size * .85:
             break
-        if _note_marker(row)[0]:
+        number, separate = _note_marker(row)
+        if number:
+            # A detached numbered caption may itself be the last small line
+            # before the note rule. Keep it with the body unless referenced.
+            if (start == i + 1 and not separate
+                    and lines[start]["bbox"][1] - row["bbox"][3] > 1.5 * body_size
+                    and (abs(lines[start]["bbox"][0] - row["bbox"][0]) > 3 * body_size
+                         or _note_rule(drawings, lines[start], width))
+                    and not any(r.get("superscript") and r["text"] == number
+                                for line in lines[:i] for r in line["runs"])):
+                break
             start = i
     if not start:
         return lines, []
@@ -159,6 +183,9 @@ def split_notes(lines, body_size, height, *, drawings=(), width=0):
     plain = False
     for line in lines[start:]:
         number, separate = _note_marker(line)
+        if (number and not separate and notes and (not references[number] or number in notes)
+                and _hanging_number(group, line)):
+            number = None
         if number:
             if references[number] != 1 or number in notes:
                 return lines, []
