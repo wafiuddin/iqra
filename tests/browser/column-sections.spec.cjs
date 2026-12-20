@@ -3,16 +3,30 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 
 test('the reader follows both pairs of columns and finds each transition after resizing', async ({page, request}, testInfo) => {
+  await checkColumns(page, request, testInfo, 'valley', ['A01', 'B01', 'JOURNEY', 'C01', 'D01'], `
+from test_column_sections import valley_pdf, valley_order, EMPHASIS
+pdf, rows = valley_pdf(), valley_order()
+`);
+});
+
+test('one chapter keeps its lead, two articles, local heading and italic closing line', async ({page, request}, testInfo) => {
+  await checkColumns(page, request, testInfo, 'edges', ['Our two', 'L01', 'Journey', 'R01', 'sunset'], `
+from test_column_edges import edge_pdf, expected_order, EDGE_ITALIC as EMPHASIS
+pdf, rows = edge_pdf(), expected_order()
+`);
+});
+
+async function checkColumns(page, request, testInfo, key, targets, fixture) {
   const root = path.resolve(__dirname, '../..');
   const {encoded, order, emphasis} = JSON.parse(execFileSync(path.join(root, '.venv/bin/python'), ['-c', `
 import base64, json, sys
 sys.path.insert(0, 'tests')
-from test_column_sections import valley_pdf, valley_order, EMPHASIS
-print(json.dumps(dict(encoded=base64.b64encode(valley_pdf()).decode(), order=valley_order(), emphasis=sorted(EMPHASIS))))
+${fixture}
+print(json.dumps(dict(encoded=base64.b64encode(pdf).decode(), order=rows, emphasis=[r[:3] for r in rows if r[:3] in EMPHASIS])))
 `], {cwd: root}));
   const source = Buffer.from(encoded, 'base64');
   const upload = await request.post('/api/books', {multipart: {
-    file: {name: 'valley.pdf', mimeType: 'application/pdf', buffer: source},
+    file: {name: key + '.pdf', mimeType: 'application/pdf', buffer: source},
     settings: JSON.stringify({cover_page: null}),
   }});
   expect(upload.status()).toBe(202);
@@ -33,6 +47,7 @@ print(json.dumps(dict(encoded=base64.b64encode(valley_pdf()).decode(), order=val
     await page.locator('.source-image img').evaluate(img => img.decode());
     const rows = page.locator('.ereader-content [data-block-id]');
     await expect(rows).toHaveText(order);
+    if (key === 'edges') await expect(page.locator('.ereader-content h2')).toHaveText('The Next Journey');
     const italic = await rows.locator('span').evaluateAll(spans =>
       spans.filter(s => getComputedStyle(s).fontStyle === 'italic').map(s => s.textContent.slice(0, 3)));
     expect(italic).toEqual(emphasis);
@@ -43,7 +58,7 @@ print(json.dumps(dict(encoded=base64.b64encode(valley_pdf()).decode(), order=val
         await page.getByRole('button', {name: 'Increase reader text size'}).click();
         await page.getByRole('button', {name: 'Close reader settings'}).click();
       }
-      for (const target of ['A01', 'B01', 'JOURNEY', 'C01', 'D01']) {
+      for (const target of targets) {
         await page.getByRole('button', {name: 'Find in book'}).click();
         const input = page.getByRole('searchbox');
         await input.fill(target);
@@ -56,8 +71,8 @@ print(json.dumps(dict(encoded=base64.b64encode(valley_pdf()).decode(), order=val
           return rect.left >= view.left - 1 && rect.right <= view.right + 1 &&
             rect.top >= view.top - 1 && rect.bottom <= view.bottom + 1 ? range.toString() : '';
         })).toBe(target);
-        if (width === 1280 && target === 'JOURNEY') {
-          await page.locator('.reader-stage').screenshot({path: testInfo.outputPath('valley.png')});
+        if (width === 1280 && target === targets[2]) {
+          await page.locator('.reader-stage').screenshot({path: testInfo.outputPath(key + '.png')});
         }
       }
     }
@@ -66,4 +81,4 @@ print(json.dumps(dict(encoded=base64.b64encode(valley_pdf()).decode(), order=val
   } finally {
     await request.delete(endpoint);
   }
-});
+}

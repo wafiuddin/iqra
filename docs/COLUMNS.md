@@ -8,6 +8,8 @@ The existing centered-column check runs first. If it finds no columns, [the seco
 
 A heading across the top comes first. A heading confined to the left column stays with that column. If a second heading separates two complete pairs of columns, the upper pair comes first. The second heading then introduces the lower pair. Each region can have its own margins.
 
+Some articles share a full-width introduction or conclusion. Iqra measures the two columns separately from those wide lines. The introduction must end above **both** articles and the conclusion must start below **both**. A short local heading inside an article stays a subheading. An explicit chapter label such as *Chapter 2* can still open a chapter.
+
 This requires one large heading with clear space above and below. Its lettering must reach into both columns in both regions. Each pair must independently pass the prose and spacing checks. Iqra checks that every line in each region appears once and that formatting keeps the text in order. The divider becomes a subheading within the chapter.
 
 Automatic mode preserves the sheet when a likely divider has too little space, an uncertain margin, a sidebar, another crossing line, artwork, an active link or a change of direction. A preserved image keeps the appearance of a link without making it clickable. The original PDF remains available.
@@ -19,7 +21,7 @@ Scanned text, right-to-left text, drawings, pictures and unresolved rotations do
 Run these tests from the repository root and use the [isolated browser setup](AI_CONTEXT.md#browser-tests-in-a-separate-library) for the [single pair](../tests/browser/uneven-columns.spec.cjs) and [divided page](../tests/browser/column-sections.spec.cjs).
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py
+.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py tests/test_column_edges.py
 ```
 
 The [fixture](../tests/test_uneven_columns.py) draws the rows in shuffled order on a 612-point sheet. The second column starts at 267, 325 or 372 points. Five of seven cases failed before the fix. All seven now pass.
@@ -41,3 +43,11 @@ The new tests require 24 paragraphs and three headings in order within a single 
 The independent *Valley News* example retained 234 editable words. The earlier divided newspaper with its second column at 267 points retained 243. Both produced one chapter. EPUBCheck reported zero errors and warnings on all four files.
 
 For uncertain pages and the explicit whole-sheet setting, the tests compare twelve regions of the saved image against the original PDF. Each download must contain exactly that image in its chapter. A full-width line of ordinary prose is insufficient evidence for a section break.
+
+## Shared introductions and conclusions
+
+The [cycle 11 examples](../tests/test_column_edges.py) place a full-width introduction above two articles, an italic closing sentence below them or both. Previously a single line at either edge could hide the gap. Two asymmetric layouts alternated the articles row by row. The centered layout preserved the whole sheet when the closing line appeared. A large local heading halfway down the left side could also create an extra chapter.
+
+The first run reproduced 16 failures in 17 cases. The revised check looks for wide lines occupying at least 55% of the sheet. It measures a gutter in the remaining text, requires the wide lines to extend into both columns and leaves at least one body font size of vertical space between each edge and the nearest article. A line touching either article or a sentence inside the columns makes the order uncertain.
+
+The tests require the correct order and emphasis in the saved book, EPUB and KEPUB at all three widths. They also check a genuine chapter label. Five uncertain cases exercise an interruption, insufficient space, a sidebar, an uneven start and a link. The [browser comparison](../tests/browser/column-sections.spec.cjs) visits the introduction, each article, the local heading and the conclusion with **Find in book** at two sizes.

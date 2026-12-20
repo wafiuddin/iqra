@@ -3,14 +3,18 @@ from statistics import median
 import unicodedata
 
 
-def uneven_columns(lines, width, body):
-    """Locate a real gutter when the normal centered-page test is inconclusive."""
-    if len(lines) < 10 or any(
+def _native_prose(lines):
+    return not any(
         row.get("_ocr") or row.get("_logical") is not None
         or abs(row["dir"][1]) > .01 or row["dir"][0] < .99
         or any(unicodedata.bidirectional(c) in ("R", "AL") for c in row["text"])
         for row in lines
-    ):
+    )
+
+
+def uneven_columns(lines, width, body):
+    """Locate a real gutter when the normal centered-page test is inconclusive."""
+    if len(lines) < 10 or not _native_prose(lines):
         return None
     # Use several lines of ordinary prose as evidence on *each* side. A
     # sequence of dates, amounts or short labels is not a second article.
@@ -45,7 +49,7 @@ def uneven_columns(lines, width, body):
     return middle, top
 
 
-def _clear_section(rows, middle, body, headline):
+def _clear_section(rows, middle, body, start, end):
     """Require a clear gutter with no third margin or stray crossing line."""
     for right in (False, True):
         lane = [row for row in rows if (row["bbox"][0] >= middle) == right]
@@ -54,9 +58,9 @@ def _clear_section(rows, middle, body, headline):
         origin = median(row["bbox"][0] for row in lane)
         # A wide gutter can contain the end of a local heading. Require
         # the divider to extend into the printed text on both sides.
-        if right and headline["bbox"][2] < origin + body:
+        if right and end < origin + body:
             return False
-        if not right and headline["bbox"][0] > max(r["bbox"][2] for r in lane) - body:
+        if not right and start > max(r["bbox"][2] for r in lane) - body:
             return False
         for row in lane:
             x0, _, x1, _ = row["bbox"]
@@ -102,7 +106,47 @@ def divided_sections(lines, width, body):
         if before[1]["bbox"][1] - before[0]["bbox"][3] < body:
             return ()
         start = 1
-    if (not _clear_section(before[start:], upper[0], body, after[0])
-            or not _clear_section(after[1:], lower[0], body, after[0])):
+    if (not _clear_section(before[start:], upper[0], body, x0, x1)
+            or not _clear_section(after[1:], lower[0], body, x0, x1)):
         return ()
     return ((before, upper), (after, lower))
+
+
+def framed_columns(lines, width, body):
+    """Test whether wide prose sits entirely outside a single pair of articles."""
+    if not 11 <= len(lines) <= 350:
+        return None
+    wide, narrow = [], []
+    for row in lines:
+        x0, _, x1, _ = row["bbox"]
+        (wide if x1 - x0 >= width * .55 else narrow).append(row)
+    if not any(.9 * body <= row["size"] <= 1.1 * body for row in wide):
+        return None
+    # Exclude potential leads and conclusions only to test the hypothesis.
+    # Each column still needs independent margins and substantial overlap.
+    layout = uneven_columns(narrow, width, body)
+    if not layout or not _native_prose(wide):
+        return None
+    middle, _ = layout
+    if not all(row["bbox"][0] < middle < row["bbox"][2] for row in wide):
+        return None
+    top = min(row["bbox"][1] for row in narrow)
+    bottom = max(row["bbox"][3] for row in narrow)
+    for row in wide:
+        _, start, _, end = row["bbox"]
+        # A bridge inside either article remains ambiguous, even if its
+        # vertical position falls outside the overlap of the two articles.
+        if not (end + body <= top or start >= bottom + body):
+            return ()
+        if not (.9 * body <= row["size"] <= 1.1 * body
+                or (end < top and row["size"] >= 1.24 * body)):
+            return ()
+    # The shortest horizontal span must still reach both columns. Use
+    # the innermost ends of all wide rows, including a possible title.
+    left = max(row["bbox"][0] for row in wide)
+    right = min(row["bbox"][2] for row in wide)
+    if (not _clear_section(narrow, middle, body, left, right)
+            or any(run.get("superscript") for row in lines for run in row.get("runs", ()))):
+        return ()
+    rows = sorted(lines, key=lambda row: (row["bbox"][1], row["bbox"][0]))
+    return ((rows, layout),)

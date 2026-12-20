@@ -191,3 +191,7 @@ All three [word-filter checks](../tests/browser/word-matches.spec.cjs) first fai
 ### Reading links in the actual downloads
 
 Fourteen deliberately redirected or broken links across EPUB and KEPUB passed the earlier content comparison. The new [link checks](EXPORT_CHECKS.md) compare the printed destination and both directions of each uniquely paired note, including accessible labels. Twenty-four link checks and 31 related cases passed. Orphan notes and intentionally unlinked rows remain readable. A source marker can still be moved to a later paragraph while keeping a valid target. That needs an independent check.
+
+### Open and close two articles
+
+The initial test reproduced 16 failures across 17 [newspaper layouts](COLUMNS.md#shared-introductions-and-conclusions). Twelve clear cases now retain one chapter, both articles, a local subheading and the italic closing line when present. Five uncertain cases preserved the sheet. The 186 distinct backend cases included a separate real chapter label. Two Chrome tests reached each article and the material above and below it at both widths.

@@ -296,3 +296,7 @@ Keep Whole words and Match case optional in [Find](FIND.md#narrow-the-results). 
 ## Link integrity
 
 Check both actual archives after packaging. Resolve a printed row from the saved page, including joined-page aliases and omitted ranges. Compare each unique reference and its return against the saved note, including accessible labels. Keep unmatched or repeated references unlinked. See [export checks](EXPORT_CHECKS.md) and `test_reading_links.py`.
+
+## Shared introductions and conclusions
+
+For [two articles](COLUMNS.md#shared-introductions-and-conclusions), establish the shared vertical range and whitespace before separating a full-width introduction or closing paragraph. A large heading in one article does not start a chapter by size alone. Preserve explicit chapter signals. Run `test_column_edges.py` and both checks in `browser/column-sections.spec.cjs`.

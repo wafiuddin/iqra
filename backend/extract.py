@@ -25,7 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
-from .columns import divided_sections, uneven_columns
+from .columns import divided_sections, framed_columns, uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
@@ -603,6 +603,12 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                 if not line_runs[0]["text"]:
                     line_runs.pop(0)
         level = 1 if not subhead and (is_chapter or line["size"] >= body_size * 1.5) else 2
+        if columns and heading and not is_chapter and previous is not None:
+            middle, top = columns
+            x0, y0, x1, _ = line["bbox"]
+            # Display type confined to one article is not a book chapter.
+            if y0 >= top and (x1 <= middle or x0 >= middle):
+                level = 2
         if previous is not None and blocks and kind == "heading" and blocks[-1]["type"] == "heading":
             gap = line["bbox"][1] - previous["bbox"][3]
             center = (line["bbox"][0] + line["bbox"][2]) / 2
@@ -722,14 +728,16 @@ def _section_blocks(page, sections, body_size, settings):
     """Reflow each column pair independently, treating the divider as a subheading."""
     if not sections or page.get_links() or page.first_annot or page.first_widget:
         return None
-    upper, lower = [_band_blocks(page, rows, layout, body_size, settings) for rows, layout in sections]
-    if not upper or not lower or lower[0]["type"] != "heading":
-        return None
-    blocks = upper + lower
-    # Large headlines inside this sheet should not create book chapters.
-    for block in blocks[1:]:
-        if block["type"] == "heading":
-            block["level"] = 2
+    blocks = []
+    for rows, layout in sections:
+        band = _band_blocks(page, rows, layout, body_size, settings)
+        if not band:
+            return None
+        if blocks:
+            if band[0]["type"] != "heading":
+                return None
+            band[0]["level"] = 2
+        blocks.extend(band)
     return blocks
 
 
@@ -1140,6 +1148,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     or info["ocr_failed"] or semantic_contents or previous_contents or semantic_index or in_index
                     or branding or unresolved_rotation or any(r != "interleaved columns" for r in reasons)):
                 sections = divided_sections(lines, info["width"], body_size)
+                if sections is None:
+                    sections = framed_columns(lines, info["width"], body_size)
                 if sections is not None:
                     # Never let one page-wide gutter override the independent
                     # geometry of a second pair of columns with new margins.
