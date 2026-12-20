@@ -2,6 +2,8 @@
 
 In **Reading preview**, select the expand icon beside **Aa** or **Zoom in**. Iqra hides the studio around the open page. The page uses the window height and keeps a comfortable line length on wide screens.
 
+![The Moonlight Post Office in the full-window reader](focus.png)
+
 - Adjust type, spacing, margins and the paper, sepia or night theme as usual.
 - Follow a contents link or footnote and use the return control to get back.
 - Use the [notebook](NOTEBOOK.md) without leaving the page.

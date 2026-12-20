@@ -8,6 +8,8 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import zipfile
+from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
 import pymupdf
@@ -25,6 +27,7 @@ def examples():
     from test_column_rules import ruled_pdf, reading_order
     from test_numbered_margins import margin_pdf, expected
     from test_inline_styles import log_pdf
+    import test_plain_notes as notes
     from test_long_compounds import compound_pdf, EXPECTED
     import test_multilingual_credits as latin
     import test_rtl_credits as rtl
@@ -46,6 +49,10 @@ def examples():
                "Look back at the shorter title on the first page.", fixture.credit_pdf(lang), 3,
                dict(language=lang, title=fixture.TITLES[lang], author=fixture.NAMES[lang]))
 
+    yield ("harbour", "Two numbered footnotes", "Follow the two raised numbers. The second note wraps onto an "
+           "italic line in the PDF. Both references and their returns work in the downloaded book.",
+           notes.notes_pdf(mixed=True), 1, "2. " + notes.SECOND)
+
 
 def check_text(book, expected):
     rows = [b["text"] for c in book["chapters"] for b in c["blocks"]]
@@ -59,9 +66,57 @@ def check_text(book, expected):
         assert rows == list(expected)
 
 
-def proof(client, directory, example):
+def notebook_files(client, book, folder):
+    """Read the same two passages in a separate, local notebook."""
+    from backend.epub import validate_epub
+
+    endpoint = f"/api/books/{book['id']}/notebook"
+    version = dict(revision=0, updated_at=book["updated_at"])
+    chapter = book["chapters"][0]
+    rows = chapter["blocks"]
+    selected = [(rows[0], "Listen for the moment the boat returns."),
+                (rows[3], "The little red boat · ڤراهو")]
+    for row, note in selected:
+        mark = dict(chapter_id=chapter["id"], block_id=row["id"], kind="passage",
+                    start=0, quote=row["text"], note=note)
+        result = client.post(endpoint, json={**version, **mark}).raise_for_status().json()
+        version["revision"] = result["revision"]
+    assert len(result["entries"]) == 2
+    for fmt, filename in [("epub", "book.epub"), ("kepub", "book.kepub.epub")]:
+        response = client.post(f"{endpoint}/download/{fmt}", json=version).raise_for_status()
+        path = folder / filename
+        path.write_bytes(response.content)
+        report = validate_epub(path)
+        assert report["engine"] == "EPUBCheck" and report["status"] == "passed", report
+        assert any("0 fatals / 0 errors / 0 warnings" in line for line in report["messages"]), report
+        with zipfile.ZipFile(path) as archive:
+            xml = ET.fromstring(archive.read("EPUB/chapter-1.xhtml"))
+            passages = ["".join(e.itertext()) for e in xml.findall(".//{*}blockquote")]
+            assert passages == [row["text"] for row, _ in selected]
+            text = "".join(xml.itertext())
+            assert all(note in text for _, note in selected)
+            assert rows[2]["text"] not in text
+    assert client.get(f"/api/books/{book['id']}").json() == book
+
+
+def screens(folder, version, start, last):
     from backend.screens import Screen, render
 
+    frames = {"pdf": [start, last]}
+    for fmt in ("epub", "kepub"):
+        path = folder / ("book.epub" if fmt == "epub" else "book.kepub.epub")
+        options = dict(version=version, format=fmt, source=start, size="large", enlarged=True)
+        entry = render(path, Screen(**options))
+        frames[fmt] = [entry["screen"], entry["total"]]
+        for screen in range(1, entry["total"] + 1):
+            result = entry if entry["screen"] == screen else render(path, Screen(**options, screen=screen))
+            assert result["screen"] == screen
+            (folder / f"{fmt}-{screen}.png").write_bytes(b64decode(result["image"].split(",")[1]))
+    print(folder.name, "verified", frames, flush=True)
+    return frames
+
+
+def proof(client, directory, example):
     key, label, tip, pdf, start, expected = example
     folder = directory / key
     folder.mkdir()
@@ -75,21 +130,29 @@ def proof(client, directory, example):
         for page in doc:
             scale = 960 / page.rect.width
             page.get_pixmap(matrix=pymupdf.Matrix(scale, scale)).save(folder / f"pdf-{page.number + 1}.png")
-        frames = {"pdf": [start, len(doc)]}
+        last = len(doc)
 
     for fmt in ("epub", "kepub"):
         path = folder / ("book.epub" if fmt == "epub" else "book.kepub.epub")
         path.write_bytes(client.get(book["exports"][fmt]).raise_for_status().content)
-        options = dict(version=book["updated_at"], format=fmt, source=start, size="large", enlarged=True)
-        entry = render(path, Screen(**options))
-        frames[fmt] = [entry["screen"], entry["total"]]
-        for screen in range(1, entry["total"] + 1):
-            result = entry if entry["screen"] == screen else render(path, Screen(**options, screen=screen))
-            assert result["screen"] == screen
-            (folder / f"{fmt}-{screen}.png").write_bytes(b64decode(result["image"].split(",")[1]))
-    print(key, "verified", frames, flush=True)
+        if key == "harbour":
+            with zipfile.ZipFile(path) as archive:
+                chapter = ET.fromstring(archive.read("EPUB/chapter-1.xhtml"))
+                assert [link.get("href") for link in chapter.findall(".//{*}a")] == [
+                    "#note-1-1", "#note-1-2", "#ref-note-1-1", "#ref-note-1-2"]
     data = book["metadata"]
-    return dict(key=key, label=label, tip=tip, title=data["title"], author=data.get("author", ""), frames=frames)
+    yield dict(key=key, label=label, tip=tip, title=data["title"], author=data.get("author", ""),
+               frames=screens(folder, book["updated_at"], start, last))
+    if key == "coast":
+        notes = directory / "notebook"
+        notes.mkdir()
+        for path in [folder / "source.pdf", *folder.glob("pdf-*.png")]:
+            shutil.copyfile(path, notes / path.name)
+        notebook_files(client, book, notes)
+        yield dict(key="notebook", label="A reader’s notebook", title="Reading notes · " + data["title"],
+                   author="", tip="Compare the first and fourth passages with two personal notes. "
+                   "The notebook is a separate ebook. Choose the first example to read the full edition.",
+                   frames=screens(notes, book["updated_at"], start, last))
 
 
 def main():
@@ -107,7 +170,7 @@ def main():
         assert BOOKS.parent == Path(tmp).resolve()
         destination.mkdir()
         with TestClient(studio.app) as client:
-            entries = [proof(client, destination, e) for e in examples()]
+            entries = [item for example in examples() for item in proof(client, destination, example)]
         template = Path(__file__).with_name("proof_gallery.html").read_text()
         options = "".join(f'<option value="{i}">{i + 1:02} · {escape(item["label"])}</option>'
                           for i, item in enumerate(entries))
@@ -115,7 +178,7 @@ def main():
         output = template.replace("<!--OPTIONS-->", options).replace("/*CASES*/", data)
         shutil.copyfile(ROOT / "frontend/public/iqra-wordmark.svg", destination / "iqra.svg")
         (destination / "index.html").write_text(output)
-        print(f"Checked {len(entries)} PDFs and {len(entries) * 2} downloads.")
+        print(f"Checked {len(entries)} comparisons and {len(entries) * 2} downloads.")
 
 
 if __name__ == "__main__":

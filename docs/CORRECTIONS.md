@@ -2,6 +2,8 @@
 
 A scan might contain *ligbt* instead of *light* in several paragraphs. From **Reading preview** or **Edit chapters**, choose **Find in book**, type the word as it appears in the book, then choose **Review corrections**.
 
+![Choosing which occurrences to correct in a draft](corrections.png)
+
 1. Enter the spelling you want. Tick individual passages or choose **Select shown**. The highlighted words show the proposed result in context. Changing the spelling clears the selection.
 2. Choose **Apply to draft**. **Undo corrections** restores your draft including any earlier unsaved edits. Choose **Done** when satisfied.
 3. Review the result. Save and export as usual. Nothing has changed in the original PDF.

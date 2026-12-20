@@ -44,6 +44,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `git log -1 -- docs/ROADMAP-38.md` |
 | 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `git log -1 -- docs/ROADMAP-39.md` |
 | 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `git log -1 -- docs/ROADMAP-40.md` |
+| 41 | [Show the new reading and conversion results](ROADMAP-41.md) | [Results](#iteration-41) | `git log -1 -- docs/ROADMAP-41.md` |
 
 ## Iteration 1
 
@@ -497,3 +498,11 @@ All 200 targeted tests passed, including 45 plain-note cases. The browser showed
 In the separate [reading notebook](NOTEBOOK.md), a chapter that already names the book needs no duplicate credit line for its title. The source author still appears. A dark rule on the starting side of each quotation distinguishes the original words from the reader’s comment in grayscale.
 
 Both versions of the duplicate-title test failed on the earlier exporter. The group of 100 checks passed after the change. Opening the English and Jawi notebook showed a single title and quotation rules on the left and right respectively. The rules apply only to notebooks.
+
+## Iteration 41
+
+### See a full edition and a personal one
+
+The [offline gallery](READING_PROOFS.md) now pairs a complete mixed-script page with a separate ebook of two selected passages. Another PDF includes two footnote styles. The [reader](../README.md), [corrections](CORRECTIONS.md), [focus](FOCUS.md) and [notebook](NOTEBOOK.md) guides show the current controls with original sample content.
+
+Ten generated sources yielded 11 comparisons and 22 downloads. EPUBCheck reported zero warnings or errors. Chrome opened 101 screen views offline and checked both formats at 320 and 1250 pixels with no external requests. Both returns worked but the bold marker had an extra arrow. A separate review found a way to lose an unsaved note by changing the address.

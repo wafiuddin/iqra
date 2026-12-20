@@ -428,3 +428,7 @@ Keep the [local type-size recovery](PLAIN_NOTES.md#when-the-notes-outweigh-the-m
 ## Reading notebook typography
 
 Set the notebook publication type only on the temporary export. In [the first selected chapter](../backend/notebook_export.py) print the title once if it already matches the heading after normalizing spaces. Keep the author, translator or editor credit. Preserve structured quotation markup and set its rule by the direction of each paragraph. Check [both formats](../tests/test_notebook_export.py) and keep this CSS out of ordinary books.
+
+## Reading examples
+
+Keep the [gallery](READING_PROOFS.md) reproducible with original examples, the normal API, the real EPUB and KEPUB downloads and a separate temporary library. Compare the complete mixed-script page to its selected notebook passages. Keep checks for quotation boundaries, omissions, author credits, note returns, EPUBCheck errors and warnings, and offline reading on narrow screens. Never use a private project or real notes for screenshots.

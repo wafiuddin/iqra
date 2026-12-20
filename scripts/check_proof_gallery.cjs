@@ -20,7 +20,8 @@ async function check(directory) {
     const select = page.getByRole('combobox');
     const panels = await page.getByRole('article').all();
     assert.equal(panels.length,2);
-    assert.equal(await select.locator('option').count(),9);
+    const count = await select.locator('option').count();
+    assert.equal(count,11);
 
     async function verify() {
       await page.evaluate(async () => {
@@ -32,7 +33,7 @@ async function check(directory) {
     }
 
     let views = 0;
-    for (let example=0; example<9; example++) {
+    for (let example=0; example<count; example++) {
       await select.selectOption(String(example));
       for (const format of ['EPUB','KEPUB']) {
         const toggle = page.getByRole('button',{name:format,exact:true});
@@ -63,7 +64,7 @@ async function check(directory) {
       }
     }
     assert.deepEqual(errors,[]);
-    console.log(`9 examples, ${views} screen views, both formats at 320 and 1250 px. No external requests.`);
+    console.log(`${count} examples, ${views} screen views, both formats at 320 and 1250 px. No external requests.`);
   } finally { await browser.close(); }
 }
 
