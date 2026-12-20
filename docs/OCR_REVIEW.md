@@ -54,7 +54,7 @@ The independent check in `test_line_review_hamza.py` uses 32 other original sent
 | In agreement with a different error | 1 | 0 |
 | Different or unmatched | 19 | 0 |
 
-The check missed 19 of the 30 final hamza errors. The measured 80 crops took 705 ms across 29 batches with the Arabic reader already loaded. Both initial readings of the original sample rated the wrong word 92 out of 100. A generic line threshold of 92 or below would also have flagged 69 of the 76 correct agreements. These figures describe the tested models and synthetic scans. Other fonts, print quality and reader versions can change the results.
+The check missed 19 of the 30 final hamza errors. The 80 crops took 672–705 ms total across 29 batches in two runs with the Arabic reader already loaded. Both initial readings of the original sample rated the wrong word 92 out of 100. A generic line threshold of 92 or below would also have flagged 69 of the 76 correct agreements. These figures describe the tested models and synthetic scans. Other fonts, print quality and reader versions can change the results.
 
 ### Earlier difficult pages
 

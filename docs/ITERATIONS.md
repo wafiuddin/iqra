@@ -107,4 +107,6 @@ A 12-line cap bounds the additional Arabic trial during review. On the five-shee
 
 The English and Arabic browser cases passed. At 360 px the Arabic fixture showed the differing word on both sides. Cancelling did not touch the saved text. Accepting and saving affected only the intended line in both new downloads. Next, help readers find other occurrences without searching one chapter at a time.
 
+The expanded OCR run passed 163 tests, including 25 difficult pages, the independent five-language set and the new Arabic controls. The original 125 paragraph boundaries were intact. Automatic OCR still had 16 character edits in 6,135 characters on the 25 pages.
+
 ## Iteration 7
