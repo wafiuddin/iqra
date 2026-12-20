@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ScanEye } from 'lucide-react';
 import type { Book } from './types';
 import { api } from './api';
 import Modal from './Modal';
+import { turnsRightToLeft } from './ReaderPreview';
 import './filePreview.css';
 
 type Location = { source: number; side?: 'left' | 'right' };
@@ -21,6 +22,23 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
   const [frame, setFrame] = useState<Frame>();
   const [error, setError] = useState('');
   const busy = !frame && !error;
+  const rtl = turnsRightToLeft(book);
+
+  useEffect(() => {
+    if (!frame) return;
+    const turn = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
+      const next = event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') || event.key === 'PageDown';
+      const prev = event.key === (rtl ? 'ArrowRight' : 'ArrowLeft') || event.key === 'PageUp';
+      if (!next && !prev) return;
+      event.preventDefault();
+      const target = frame.screen + (next ? 1 : -1);
+      if (target >= 1 && target <= frame.total) setScreen(target);
+    };
+    document.addEventListener('keydown', turn);
+    return () => document.removeEventListener('keydown', turn);
+  }, [frame, rtl]);
 
   useEffect(() => {
     let current = true;
@@ -68,12 +86,12 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
           onClick={() => { setBack(frame.screen); setScreen(link.screen); }}/>)}
       </div>}
     </div>
-    <div className="file-controls">
+    <div className="file-controls" dir={rtl ? 'rtl' : 'ltr'}>
       <button className="icon-button" aria-label="Previous file screen" disabled={!frame || frame.screen <= 1}
-        onClick={() => frame && setScreen(frame.screen - 1)}><ChevronLeft size={18}/></button>
-      <span role="status">{frame && 'Screen ' + frame.screen + ' of ' + frame.total}</span>
+        onClick={() => frame && setScreen(frame.screen - 1)}>{rtl ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}</button>
+      <span role="status" dir="ltr">{frame && 'Screen ' + frame.screen + ' of ' + frame.total}</span>
       <button className="icon-button" aria-label="Next file screen" disabled={!frame || frame.screen >= frame.total}
-        onClick={() => frame && setScreen(frame.screen + 1)}><ChevronRight size={18}/></button>
+        onClick={() => frame && setScreen(frame.screen + 1)}>{rtl ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}</button>
       {back && <button className="text-button" disabled={busy} onClick={() => { setScreen(back); setBack(undefined); }}>Return</button>}
     </div>
     <p>Grayscale simulation of the saved file. Your device may paginate differently.</p>

@@ -348,3 +348,7 @@ Keep style verification per occurrence using [inline style checks](../tests/test
 ## Reading structure
 
 Keep [block semantics](../tests/test_block_semantics.py) separate from literal text matching. Check heading level, lists, notes, quotations and inherited direction for the current writer, including KEPUB wrappers and mixed-script page labels. A structurally valid archive can still display a paragraph backwards.
+
+## Simulated screen turns
+
+Use the same page-turn preference as the main reader. Keep arrow handling within the open dialog, leave form controls alone, preserve direction-independent Page Up and Page Down, and check the reader stays put after Escape. Exercise spreads.spec.cjs and file-preview.spec.cjs.

@@ -24,6 +24,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `git log -1 -- docs/ROADMAP-18.md` |
 | 19 | [Preserve the emphasis of each occurrence](ROADMAP-19.md) | [Results](#iteration-19) | `git log -1 -- docs/ROADMAP-19.md` |
 | 20 | [Protect the meaning and direction of paragraphs](ROADMAP-20.md) | [Results](#iteration-20) | `git log -1 -- docs/ROADMAP-20.md` |
+| 21 | [Turn simulated screens in the book’s reading direction](ROADMAP-21.md) | [Results](#iteration-21) | `git log -1 -- docs/ROADMAP-21.md` |
 
 ## Iteration 1
 
@@ -305,3 +306,11 @@ A separate probe kept the words and emphasis intact while changing a heading lev
 ### Reading structure
 
 The original mixed-script EPUB and KEPUB files were correct. All 56 deliberately altered files passed structural validation and 12 selected files passed EPUBCheck without warnings. The new [paragraph checks](EXPORT_CHECKS.md) reject all 56 and accept the four originals. The ten combined browser scenarios included bilingual paragraphs, credits, styled words and the compound example. The saved file dialog still had left-to-right controls in a right-to-left book.
+
+## Iteration 21
+
+### Saved screen controls
+
+The [spread tests](../tests/browser/spreads.spec.cjs) now check the physical location of Previous and Next, both arrow directions, Page Up, Page Down and the last screen. Four real browser scenarios passed, including two-direction split spreads, the note return, rapid reopening, phone width, original anchor and undo. The production build passed the 66 color checks.
+
+Changing file format or screen size after following a note still reset the dialog to the source page.
