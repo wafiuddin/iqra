@@ -11,3 +11,5 @@ For an existing project, open **Export** and generate the books again. The chang
 The [map fixture](../tests/test_cover_content.py) creates a four-page PDF with bookmarks, printed contents and three destinations. Its second page is both a full-page map and the selected PDF cover. The original export passed EPUBCheck but lost the map chapter and its printed link in both formats. The simulator then showed the contents page for source page two.
 
 Compare the complete list of chapter names, the three destinations, original saved image bytes, both archives and the linked grayscale screen. Check [single pages and repeated artwork](../tests/test_illustrated_editions.py) too.
+
+The [Chrome check](../tests/browser/cover-content.spec.cjs) follows the map link in the reader and the two file previews. It checks the dark sea pixels and uses **Return**. Three links originally produced six keyboard stops in reverse order because the renderer returned title and folio separately. Merge touching rectangles only on the same line at the same destination, including its coordinates. Do not merge separate notes simply because they point to the same screen.

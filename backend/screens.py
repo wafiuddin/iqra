@@ -5,6 +5,7 @@ import base64
 import json
 import subprocess
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -64,6 +65,26 @@ def source_target(path: Path, source: int) -> str:
     return target
 
 
+def link_regions(boxes, rtl=False):
+    """Read rows from the top and join touching fragments of one printed link."""
+    rows = []
+    for rect, target in sorted(boxes, key=lambda item: item[0].y0):
+        if rows:
+            top = rows[-1][0][0]
+            if top.y1 - rect.y0 >= min(top.height, rect.height) * .6:
+                rows[-1].append((rect, target))
+                continue
+        rows.append([(rect, target)])
+    for row in rows:
+        merged = []
+        for rect, target in sorted(row, key=lambda item: item[0].x0):
+            if merged and merged[-1][1] == target and abs(rect.x0 - merged[-1][0].x1) <= 1:
+                merged[-1] = (merged[-1][0] | rect, target)
+            else:
+                merged.append((rect, target))
+        yield from reversed(merged) if rtl else merged
+
+
 def render(path: Path, request: Screen):
     import pymupdf
     width, height = SIZES[request.size]
@@ -84,13 +105,16 @@ def render(path: Path, request: Screen):
                 number = doc.resolve_link(target.split("#")[0])[0]
         number = min(max(0, number), len(doc) - 1)
         page = doc[number]
-        links = []
+        boxes = []
         for link in page.get_links():
             if link["kind"] == pymupdf.LINK_GOTO and 0 <= link.get("page", -1) < len(doc):
                 rect = link["from"] & page.rect
                 if not rect.is_empty:
-                    links.append(dict(screen=link["page"] + 1, x=rect.x0 / width, y=rect.y0 / height,
-                                      width=rect.width / width, height=rect.height / height))
+                    boxes.append((rect, (link["page"], link.get("to"))))
+        direction = next((unicodedata.bidirectional(c) for c in page.get_text() if c.isalpha()), "L") if boxes else "L"
+        links = [dict(screen=target[0] + 1, x=rect.x0 / width, y=rect.y0 / height,
+                      width=rect.width / width, height=rect.height / height)
+                 for rect, target in link_regions(boxes, rtl=direction in ("R", "AL"))]
         pixels = page.get_pixmap(colorspace=pymupdf.csGRAY)
         return dict(screen=number + 1, total=len(doc), links=links,
                     image="data:image/png;base64," + base64.b64encode(pixels.tobytes("png")).decode())

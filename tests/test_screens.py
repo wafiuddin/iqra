@@ -88,3 +88,18 @@ def test_hidden_markers_in_older_books_still_open_the_chapter(tmp_path, monkeypa
     path = annotated_book(tmp_path)
     request = Screen(format="epub", source=3, version="test")
     assert render(path, request)["screen"] == 2
+
+
+def test_touching_printed_fragments_share_one_keyboard_stop():
+    from backend.screens import link_regions
+
+    same_page = (4, (0, 3))
+    other_position = (4, (0, 9))
+    regions = [(pymupdf.Rect(0, 50, 40, 66), same_page),
+               (pymupdf.Rect(80, 12, 90, 25), same_page),
+               (pymupdf.Rect(0, 10, 80, 26), same_page),
+               (pymupdf.Rect(90, 11, 110, 26), other_position),
+               (pymupdf.Rect(120, 11, 160, 26), other_position)]
+    assert [tuple(b) for b, _ in link_regions(regions)] == [
+        (0, 10, 90, 26), (90, 11, 110, 26), (120, 11, 160, 26), (0, 50, 40, 66)]
+    assert [b.x0 for b, _ in link_regions(regions, rtl=True)] == [120, 90, 0, 0]

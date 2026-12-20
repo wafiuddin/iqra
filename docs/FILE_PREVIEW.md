@@ -29,3 +29,7 @@ IQRA_TEST_URL=http://127.0.0.1:5173 npm --prefix frontend run test:browser -- te
 ```
 
 At 360 pixels wide, check that each action sends one render request, both note links work, reopening restores the original source page and the project list stays unchanged.
+
+### Keyboard navigation
+
+Printed titles and adjoining folios that share one target take one Tab stop. Enter opens the destination. The overlay sorts rows vertically, using the first strong letter on the screen to order links within a row. Mixed-direction lines can still need visual review. See [the cover and map check](COVER_CONTENT.md).

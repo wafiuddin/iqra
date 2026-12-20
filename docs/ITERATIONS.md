@@ -7,7 +7,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) |
 | 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) |
 | 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) |
-| 4 | [Cover and chapter integrity](ROADMAP.md) | [Results](#iteration-4) |
+| 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) |
+| 5 | [Saved content in each download](ROADMAP.md) | [Results](#iteration-5) |
 
 ## Iteration 1
 
@@ -75,3 +76,9 @@ The 22 scan checks passed, including both five-language matrices. Across eight s
 ### Cover selection keeps the original sheet
 
 The [four-page map](COVER_CONTENT.md) had four saved chapters. In both outputs the map disappeared when chosen as the cover. The fix deduplicates exactly one matching opening sheet. The map now appears at its original reading position and all three printed links reach their own chapters. The 29 targeted tests covered the live API, grayscale image, exact packaged assets, separate covers, repeated sheets, captions, a single page, spreads and text exports.
+
+### Keyboard and file checks
+
+Testing the map revealed six focus stops for three printed links, last row first. File preview now groups touching fragments of one link and orders the rows. Eight backend and three browser cases passed. Both file formats opened the dark map from the first Tab stop and **Return** led back to contents. Previewing a saved file left the book unchanged. See [the map test](COVER_CONTENT.md). The next cycle extends this kind of content check to every export.
+
+## Iteration 5
