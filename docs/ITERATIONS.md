@@ -164,3 +164,7 @@ The next priority is a safe way to try improved extraction on previously edited 
 ### Search from OCR review
 
 **Find other uses** opens [draft search](FIND.md#find-a-word-from-a-scanned-page) at the disputed word or a selection. No correction is applied. Five browser tests passed, including cancellation, an Arabic word on another page at 360 pixels and real English and Arabic scans. Pending corrections stay in the review dialog.
+
+### Two pairs of columns
+
+The [newspaper comparison](COLUMNS.md) exposed 14 failures in 30 cases. A separate sheet even changed margins halfway down. The new checks read both upper columns before the heading and the lower pair. All 156 focused tests passed. Four exports passed EPUBCheck. In Chrome, Find reached the text at each transition before and after resizing.

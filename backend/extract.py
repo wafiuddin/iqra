@@ -25,7 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
-from .columns import uneven_columns
+from .columns import divided_sections, uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
@@ -705,6 +705,34 @@ def _group_runs(lines, settings):
     return runs
 
 
+def _band_blocks(page, band, layout, body_size, settings):
+    """Only publish a region when its order and its text are accounted for."""
+    if not table_layout.clear_order(band, layout):
+        return None
+    ordered = _ordered_lines(band, layout)
+    if quality.order(band, ordered) is not ordered:
+        return None
+    simple = _paragraphs(ordered, page.number + 1, body_size, settings, layout)
+    formatted = refine_structured_blocks(simple, ordered, page.rect.width, body_size, settings, layout)
+    blocks, fallback = quality.check_prose(ordered, simple, formatted)
+    return None if fallback == "source" else blocks
+
+
+def _section_blocks(page, sections, body_size, settings):
+    """Reflow each column pair independently, treating the divider as a subheading."""
+    if not sections or page.get_links() or page.first_annot or page.first_widget:
+        return None
+    upper, lower = [_band_blocks(page, rows, layout, body_size, settings) for rows, layout in sections]
+    if not upper or not lower or lower[0]["type"] != "heading":
+        return None
+    blocks = upper + lower
+    # Large headlines inside this sheet should not create book chapters.
+    for block in blocks[1:]:
+        if block["type"] == "heading":
+            block["level"] = 2
+    return blocks
+
+
 def _table_blocks(page, lines, body_size, settings, assets):
     """Validate each text band separately before saving the intervening grid."""
     table = table_layout.identify(page, lines, body_size)
@@ -716,16 +744,10 @@ def _table_blocks(page, lines, body_size, settings, assets):
     for band in (table.before, table.after):
         layout = _column_layout(band, page.rect.width)
         columns = columns or layout
-        if (not table_layout.clear_order(band, layout)
-                or _complex_reasons(page, band, layout, retained_artwork=[table.clip])):
+        if _complex_reasons(page, band, layout, retained_artwork=[table.clip]):
             return None
-        ordered = _ordered_lines(band, layout)
-        if quality.order(band, ordered) is not ordered:
-            return None
-        simple = _paragraphs(ordered, page_no, body_size, settings, layout)
-        formatted = refine_structured_blocks(simple, ordered, page.rect.width, body_size, settings, layout)
-        blocks, fallback = quality.check_prose(ordered, simple, formatted)
-        if fallback == "source":
+        blocks = _band_blocks(page, band, layout, body_size, settings)
+        if blocks is None:
             return None
         regions.append(blocks)
 
@@ -1113,6 +1135,19 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if table:
                     columns = table[1]
             reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not (original or table) else []
+            section_blocks = None
+            if not (original or table or info["ocr"] or info["scan"] or info["renewed"] or info["layered"]
+                    or info["ocr_failed"] or semantic_contents or previous_contents or semantic_index or in_index
+                    or branding or unresolved_rotation or any(r != "interleaved columns" for r in reasons)):
+                sections = divided_sections(lines, info["width"], body_size)
+                if sections is not None:
+                    # Never let one page-wide gutter override the independent
+                    # geometry of a second pair of columns with new margins.
+                    if not (info["images"] or drawings):
+                        section_blocks = _section_blocks(page, sections, body_size, settings)
+                    if section_blocks:
+                        columns = sections[0][1]
+                    reasons = [] if section_blocks else ["interleaved columns"]
             if (semantic_contents and semantic_contents.get("decorative_rules")
                     and "vector artwork or a ruled table" in reasons):
                 reasons.remove("vector artwork or a ruled table")
@@ -1165,6 +1200,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 page_blocks = table[0]
                 total_images += 1
                 warn("table_preserved", "The table stays as an image. Its caption and surrounding paragraphs can resize.", page_no, "info")
+            elif section_blocks and not preserve:
+                page_blocks = section_blocks
             elif preserve:
                 src = f"page-{page_no}.jpg"
                 content_clip = None

@@ -1,4 +1,4 @@
-"""Conservative evidence for two unequal columns of horizontal prose."""
+"""Conservative evidence for pairs of horizontal prose columns."""
 from statistics import median
 import unicodedata
 
@@ -43,3 +43,66 @@ def uneven_columns(lines, width, body):
         if sum(top <= b[1] < bottom and abs(b[0] - margin) < body for b in lane) < 4:
             return None
     return middle, top
+
+
+def _clear_section(rows, middle, body, headline):
+    """Require a clear gutter with no third margin or stray crossing line."""
+    for right in (False, True):
+        lane = [row for row in rows if (row["bbox"][0] >= middle) == right]
+        if not lane:
+            return False
+        origin = median(row["bbox"][0] for row in lane)
+        # A wide gutter can contain the end of a local heading. Require
+        # the divider to extend into the printed text on both sides.
+        if right and headline["bbox"][2] < origin + body:
+            return False
+        if not right and headline["bbox"][0] > max(r["bbox"][2] for r in lane) - body:
+            return False
+        for row in lane:
+            x0, _, x1, _ = row["bbox"]
+            if (x0 < middle < x1 or abs(x0 - origin) > 2 * body
+                    or row["size"] < body * .85):
+                return False
+    return True
+
+
+def divided_sections(lines, width, body):
+    """Return two measured regions, () for uncertain sections, or None for ordinary pages."""
+    def headline(row):
+        x0, _, x1, _ = row["bbox"]
+        return (row["size"] >= 1.24 * body and x1 - x0 >= .45 * width
+                and x0 < .4 * width and x1 > .6 * width)
+
+    if not 17 <= len(lines) <= 350 or not any(map(headline, lines)):
+        return None
+    rows = sorted(lines, key=lambda row: (row["bbox"][1], row["bbox"][0]))
+    # Leave the opening title out of the candidate set. A second divider
+    # inside either region will fail the clear-gutter check below.
+    index = next((i for i in range(8, len(rows) - 8) if headline(rows[i])), None)
+    if index is None:
+        return None
+    before, after = rows[:index], rows[index:]
+    upper = uneven_columns(before, width, body)
+    lower = uneven_columns(after, width, body)
+    x0, y0, x1, y1 = after[0]["bbox"]
+    crossed = [layout for layout in (upper, lower)
+               if layout and x0 + 2 * body < layout[0] < x1 - 2 * body]
+    if not crossed:
+        return None
+    # An apparent divider with only one trustworthy pair cannot establish
+    # the reading order of the whole sheet, especially if the margins change.
+    if (len(crossed) != 2
+            or y0 - max(row["bbox"][3] for row in before) < body
+            or after[1]["bbox"][1] - y1 < body
+            or len(after[0]["text"].split()) > 20 or len(after[0]["text"]) >= 160
+            or any(run.get("superscript") for row in rows for run in row.get("runs", ()))):
+        return ()
+    start = 0
+    if headline(before[0]) and before[0]["bbox"][0] < upper[0] < before[0]["bbox"][2]:
+        if before[1]["bbox"][1] - before[0]["bbox"][3] < body:
+            return ()
+        start = 1
+    if (not _clear_section(before[start:], upper[0], body, after[0])
+            or not _clear_section(after[1:], lower[0], body, after[0])):
+        return ()
+    return ((before, upper), (after, lower))

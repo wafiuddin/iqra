@@ -6,16 +6,20 @@ A title and two newspaper columns can contain every expected word while the read
 
 The existing centered-column check runs first. If it finds no columns, [the second check](../backend/columns.py) looks for a clear strip of white space between two groups of ordinary body text. It needs at least five long lines per side and four aligned starts per side within the shared vertical range. It measures the gap between the end of the left column and the beginning of the right.
 
-A heading across the top comes first. A heading confined to the left column stays with that column. A substantial second heading that crosses both columns in the middle of the page makes the reading order uncertain. Automatic mode preserves that sheet as an image. The original PDF remains available.
+A heading across the top comes first. A heading confined to the left column stays with that column. If a second heading separates two complete pairs of columns, the upper pair comes first. The second heading then introduces the lower pair. Each region can have its own margins.
+
+This requires one large heading with clear space above and below. Its lettering must reach into both columns in both regions. Each pair must independently pass the prose and spacing checks. Iqra checks that every line in each region appears once and that formatting keeps the text in order. The divider becomes a subheading within the chapter.
+
+Automatic mode preserves the sheet when a likely divider has too little space, an uncertain margin, a sidebar, another crossing line, artwork, an active link or a change of direction. A preserved image keeps the appearance of a link without making it clickable. The original PDF remains available.
 
 Scanned text, right-to-left text, drawings, pictures and unresolved rotations do not enter the new detector. Existing rules for contents, indexes, tables and complex layouts still apply. Two lists of short labels or dates alone are insufficient evidence.
 
 ## Regression checks
 
-Run these tests from the repository root and use the [isolated browser setup](AI_CONTEXT.md#browser-tests-in-a-separate-library) for the [reader test](../tests/browser/uneven-columns.spec.cjs).
+Run these tests from the repository root and use the [isolated browser setup](AI_CONTEXT.md#browser-tests-in-a-separate-library) for the [single pair](../tests/browser/uneven-columns.spec.cjs) and [divided page](../tests/browser/column-sections.spec.cjs).
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py
+.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py
 ```
 
 The [fixture](../tests/test_uneven_columns.py) draws the rows in shuffled order on a 612-point sheet. The second column starts at 267, 325 or 372 points. Five of seven cases failed before the fix. All seven now pass.
@@ -24,6 +28,16 @@ The [fixture](../tests/test_uneven_columns.py) draws the rows in shuffled order 
 | --- | --- |
 | Wider right column, wider left column and centered control | Title, 12 left paragraphs, 12 right paragraphs. Four italic lines remain italic. |
 | Short heading on the left | Heading between left paragraphs 6 and 7. No interruption on the right. |
-| Mid-page heading across both columns at all three widths | One preserved sheet. Twelve image regions compared with the PDF. Each export contains the exact saved sheet. |
+| Mid-page heading across both columns at all three widths | Six left paragraphs, six right paragraphs, heading, six more on the left and six more on the right. Four italic lines remain italic. |
 
 Ten additional geometry tests cover the clear gap and nine misleading patterns. The browser test compares the 24 paragraph markers at 1,280 and 360 pixels, visits the first right-column paragraph and checks that neither the saved project nor the source PDF changed.
+
+## Independent column pairs
+
+In cycle 9 the three cases with a second wide heading were preserved as images. Cycle 10 made all three editable. The [Valley News fixture](../tests/test_column_sections.py) exposed a different failure. Its two gutters are near 250 and 365 points on a 624-point sheet. The earlier converter alternated the articles line by line, with all words present and no warning.
+
+The new tests require 24 paragraphs and three headings in order within a single chapter, including a short heading confined to the left. They compare each passage and four italic lines in the saved book and in the EPUB and KEPUB. The browser test uses **Find in book** to visit the start of each column and the intervening heading at desktop and phone widths, with enlarged text on the phone.
+
+The independent *Valley News* example retained 234 editable words. The earlier divided newspaper with its second column at 267 points retained 243. Both produced one chapter. EPUBCheck reported zero errors and warnings on all four files.
+
+For uncertain pages and the explicit whole-sheet setting, the tests compare twelve regions of the saved image against the original PDF. Each download must contain exactly that image in its chapter. A full-width line of ordinary prose is insufficient evidence for a section break.

@@ -276,3 +276,7 @@ Check the displayed baseline, not just PDF rotation metadata. Transform every ro
 ## Unequal columns
 
 Word counts can pass on interleaved newspaper articles. Keep the centered layout check first. Require a measured gap, enough native prose on both sides and aligned margins over a shared vertical span before using [unequal columns](COLUMNS.md). A short local heading stays in its column. Preserve ambiguous full-width interruptions in automatic mode. Check paragraph order, emphasis, the saved page image when used, both downloads and the first right-column search result. Run `test_uneven_columns.py`, `test_column_guards.py` and `browser/uneven-columns.spec.cjs`.
+
+## Newspaper section headings
+
+Reflow [separate pairs of columns](COLUMNS.md) only with clear space above and below a wide heading and independent gutters on both sides. Account for text and emphasis in both regions. Unresolved crossings and sidebars stay as sheets. Check `test_column_sections.py`, `test_uneven_columns.py`, `test_column_guards.py` and `browser/column-sections.spec.cjs`.

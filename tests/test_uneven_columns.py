@@ -76,9 +76,9 @@ def check_source(source, right_x, expected):
             assert boxes[LOCAL][2] < boxes[left[0]][2]
 
 
-def assert_order(parts, italic, expected):
+def assert_order(parts, italic, expected, markers):
     assert " ".join(" ".join(parts).split()) == " ".join(expected)
-    assert " ".join(" ".join(italic).split()) == " ".join(t for t in expected if t[:3] in ITALIC)
+    assert " ".join(" ".join(italic).split()) == " ".join(t for t in expected if t[:3] in markers)
 
 
 @pytest.mark.parametrize("right_x, mid", [
@@ -91,20 +91,25 @@ def test_newspaper_reading_order_in_saved_text_and_archives(tmp_path, right_x, m
     source.write_bytes(original)
     expected = reading_order(right_x, mid)
     check_source(source, right_x, expected)
-    settings = Settings(cover_page=None).model_dump()
+    check_edition(tmp_path, source, original, expected)
+
+
+def check_edition(tmp_path, source, original, expected, italic=ITALIC, preserve=False, mode="auto"):
+    settings = Settings(cover_page=None, mode=mode).model_dump()
     extracted = extract_document(str(source), str(tmp_path / "assets"), settings)
     book = dict(extracted, id=uuid4().hex, settings=settings)
     blocks = [b for c in book["chapters"] for b in c["blocks"]]
     kept = book["stats"]["preserved_pages"]
+    assert kept == int(preserve)
     if kept:
-        assert mid == "crossing" and kept == 1
         assert [b["src"] for b in blocks] == ["page-1.jpg"]
         sheet = (tmp_path / "assets/page-1.jpg").read_bytes()
         with pymupdf.open(source) as doc:
             compare_sheet(doc[0], sheet)
     else:
-        assert_order([b["text"] for b in blocks],
-                     [r["text"] for b in blocks for r in b.get("runs", []) if r.get("italic")], expected)
+        assert [b["text"] for b in blocks] == expected
+        assert [r["text"] for b in blocks for r in b.get("runs", []) if r.get("italic")] == [
+            t for t in expected if t[:3] in italic]
 
     epub = build_epub(book, tmp_path, tmp_path / "news.epub")
     paths = [epub]
@@ -126,5 +131,6 @@ def test_newspaper_reading_order_in_saved_text_and_archives(tmp_path, right_x, m
                 nodes = [node for chapter in chapters for node in chapter.iter()]
                 texts = ["".join(n.itertext()) for n in nodes if n.tag.rsplit("}", 1)[-1] in ("h1", "h2", "h3", "p")]
                 styles = ["".join(n.itertext()) for n in nodes if n.tag.endswith("}em")]
-                assert_order(texts, styles, expected)
+                assert_order(texts, styles, expected, italic)
     assert source.read_bytes() == original
+    return book
