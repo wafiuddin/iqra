@@ -152,6 +152,15 @@ def _looks_author(value, explicit=False):
     return all(word.casefold() in particles or next((c for c in word if c.isalpha()), "").isupper() for word in words)
 
 
+def _flush_right(main, line):
+    return (not main["centered"] and main["bbox"][2] > main["width"] * .7
+            and abs(line["bbox"][2] - main["bbox"][2]) <= min(12, main["size"] * .4))
+
+
+def _right_stack(group):
+    return len(group["lines"]) >= 2 and all(_flush_right(group["main_line"], item) for item in group["lines"])
+
+
 def _title_groups(lines, body_size):
     candidates = []
     for index, line in enumerate(lines):
@@ -177,7 +186,9 @@ def _title_groups(lines, body_size):
         previous = line
         for following in lines[index + 1:index + 4]:
             gap = following["bbox"][1] - previous["bbox"][3]
-            aligned = (line["centered"] and following["centered"]) or abs(line["bbox"][0] - following["bbox"][0]) < 20
+            aligned = ((line["centered"] and following["centered"])
+                       or abs(line["bbox"][0] - following["bbox"][0]) < 20
+                       or (_flush_right(line, following) and line["text"].isupper() == following["text"].isupper()))
             if (not _looks_title(following) or not .84 <= following["size"] / line["size"] <= 1.18
                 or gap < -line["size"] * .35 or gap > line["size"] * .8 or not aligned):
                 break
@@ -323,11 +334,13 @@ def _credit(lines, group=None):
     if group:
         bottom = group["lines"][-1]["bbox"][3]
         size = group["main_line"]["size"]
+        right_stack = _right_stack(group)
         names = []
         for line in lines:
             gap = line["bbox"][1] - bottom
             if (5 < gap < line["height"] * .32 and .35 * size <= line["size"] <= .85 * size
-                and (line["centered"] or abs(line["bbox"][0] - group["main_line"]["bbox"][0]) < 20)
+                and (line["centered"] or abs(line["bbox"][0] - group["main_line"]["bbox"][0]) < 20
+                     or (right_stack and _flush_right(group["main_line"], line)))
                 and _looks_author(line["text"]) and line["text"].casefold() not in group["text"].casefold()):
                 names.append(line)
         if len(names) == 1:
@@ -342,6 +355,12 @@ def _with_subtitle(group, lines):
     size = group["main_line"]["size"]
     additional = []
     maximum_gap = max(24, size * (1.6 if _credit(lines) else .8))
+    # A narrow display title can open into a much wider subtitle. Accept
+    # extra space only if the stack, subtitle and credit share a right edge.
+    main = group["main_line"]
+    credit = _credit(lines, group) if _right_stack(group) else None
+    credit_top = next((row["bbox"][1] for row in lines
+                       if credit and row["text"] == credit[2] and _flush_right(main, row)), 0)
     for line in lines:
         if line["bbox"][1] <= previous["bbox"][1] or line in group["lines"]:
             continue
@@ -351,12 +370,14 @@ def _with_subtitle(group, lines):
         # skipping an overlapping first line would silently truncate a subtitle.
         minimum_gap = -min(previous["size"], line["size"]) * .35
         continuation = bool(additional and re.search(r"\b(?:of|the|and|to|in|for)$", additional[-1]["text"], re.I))
-        if (gap < minimum_gap or gap > maximum_gap or not .3 <= line["size"] / size < .84
+        right_subtitle = credit_top > line["bbox"][3] and _flush_right(main, line)
+        if (gap < minimum_gap or gap > (size * 2 if right_subtitle else maximum_gap)
+            or not .3 <= line["size"] / size < .84
             or len(line["text"].split()) < 3 or not _looks_title(line)
             or re.match(r"^(?:(?:edited|compiled) by|editors?\b|compilers?\b)", line["text"], re.I)
             or (not continuation and _looks_author(line["text"]))):
             break
-        if not (line["centered"] and group["main_line"]["centered"]):
+        if not (right_subtitle or line["centered"] and main["centered"]):
             break
         additional.append(line)
         previous = line
@@ -392,6 +413,41 @@ def _corroborate_spacing(value, native_lines):
             found = text[positions[offset]:positions[offset + len(key) - 1] + 1]
             return re.sub(r"\s*:\s*", ": ", found)
     return value
+
+
+_NOISY_TYPE = re.compile(r"[A-Za-z][(|~\\?•][A-Za-z]|[?•|~\\/][^\w\s]{2,}|\ufffd")
+
+
+def _noisy_title_layer(page, lines):
+    """An invisible search layer can contain many characters but misread display type."""
+    if not any(line["size"] >= 17 and _looks_title(line) for line in lines):
+        return False
+    if not any(_NOISY_TYPE.search(line["text"]) for line in lines):
+        return False
+    if not any(abs(fitz.Rect(img["bbox"]) & page.rect) >= .8 * abs(page.rect)
+               for img in page.get_image_info()):
+        return False
+    traces = page.get_texttrace()
+    return bool(traces) and all(span["type"] == 3 for span in traces)
+
+
+def _confirms_layer(lines, recognized):
+    # Keep the search layer unless a cleaner reading confirms two display
+    # rows, most of the page and at least half of the credit's name tokens.
+    if (any(_NOISY_TYPE.search(line["text"]) for line in recognized)
+            or sum(len(line["text"]) for line in recognized) < sum(len(line["text"]) for line in lines) * .65):
+        return False
+    anchors = {line["text"].casefold() for line in lines if line["size"] >= 17 and _looks_title(line)}
+    words = {word.casefold() for line in lines for word in line["text"].split()}
+    for group in _title_groups(recognized, 14):
+        if len(anchors.intersection(line["text"].casefold() for line in group["lines"])) < 2:
+            continue
+        credit = _credit(recognized, group)
+        if credit:
+            names = set(credit[1].casefold().split()) - {"and", "&"}
+            if names and len(names & words) * 2 >= len(names):
+                return True
+    return False
 
 
 def detect_document_metadata(doc, settings=None, source_name=None, progress_path=None,
@@ -432,11 +488,13 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
         body_chars = sum(len(line["text"]) for line in lines)
         # Footer/copyright text cannot establish that the main page is readable.
         # Outlined font glyphs are drawings rather than embedded images.
-        if body_chars < 100 and settings.get("ocr", "auto") != "off" and language:
-            if page.get_image_info() or page.get_drawings():
+        if body_chars <= 500 and settings.get("ocr", "auto") != "off" and language:
+            sparse = body_chars < 100
+            if ((sparse and (page.get_image_info() or page.get_drawings()))
+                    or (not sparse and _noisy_title_layer(page, lines))):
                 try:
                     recognized = _core_lines(_ocr_lines(page, flags, language, tessdata))
-                    if recognized:
+                    if recognized and (sparse or _confirms_layer(lines, recognized)):
                         lines, source = recognized, "ocr"
                 except Exception:
                     pass
