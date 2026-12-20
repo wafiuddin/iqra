@@ -124,3 +124,7 @@ Page retry also accepts `mode: split` for one landscape sheet of a fixed-layout 
 ## Multi-book import
 
 Add `?batch_id={uuid}` to each `POST /api/books` in a group. The list and detail include `batch_id`, `batch_status` (`pending`, `complete`, `failed` or `cancelled`), `stage`, `progress` and normal book status. A rejected file creates no project. `POST /api/books/{id}/cancel` stops one pending import. `POST /api/books/{id}/retry` returns 202 for an incomplete failed or cancelled job with its input on disk. An interrupted import becomes retryable on restart. A completed extraction can still have an export error. Inspect `error`, `validation` and `exports` before offering downloads.
+
+## Older editions
+
+A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads a bounded range into a temporary workspace. Only an explicit `confirm_boundaries=true` query on the replacement request accepts an uncertain comparison. A failed or cancelled preview leaves the previous edition and exports untouched. An isolated replacement carries forward matching review evidence on unrelated pages in the same browser.

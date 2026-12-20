@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from collections import Counter
 from pathlib import Path
@@ -16,6 +17,7 @@ from PIL import Image
 
 from backend import editions, spreads, worker
 from backend.models import Block, BookUpdate
+from backend.retry_boundaries import PROBE_RADIUS, compare_boundaries
 from backend.storage import ROOT, atomic_json, book_dir, read_book, tool_path
 
 
@@ -23,17 +25,17 @@ def blocks(book):
     return [b for chapter in book["chapters"] for b in chapter["blocks"]]
 
 
-def affected(book, page):
+def affected(book, page, reconstructed=None):
     """Close the selection over joined paragraphs and paired note references."""
     lo = book["settings"]["start_page"]
     hi = book["settings"]["end_page"] or book["stats"]["total_pages"]
     if not lo <= page <= hi or not book.get("chapters"):
         raise ValueError("Choose a page in this edition.")
     all_blocks = blocks(book)
-    if not book.get("source_spans") and lo != hi and any(b["type"] != "image" for b in all_blocks):
-        raise ValueError("This older edition has no paragraph boundaries between pages. Rebuild once before retrying.")
+    if reconstructed is None and not book.get("source_spans") and lo != hi and any(b["type"] != "image" for b in all_blocks):
+        raise ValueError("Check the PDF boundaries in this older edition before trying again.")
     by_id = {b["id"]: b["source_page"] for b in all_blocks}
-    spans = []
+    spans = list(reconstructed or [])
     for b in all_blocks:
         start = b["source_page"]
         ends = [start, b.get("source_end_page", start)]
@@ -68,6 +70,36 @@ def _extract(pdf, directory, request):
     atomic_json(directory / "result.json", result)
 
 
+def _read_range(book, stage, settings):
+    subprocess.run([sys.executable, "-m", "backend.page_retry", str(book_dir(book["id"]) / "source.pdf"), str(stage)],
+                   input=json.dumps({"settings": settings, "metadata": book["metadata"]}),
+                   text=True, cwd=str(ROOT), check=True, timeout=300)
+    result = json.loads((stage / "result.json").read_text())
+    if "error" in result:
+        raise ValueError(result["error"])
+    return result
+
+
+def _selection(book, page, stage):
+    settings = book["settings"]
+    lo = settings["start_page"]
+    hi = settings["end_page"] or book["stats"]["total_pages"]
+    if not lo <= page <= hi or not book.get("chapters"):
+        raise ValueError("Choose a page in this edition.")
+    if book.get("source_spans") or lo == hi or all(b["type"] == "image" for b in blocks(book)):
+        return (*affected(book, page), False, [])
+
+    # Old imports know where each paragraph starts but may lack its final
+    # sheet. Probe only the largest possible retry group and its two edges.
+    start, end = max(lo, page - PROBE_RADIUS), min(hi, page + PROBE_RADIUS)
+    with tempfile.TemporaryDirectory(dir=stage) as scratch:
+        replay = _read_range(book, Path(scratch), dict(settings, start_page=start, end_page=end, cover_page=None))
+        joins, changed = compare_boundaries(blocks(book), blocks(replay), start, end)
+    pages, index = affected(book, page, joins)
+    uncertain = sorted(n for n in changed if pages[0] - 1 <= n <= pages[-1] + 1)
+    return pages, index, True, uncertain
+
+
 def _thumbnail(path):
     with Image.open(path) as img:
         img.thumbnail((840, 1000))
@@ -98,7 +130,6 @@ def _preserve_links(book, pages, replacement, warnings):
 
 
 def preview(book, request):
-    pages, index = affected(book, request.page)
     directory = book_dir(book["id"])
     # Only one outstanding proposal per book. Startup also collects abandoned work.
     for old in directory.glob(".edition-next-*"):
@@ -106,18 +137,14 @@ def preview(book, request):
             shutil.rmtree(old)
     stage = editions.stage(book)
     try:
+        pages, index, reconstructed, uncertain = _selection(book, request.page, stage)
         if request.mode == "split":
             result = spreads.split(book, pages, directory, stage / "assets")
         else:
             settings = dict(book["settings"], start_page=pages[0], end_page=pages[-1], cover_page=None,
                             mode="facsimile" if request.mode == "facsimile" else "reflow",
                             ocr="always" if request.mode == "ocr" else "off", ocr_language=request.ocr_language)
-            subprocess.run([sys.executable, "-m", "backend.page_retry", str(directory / "source.pdf"), str(stage)],
-                           input=json.dumps({"settings": settings, "metadata": book["metadata"]}),
-                           text=True, cwd=str(ROOT), check=True, timeout=300)
-            result = json.loads((stage / "result.json").read_text())
-            if "error" in result:
-                raise ValueError(result["error"])
+            result = _read_range(book, stage, settings)
         replacement = [Block(**b).model_dump(exclude_none=True) for b in blocks(result)]
         for b in replacement:
             if b["type"] != "footnote":
@@ -131,6 +158,7 @@ def preview(book, request):
                           "message": "These pages keep their PDF layout as images. Text cannot resize."})
         _preserve_links(book, pages, replacement, notes)
         proposal = dict(updated_at=book["updated_at"], pages=pages, chapter=index,
+                        reconstructed=reconstructed, uncertain_pages=uncertain,
                         replacement=replacement, warnings=notes)
         atomic_json(stage / "proposal.json", proposal)
         images = {b["src"]: _thumbnail(stage / "assets" / b["src"]) for b in replacement if b.get("src")}
@@ -169,7 +197,9 @@ def _merge(book, proposal):
         item = warnings.setdefault(w["code"], w)
         item["pages"] = sorted(set(item["pages"]) | set(w["pages"]))
     book["warnings"] = list(warnings.values())
-    book["source_spans"] = True
+    # A local replay cannot certify boundaries elsewhere in a legacy book.
+    if not proposal.get("reconstructed"):
+        book["source_spans"] = True
     book["stats"].update(images=sum(b["type"] == "image" for b in all_blocks),
                          words=sum(len(b["text"].split()) for b in all_blocks),
                          ocr_pages=len(warnings.get("ocr_review", {}).get("pages", [])),
@@ -177,7 +207,7 @@ def _merge(book, proposal):
     return book
 
 
-def finish(book, token, apply):
+def finish(book, token, apply, confirm_boundaries=False):
     if not re.fullmatch("[0-9a-f]{32}", token):
         raise ValueError("Preview the page again.")
     directory = book_dir(book["id"])
@@ -191,6 +221,8 @@ def finish(book, token, apply):
         proposal = json.loads(path.read_text())
         if proposal["updated_at"] != book["updated_at"]:
             raise ValueError("This book has changed. Reopen it and preview the page again.")
+        if proposal.get("uncertain_pages") and not confirm_boundaries:
+            raise ValueError("Compare the saved paragraphs with the PDF and confirm the page boundaries first.")
         candidate = _merge(read_book(book["id"]), proposal)
         outside = {b.get("src") for b in blocks(book) if b["source_page"] not in proposal["pages"]}
         assets = stage / "assets"

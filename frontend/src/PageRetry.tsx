@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Modal from './Modal';
+import { carryReviews } from './ReviewQueue';
 import { pageEdition, turnsRightToLeft } from './ReaderPreview';
 import type { Block, Book } from './types';
 import { api } from './api';
@@ -8,6 +9,7 @@ import './retry.css';
 
 type Proposal = {
   token: string; pages: number[]; images: Record<string, string>;
+  reconstructed: boolean; uncertain_pages: number[];
   replacement: Block[]; warnings: Book['warnings'];
 };
 type Props = {
@@ -30,6 +32,7 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
   const [mode, setMode] = useState('reflow');
   const [language, setLanguage] = useState(book.settings.ocr_language);
   const [preview, setPreview] = useState<Proposal | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const outstanding = useRef<string | null>(null);
   const path = '/books/' + book.id + '/page-retry';
   const original = (name: string) => '/api/books/' + book.id + '/assets/' + encodeURIComponent(name);
@@ -45,13 +48,15 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
     return () => { sheet.onload = null; };
   }, [book.id, eligible, page]);
   const current = book.chapters?.flatMap(c => c.blocks).filter(b => preview?.pages.includes(b.source_page)) ?? [];
+  const uncertain = preview?.uncertain_pages ?? [];
+  const outside = uncertain.filter(n => !preview?.pages.includes(n));
 
   const linkCount = (rows: Block[]) => rows.reduce((n, b) =>
     n + Number(!!b.target_page) + (b.runs?.filter(run => run.note_id).length ?? 0), 0);
   async function tryPage() {
     setBusy('Preparing a preview…'); setMessage('');
     try {
-      setPreview(null);
+      setPreview(null); setConfirmed(false);
       const result = await api<Proposal>(path, { method:'POST', body:JSON.stringify({
         page, mode, ocr_language:language, updated_at:book.updated_at,
       })});
@@ -61,11 +66,13 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
     finally { setBusy(''); }
   }
   async function apply() {
-    if (!preview || busy) return;
+    if (!preview || busy || (uncertain.length && !confirmed)) return;
     setBusy('Checking your downloads…'); setMessage('');
     beforeApply();
     try {
-      const next = await api<Book>(path + '/' + preview.token, {method:'POST'});
+      const confirmation = uncertain.length ? '?confirm_boundaries=true' : '';
+      const next = await api<Book>(path + '/' + preview.token + confirmation, {method:'POST'});
+      carryReviews(book, next, preview.pages);
       setOpen(false); onApplied(next);
     } catch (e) { setMessage((e as Error).message); }
     finally { setBusy(''); setPreview(null); }
@@ -105,7 +112,8 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
         {message && <p role="alert">{message}</p>}
         {busy && <p role="status">{busy}</p>}
         {preview && <>
-          {preview.pages.length > 1 && <p className="retry-warning">A paragraph or note joins PDF pages {preview.pages.join(', ')}. Review them together.</p>}
+          {preview.reconstructed && <p>Iqra checked nearby PDF pages to find where paragraphs in this older edition end.</p>}
+          {preview.pages.length > 1 && <p className="retry-warning">A paragraph or note may join PDF pages {preview.pages.join(', ')}. Review them together.</p>}
           {linkCount(current) > linkCount(preview.replacement) &&
             <p className="retry-warning">This change removes one or more contents or footnote links.</p>}
           <div className="retry-panes">
@@ -114,12 +122,25 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
             <section><h3>Saved edition</h3><Excerpt rows={current} image={original}/></section>
             <section><h3>New version</h3><Excerpt rows={preview.replacement} image={name => preview.images[name]}/></section>
           </div>
+          {!!uncertain.length && <>
+            <p className="retry-warning">The saved text differs from a fresh reading on PDF pages {uncertain.join(', ')}. Check the first and last sentences before replacing text.</p>
+            {outside.map(n => <div key={n} className="retry-panes">
+              <section><h3>PDF page {n}</h3><div className="retry-excerpt" tabIndex={0}>
+                <img src={original('source-' + n + '.jpg')} alt={'Original page ' + n}/>
+              </div></section>
+              <section><h3>Page {n} stays unchanged</h3>
+                <Excerpt rows={book.chapters?.flatMap(c => c.blocks).filter(b => b.source_page === n) ?? []} image={original}/>
+              </section>
+            </div>)}
+            <label><input type="checkbox" checked={confirmed} disabled={!!busy}
+              onChange={event => setConfirmed(event.target.checked)}/> I checked that this change keeps each paragraph and note together.</label>
+          </>}
           {preview.warnings.filter(w => w.severity === 'warning').map(w => <p key={w.code}>{w.message}</p>)}
           <p>This replaces edits on {preview.pages.length === 1 ? 'this page' : 'these pages'} and {book.previous_edition ? 'the older undo point' : 'saves one undo point'}.</p>
         </>}
         <div className="retry-actions">
           <button className="button secondary small" disabled={!!busy} onClick={cancel}>Cancel</button>
-          {preview && <button className="button primary small" disabled={!!busy} onClick={apply}>
+          {preview && <button className="button primary small" disabled={!!busy || (!!uncertain.length && !confirmed)} onClick={apply}>
             {preview.pages.length === 1 ? 'Replace page' : 'Replace ' + preview.pages.length + ' pages'}
           </button>}
         </div>

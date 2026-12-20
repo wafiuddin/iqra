@@ -649,8 +649,8 @@ def preview_retry(book_id: str, request: PageRetry):
 
 
 @app.post("/api/books/{book_id}/page-retry/{token}")
-def apply_retry(book_id: str, token: str):
-    return retry_action(book_id, page_retry.finish, token, True)
+def apply_retry(book_id: str, token: str, confirm_boundaries: bool = False):
+    return retry_action(book_id, page_retry.finish, token, True, confirm_boundaries)
 
 
 @app.delete("/api/books/{book_id}/page-retry/{token}", status_code=204)

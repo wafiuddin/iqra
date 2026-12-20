@@ -41,10 +41,44 @@ function loadProgress(key: string): number[] {
   } catch { return []; }
 }
 
+function reviewKey(book: Book) {
+  return 'iqra-review-' + book.id + '-' + (book.extraction_revision || 'legacy');
+}
+
+// Only a confirmed page retry calls this. A rebuild starts with an empty
+// revision and undo can still read the untouched previous revision.
+export function carryReviews(before: Book, after: Book, replaced: number[]) {
+  if (before.id !== after.id || reviewKey(before) === reviewKey(after)
+    || after.previous_edition?.extraction_revision !== (before.extraction_revision || 'legacy')) return;
+  const reviewed = loadProgress(reviewKey(before)).filter(page => !replaced.includes(page));
+  if (!reviewed.length) return;
+  const wanted = new Set(reviewed);
+  function evidence(book: Book) {
+    const rows = new Map<number, unknown[]>();
+    for (const { page, notes } of groupNotes(book).groups) {
+      if (!wanted.has(page)) continue;
+      rows.set(page, notes.map(n => [n.code, n.severity, n.message]));
+    }
+    for (const chapter of book.chapters || []) {
+      for (const block of chapter.blocks) {
+        for (let n = block.source_page; n <= (block.source_end_page ?? block.source_page); n++) {
+          rows.get(n)?.push([chapter.id, block]);
+        }
+      }
+    }
+    return rows;
+  }
+  const saved = evidence(before), updated = evidence(after);
+  const kept = reviewed.filter(page => saved.has(page) && updated.has(page)
+    && JSON.stringify(saved.get(page)) === JSON.stringify(updated.get(page)));
+  try { localStorage.setItem(reviewKey(after), JSON.stringify(kept)); }
+  catch { /* The original review list remains available for undo. */ }
+}
+
 export default function ReviewQueue({ book, current, comparing, onCompare }: {
   book: Book; current: number; comparing: boolean; onCompare: (page: number) => void;
 }) {
-  const key = 'iqra-review-' + book.id + '-' + (book.extraction_revision || 'legacy');
+  const key = reviewKey(book);
   const { groups, general } = useMemo(() => groupNotes(book), [book]);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(() => loadProgress(key));
