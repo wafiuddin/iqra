@@ -304,3 +304,7 @@ For [two articles](COLUMNS.md#shared-introductions-and-conclusions), establish t
 ## Disputed second readings
 
 Keep the additional Arabic vote separate from import and from missing final hamza recovery. Withhold misleading proposals only with strong support for the saved reading. Never silently change a number, name or Jawi word. Preserve real corrections and check both-wrong controls in `test_line_review_disputes.py`.
+
+## Overlapping source ranges
+
+In the reader, prefer an explicit block ID, then a block that starts on the requested page, then a paragraph spanning that page. Check the chapter and the block independently. Preserve the contents return and both halves of split art. Run `browser/shared-destination.spec.cjs`, `browser/spreads.spec.cjs` and `browser/contents.spec.cjs`.

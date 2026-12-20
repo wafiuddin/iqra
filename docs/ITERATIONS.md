@@ -202,3 +202,9 @@ The initial test reproduced 16 failures across 17 [newspaper layouts](COLUMNS.md
 On 350 synthetic Arabic renderings, the optional [extra review](OCR_REVIEW.md#disputed-reading-results) withheld all 22 proposals that would have damaged a correct line and kept all ten useful repairs. Three suggestions remained wrong when both readings were wrong. Additional review averaged 8.4 ms per page. The 34 Jawi lines stayed correct. All 69 OCR checks and nine more integrated browser cases passed. The full kit had 640 matching screens and 320 working reflowable targets.
 
 Two new browser probes landed at the previous paragraph when the selected page had a heading of its own. Moving a source marker within valid XHTML also redirected two ebooks from screen 2 to screen 9. Three-column layouts exposed another ordering issue.
+
+## Iteration 12
+
+### Choose the right paragraph
+
+Two of three [contents destinations](../tests/browser/shared-destination.spec.cjs) opened a paragraph on the previous page. A block starting on the requested PDF page now takes priority over a continuation, including when it starts a different chapter. The continuation-only case still opens at the joined paragraph. All 12 reader and navigation checks passed. A repeat set of six included applying a selected change and undo. The production builds matched and all 66 contrast checks passed.

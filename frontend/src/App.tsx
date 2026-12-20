@@ -66,6 +66,16 @@ function editionPosition(book: Book, restore = false) {
   } catch { /* The saved book still works when browser storage is disabled. */ }
 }
 
+function sourceChapter(chapters: Chapter[], page: number, blockId?: string) {
+  // Match the page-list rule in the downloads. An earlier paragraph may
+  // end on this page even though another chapter starts here.
+  let match = blockId ? chapters.findIndex(c => c.blocks.some(b => b.id === blockId)) : -1;
+  if (match < 0) match = chapters.findIndex(c => c.blocks.some(b => b.source_page === page));
+  if (match < 0) match = chapters.findIndex(c => c.blocks.some(b =>
+    b.source_page < page && (b.source_end_page ?? b.source_page) >= page));
+  return match;
+}
+
 export default function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [book, setBook] = useState<Book | null>(null);
@@ -350,7 +360,7 @@ export default function App() {
   function changeChapter(index: number) { setFindTarget(undefined); setChapterIndex(index); setSourcePage(chapters[index]?.source_page || 1); }
   function navigatePage(page: number, compare = false, blockId?: string) {
     setFindTarget(undefined);
-    let match = chapter?.blocks.some(b => b.source_page <= page && (b.source_end_page ?? b.source_page) >= page) ? chapterIndex : chapters.findIndex(c => c.blocks.some(b => b.source_page <= page && (b.source_end_page ?? b.source_page) >= page));
+    let match = sourceChapter(chapters, page, blockId);
     if (match < 0) { for (let i = chapters.length - 1; i >= 0; i--) { if (chapters[i].source_page <= page) { match = i; break; } } }
     setChapterIndex(Math.max(0, match)); setSourcePage(page); if (activeBook) setSourceJump({ bookId: activeBook.id, page, request: Date.now(), blockId }); if (compare) setPreview('compare'); setTab('preview');
   }
@@ -462,8 +472,7 @@ export default function App() {
                 editionPosition(activeBook);
                 acceptBook(next); setFindTarget(undefined); setSourceJump(null);
                 if (pages.includes(sourcePage)) {
-                  const index = next.chapters?.findIndex(c => c.blocks.some(b => b.source_page <= sourcePage
-                    && (b.source_end_page ?? b.source_page) >= sourcePage)) ?? -1;
+                  const index = sourceChapter(next.chapters || [], sourcePage);
                   setChapterIndex(index < 0 ? savedChapter(next) : index);
                   setSourceJump({bookId:next.id, page:sourcePage, request:Date.now()});
                 }

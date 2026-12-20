@@ -205,7 +205,9 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
   }, [chapter?.id, sourceTarget?.request]);
   useLayoutEffect(() => {
     if (!sourceTarget || !chapter) return;
-    const target = chapter.blocks.find(block => block.type !== 'footnote' && (block.source_end_page ?? block.source_page) >= sourceTarget.page)
+    const target = (sourceTarget.blockId && chapter.blocks.find(block => block.id === sourceTarget.blockId))
+      || chapter.blocks.find(block => block.source_page === sourceTarget.page)
+      || chapter.blocks.find(block => block.type !== 'footnote' && (block.source_end_page ?? block.source_page) >= sourceTarget.page)
       || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
     if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
   }, [sourceTarget?.request]);
