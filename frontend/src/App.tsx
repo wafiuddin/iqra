@@ -438,7 +438,14 @@ export default function App() {
           </div>}
           {(tab === 'preview' || tab === 'edit') && <div className={`workspace ${tab === 'edit' ? 'editing' : ''}`}>
             <aside className="contents-panel"><div className="panel-heading"><span>CONTENTS</span><span>{chapters.length - coverCount}</span></div>
-              {!fixed && <FindInBook chapters={chapters} onPick={pickPassage}/>}
+              {!fixed && <FindInBook key={activeBook.id} chapters={chapters} onPick={pickPassage} onApply={next => {
+                setFindTarget(undefined);
+                updateDraft(b => ({ ...b, chapters: next }));
+                return () => {
+                  setDraft(b => b?.chapters === next ? { ...b, chapters } : b);
+                  setDirty(dirty); dirtyRef.current = dirty;
+                };
+              }}/>}
               <div className="chapter-list">{chapters.map((c, i) => <button key={c.id} className={i === chapterIndex ? 'chapter active' : 'chapter'} onClick={() => changeChapter(i)}><span className="chapter-number">{i < coverCount ? <BookOpen size={13}/> : String(i + 1 - coverCount).padStart(2, '0')}</span><span><bdi lang={activeBook.metadata.language} dir="auto">{i < coverCount ? 'Cover' : c.title}</bdi><small>Source page {c.source_page}</small></span><ChevronRight size={13}/></button>)}</div><div className="contents-note"><BookMarked size={18}/><p>{fixed ? 'Use the slider to jump to a page.' : 'Chapter titles appear in your ebook’s table of contents.'}</p></div></aside>
             {tab === 'preview' ? <section className="preview-panel"><div className="preview-toolbar"><div className="segmented"><button className={preview === 'book' ? 'selected' : ''} onClick={() => setPreview('book')}><Tablet size={15}/>Reader</button><button className={preview === 'compare' ? 'selected' : ''} onClick={() => setPreview('compare')}><Split size={15}/>Compare PDF</button></div><FilePreview key={activeBook.id} book={activeBook} source={sourcePage} side={spreadSide} dirty={dirty}/></div>
               <div className={`reader-stage ${preview === 'compare' ? 'comparing' : ''}`}>

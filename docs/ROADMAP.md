@@ -1,11 +1,11 @@
-# Iqra roadmap · Iteration 33
+# Iqra roadmap · Iteration 34
 
-[Previous plan](ROADMAP-32.md) · [Results](ITERATIONS.md#iteration-32)
+[Previous plan](ROADMAP-33.md) · [Results](ITERATIONS.md#iteration-33)
 
-## Correct repeated words in context
+## Read a short Arabic or Jawi phrase inside a Latin sentence
 
-A word found by OCR line review may occur throughout the book. Let a reader preview the exact printed occurrences, choose which ones to change together and undo before leaving the review. Apply the changes to the current draft. Preserve earlier unsaved edits.
+Verify a Latin-first paragraph that contains Arabic or Jawi, with no separate right-to-left block. Check which font is actually drawn on screen, and which font can be used offline in each export. A local system font can conceal a missing book font.
 
-Separate broad search from replacement. Keep case, marks, Arabic and Jawi letters, compounds, ligatures, styled boundaries and superscripts distinct. Restrict the selection to visible results in one batch. Exercise long result lists, a 320 px phone and original PDF bytes. Verify the saved correction and emphasis in both downloaded formats.
+Preserve Latin type and punctuation, emphasis, page direction, reference markers and exact Unicode text. Test both reader typefaces and both exported formats. Keep the ordinary Latin, full Arabic and Jawi examples in the comparison.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.

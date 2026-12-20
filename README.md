@@ -124,6 +124,8 @@ The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or
 
 [**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. Use **Whole words** to skip partial matches or match case for names. You can search Arabic without vowel marks. Turn on **Match Arabic marks** to distinguish a hamza or a final vowel. Image-only books cannot be searched.
 
+For a repeated OCR error, choose [**Review corrections**](docs/CORRECTIONS.md). Enter the new spelling, check the passages you want and apply them together to your draft. You can undo the batch before closing the dialog.
+
 Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra saves pending edits first and keeps your details and custom cover. A failed rebuild leaves the saved edition intact. **Undo rebuild** restores the preceding chapters, settings, cover and any current downloads. Your place is saved in this browser. Only one prior edition is kept, which can take extra disk space.
 
 **EPUB** is widely supported by e-readers and reading apps. **KEPUB** is for compatible devices. Iqra uses kepubify to produce the `.kepub.epub` file.

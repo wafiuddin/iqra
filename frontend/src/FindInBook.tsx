@@ -1,46 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
+import ReviewCorrections, { type ApplyCorrections } from './ReviewCorrections';
+import { snippetContext } from './corrections';
 import Modal from './Modal';
 import { pageSize, searchBook, searchText, type BookMatch, type SearchResults } from './bookSearch';
 import type { Chapter } from './types';
 import './findInBook.css';
 
-type Props = { chapters: Chapter[]; onPick: (match: BookMatch) => void };
+type Props = { chapters: Chapter[]; onApply?: ApplyCorrections; onPick: (match: BookMatch) => void };
 
-export default function FindInBook({ chapters, onPick }: Props) {
+export default function FindInBook({ chapters, onPick, onApply }: Props) {
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className="find-trigger" aria-haspopup="dialog" aria-expanded={open}
       onClick={() => setOpen(true)}><Search size={15} aria-hidden/>Find in book</button>
-    {open && <FindDialog chapters={chapters} onClose={() => setOpen(false)}
+    {open && <FindDialog chapters={chapters} onApply={onApply} onClose={() => setOpen(false)}
       onPick={match => { setOpen(false); onPick(match); }}/>}
   </>;
 }
 
-export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Props & {
+export function FindDialog({ chapters, onPick, onApply, onClose, initialQuery = '' }: Props & {
   onClose: () => void; initialQuery?: string;
 }) {
   const field = useRef<HTMLInputElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const afterSearch = useRef<'pick' | 'focus' | undefined>(undefined);
   const [query, setQuery] = useState(initialQuery);
+  const [reviewing, setReviewing] = useState(false);
   const [whole, setWhole] = useState(false);
   const [matchMarks, setMatchMarks] = useState(false);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [skip, setSkip] = useState(0);
   const [results, setResults] = useState<SearchResults>();
   const active = !!searchText(query).trim();
-  useEffect(() => { field.current?.focus(); }, []);
+  useEffect(() => { if (!reviewing) field.current?.focus(); }, [reviewing]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || reviewing) return;
     const task = new AbortController();
     const timer = window.setTimeout(async () => {
       const next = await searchBook(chapters, query, skip, task.signal, { whole, caseSensitive, matchMarks });
       if (!task.signal.aborted && next) setResults(next);
     }, 100);
     return () => { clearTimeout(timer); task.abort(); };
-  }, [chapters, query, active, skip, whole, caseSensitive, matchMarks]);
+  }, [chapters, query, active, reviewing, skip, whole, caseSensitive, matchMarks]);
 
   useEffect(() => {
     if (!results) return;
@@ -61,6 +64,10 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
     setSkip(0);
     setResults(undefined);
   }
+  if (reviewing && onApply) return <Modal title="Review corrections" onClose={onClose} kicker="IQRA · YOUR DRAFT">
+    <ReviewCorrections chapters={chapters} word={query.trim()} onApply={onApply}
+      onBack={() => setReviewing(false)} onClose={onClose}/>
+  </Modal>;
   const total = results?.total ?? 0;
   const status = !active ? 'Search the text and captions in every chapter.'
     : !results ? 'Searching…' : !total ? 'No matches.'
@@ -93,7 +100,10 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
             onChange={e=>{ restart(); setMatchMarks(e.target.checked); }}/>Match Arabic marks
         </label>}
       </div>
-      <p role="status">{status}</p>
+      <div className="book-find-pages">
+        <p role="status">{status}</p>
+        {onApply && total > 0 && <button className="text-button" onClick={() => setReviewing(true)}>Review corrections</button>}
+      </div>
       {results && total > 0 && <>
         <ol aria-label="Matches" start={skip + 1}>
           {results.hits.map(({ match, title, page, text }, index) =>
@@ -116,11 +126,8 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
 }
 
 function Snippet({ text, match: { start, end } }: { text: string; match: BookMatch }) {
-  let left = Math.max(0, start - 46), right = Math.min(text.length, end + 54);
-  // Avoid clipping an emoji between the high and low surrogate.
-  if (left && /[\uDC00-\uDFFF]/.test(text[left])) left--;
-  if (right < text.length && /[\uDC00-\uDFFF]/.test(text[right])) right++;
+  const { before, after } = snippetContext(text, start, end);
   return <span className="book-find-snippet" dir="auto">
-    {left > 0 && '…'}{text.slice(left, start)}<mark>{text.slice(start, end)}</mark>{text.slice(end, right)}{right < text.length && '…'}
+    {before}<mark>{text.slice(start, end)}</mark>{after}
   </span>;
 }

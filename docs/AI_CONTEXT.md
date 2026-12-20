@@ -396,3 +396,7 @@ Use [the reading gallery](READING_PROOFS.md) for the second set of release examp
 ## Plain numbered notes
 
 For [plain markers](PLAIN_NOTES.md), require an aligned, detached band of smaller native text and matching superscripts in order. Require an aligned separator stroke for a lone plain number. Ambiguous exponents, unmatched rows or a distant caption must not become a single linked note. Test plain and mixed markers in test_plain_notes.py and follow the second note in printed-lines.spec.cjs.
+
+## Repeated corrections
+
+Keep [corrections](CORRECTIONS.md) separate from normalized search. Never edit by a folded search offset. Require literal whole phrases inside one safe run, render the proposed replacement and use only checked hits on the visible results page. A changed replacement clears the selection. Refuse stale ranges and oversized edits. Keep undo scoped to the current draft. Run corrections.spec.cjs, find-in-book.spec.cjs, find-ocr.spec.cjs and word-matches.spec.cjs.

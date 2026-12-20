@@ -47,6 +47,11 @@ function originalRanges(text: string, folded: string, offsets: number[], length:
 const attachedLeft = /[\p{L}\p{M}\p{N}\p{Pc}]['’‐‑-]?$/u;
 const attachedRight = /^['’‐‑-]?[\p{L}\p{M}\p{N}\p{Pc}]/u;
 
+export function wholeAt(text: string, start: number, end: number) {
+  return !attachedLeft.test(text.slice(Math.max(0, start - 3), start))
+    && !attachedRight.test(text.slice(end, end + 3));
+}
+
 /** Count literal, non-overlapping matches in reading order without storing an index. */
 export async function searchBook(chapters: Chapter[], query: string, skip: number, signal: AbortSignal,
     { whole = false, caseSensitive = false, matchMarks = false } = {}) {
@@ -73,8 +78,7 @@ export async function searchBook(chapters: Chapter[], query: string, skip: numbe
           i = folded.indexOf(needle, i + 1);
           continue;
         }
-        if (whole && (attachedLeft.test(folded.slice(Math.max(0,i-3),i)) ||
-            attachedRight.test(folded.slice(end,end+3)))) {
+        if (whole && !wholeAt(folded, i, end)) {
           i = folded.indexOf(needle, i + 1);
           continue;
         }

@@ -36,6 +36,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `git log -1 -- docs/ROADMAP-30.md` |
 | 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `git log -1 -- docs/ROADMAP-31.md` |
 | 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `git log -1 -- docs/ROADMAP-32.md` |
+| 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `git log -1 -- docs/ROADMAP-33.md` |
 
 ## Iteration 1
 
@@ -425,3 +426,11 @@ No physical e-reader was available. The device worksheet remains open. An indepe
 Two synthetic native PDFs reproduced the problem. One lost both links, the other attached the second note to the first. [Plain markers](PLAIN_NOTES.md) now need independent layout and reference evidence. In both examples the resulting EPUB and KEPUB contained two separate notes and four working links. All four downloads passed EPUBCheck. At 320 × 460 points with 20 point text, the EPUB links crossed screens 1–2 and KEPUB links crossed screens 2–3 after its title sheet.
 
 All 154 focused Python checks and five browser checks for notes and printed lines passed. Unsupported cases remain readable without inferred links. The next cycle reduces repeated manual corrections in scanned prose.
+
+## Iteration 33
+
+### Review an exact spelling before changing it
+
+[Review corrections](CORRECTIONS.md) keeps broad search available while requiring an exact spelling for edits. A comparison with 10,000 style runs revealed repeated scans of every preceding run. The new cursor visits them once. We also found an overlapping phrase after a rejected hit and kept emoji and attached marks intact at snippet edges.
+
+All six correction tests passed. On a 320 px screen we selected two of three occurrences, undid the batch, preserved a pending chapter title, applied three corrections and checked the saved text, preview, original PDF bytes and italic markup in both downloads. The build and 66 palette checks passed. Review of mixed-script output found a Latin-first sentence that relied on the computer's Arabic font.

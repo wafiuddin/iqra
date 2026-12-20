@@ -75,7 +75,13 @@
   overflow-wrap: anywhere;
 }
 .book-find mark { color: var(--ink); background: var(--accent-soft); border-radius: 2px; }
-.book-find-pages { display: flex; justify-content: space-between; gap: 10px; }
+.correction-review > .text-button { justify-self: start; }
+.correction-review .field { overflow-wrap: anywhere; }
+.correction-review ol { max-height: min(32dvh, 320px); }
+.correction-review li label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 10px 5px; gap: 10px; cursor: pointer; border-radius: 8px; }
+.correction-review li label:has(:checked) { background: var(--brand-tint); }
+.correction-review input[type="checkbox"] { margin: 2px 0; width: 17px; height: 17px; accent-color: var(--primary); }
+.book-find-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .book-find-pages .text-button { min-height: 36px; font-size: 13px; }
 
 @media (max-width: 540px) {
