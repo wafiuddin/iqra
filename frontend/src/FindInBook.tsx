@@ -24,6 +24,8 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
   const first = useRef<HTMLButtonElement>(null);
   const afterSearch = useRef<'pick' | 'focus' | undefined>(undefined);
   const [query, setQuery] = useState(initialQuery);
+  const [whole, setWhole] = useState(false);
+  const [caseSensitive, setCaseSensitive] = useState(false);
   const [skip, setSkip] = useState(0);
   const [results, setResults] = useState<SearchResults>();
   const active = !!searchText(query).trim();
@@ -33,11 +35,11 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
     if (!active) return;
     const task = new AbortController();
     const timer = window.setTimeout(async () => {
-      const next = await searchBook(chapters, query, skip, task.signal);
+      const next = await searchBook(chapters, query, skip, task.signal, { whole, caseSensitive });
       if (!task.signal.aborted && next) setResults(next);
     }, 100);
     return () => { clearTimeout(timer); task.abort(); };
-  }, [chapters, query, active, skip]);
+  }, [chapters, query, active, skip, whole, caseSensitive]);
 
   useEffect(() => {
     if (!results) return;
@@ -53,6 +55,11 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
     setSkip(offset);
   }
 
+  function restart() {
+    afterSearch.current = undefined;
+    setSkip(0);
+    setResults(undefined);
+  }
   const total = results?.total ?? 0;
   const status = !active ? 'Search the text and captions in every chapter.'
     : !results ? 'Searching…' : !total ? 'No matches.'
@@ -65,10 +72,8 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
         <input ref={field} type="search" dir="auto" aria-label="Search book text" placeholder="Word or phrase"
           value={query} maxLength={200} autoComplete="off" spellCheck={false}
           onChange={event => {
-            afterSearch.current = undefined;
+            restart();
             setQuery(event.target.value);
-            setSkip(0);
-            setResults(undefined);
           }}
           onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || !active) return;
@@ -76,6 +81,12 @@ export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Pro
             if (!results) afterSearch.current = 'pick';
             else if (results.hits.length) onPick(results.hits[0].match);
           }}/>
+      </div>
+      <div className="book-find-options">
+        <label><input type="checkbox" checked={whole}
+          onChange={e=>{ restart(); setWhole(e.target.checked); }}/>Whole words</label>
+        <label><input type="checkbox" checked={caseSensitive}
+          onChange={e=>{ restart(); setCaseSensitive(e.target.checked); }}/>Match case</label>
       </div>
       <p role="status">{status}</p>
       {results && total > 0 && <>

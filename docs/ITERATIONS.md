@@ -181,3 +181,9 @@ Arabic line review recovered 21 of 30 previously missed final hamzas and 20 of 2
 One phone comparison highlighted the correct word, then scrolled back to the search button when the dialog closed. The reader now waits until the dialog returns focus before locating the match. All nine targeted Chrome tests then passed, including the stronger focus assertion, and all 66 color checks passed. The 18 downloads matched the cycle 9 kit across 640 screens and 320 reflowable source links. No physical reader was mounted.
 
 Four additional newspaper probes interleaved their articles around a full-width introduction or closing sentence. Independent checks also exposed misleading OCR alternatives and valid links to the wrong destination. These findings drive the next plan.
+
+## Iteration 11
+
+### Check a short OCR word
+
+All three [word-filter checks](../tests/browser/word-matches.spec.cjs) first failed. An Indonesian fixture gave 220 substrings instead of 44 words. All eight browser and search checks passed after filtering before pagination. The 320-pixel case selected exactly the chosen word after changing both filters. The query stayed local.

@@ -7,8 +7,9 @@ export const pageSize = 40;
 
 // Compatibility decomposition expands Arabic presentation forms and ligatures.
 // Ignore elongation and vocalization while retaining distinctive Jawi letters.
-export function searchText(value: string) {
-  return value.normalize('NFKD').toLowerCase().replace(/\s+/gu, ' ')
+export function searchText(value: string, caseSensitive = false) {
+  const text = value.normalize('NFKD');
+  return (caseSensitive ? text : text.toLowerCase()).replace(/\s+/gu, ' ')
     .replace(/[\u00ad\u0640\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7-\u06e8\u06ea-\u06ed\u200c\u200d]/gu, '')
     .replace(/\u0671/g, 'ا');
 }
@@ -16,15 +17,15 @@ export function searchText(value: string) {
 // Selections and reader anchors use UTF-16 offsets into the original text.
 // Only map occurrences on the requested results page. Keep combining marks
 // with their base, even when the query omits the final vowel of a word.
-function originalRanges(text: string, folded: string, offsets: number[], length: number) {
-  if (text.length === folded.length && text.toLowerCase() === folded) {
+function originalRanges(text: string, folded: string, offsets: number[], length: number, caseSensitive: boolean) {
+  if (text.length === folded.length && (caseSensitive ? text : text.toLowerCase()) === folded) {
     return offsets.map(start => ({ start, end: start + length }));
   }
   const ranges: { start: number; end: number }[] = [];
   let cursor = 0, start = 0;
   for (const part of text.matchAll(/\s+|\S\p{M}*/gu)) {
     const raw = part.index!;
-    const next = cursor + searchText(part[0]).length;
+    const next = cursor + searchText(part[0], caseSensitive).length;
     while (ranges.length < offsets.length) {
       const offset = offsets[ranges.length];
       if (offset >= next) break;
@@ -38,9 +39,15 @@ function originalRanges(text: string, folded: string, offsets: number[], length:
   return ranges;
 }
 
+// Test boundaries on folded text, preserving apostrophes and printed compounds.
+// A Unicode letter can occupy two UTF-16 units on either side of the match.
+const attachedLeft = /[\p{L}\p{M}\p{N}\p{Pc}]['’‐‑-]?$/u;
+const attachedRight = /^['’‐‑-]?[\p{L}\p{M}\p{N}\p{Pc}]/u;
+
 /** Count literal, non-overlapping matches in reading order without storing an index. */
-export async function searchBook(chapters: Chapter[], query: string, skip: number, signal: AbortSignal) {
-  const needle = searchText(query).trim();
+export async function searchBook(chapters: Chapter[], query: string, skip: number, signal: AbortSignal,
+    { whole = false, caseSensitive = false } = {}) {
+  const needle = searchText(query, caseSensitive).trim();
   const result: SearchResults = { total: 0, hits: [] };
   if (!needle) return result;
   let slice = performance.now();
@@ -53,14 +60,21 @@ export async function searchBook(chapters: Chapter[], query: string, skip: numbe
       if (signal.aborted) return;
       const text = block.text;
       if (!text) continue;
-      const folded = searchText(text);
+      const folded = searchText(text, caseSensitive);
       const offsets: number[] = [];
-      for (let i = folded.indexOf(needle); i >= 0; i = folded.indexOf(needle, i + needle.length)) {
+      for (let i = folded.indexOf(needle); i >= 0;) {
+        const end = i + needle.length;
+        if (whole && (attachedLeft.test(folded.slice(Math.max(0,i-3),i)) ||
+            attachedRight.test(folded.slice(end,end+3)))) {
+          i = folded.indexOf(needle, i + 1);
+          continue;
+        }
         if (result.total >= skip && result.total < skip + pageSize) offsets.push(i);
         result.total++;
+        i = folded.indexOf(needle, end);
       }
       if (!offsets.length) continue;
-      for (const range of originalRanges(text, folded, offsets, needle.length)) {
+      for (const range of originalRanges(text, folded, offsets, needle.length, caseSensitive)) {
         const match = { chapterId: chapter.id, blockId: block.id, ...range };
         result.hits.push({ match, title: chapter.title, page: block.source_page, text });
       }

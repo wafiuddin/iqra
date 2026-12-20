@@ -21,3 +21,7 @@ Search covers the text of one saved or draft block at a time. This includes capt
 Open **Compare PDF → Check OCR lines → Find other uses**. Iqra searches for the first highlighted word in the saved line. If both readings match, the search starts with the first word. Select a different word in **Correction** before opening the search to use it instead. You can change the query in the search field.
 
 Choose a result to see that passage beside the PDF. Escape returns to the same scan line. Apply or clear pending corrections before starting this search. Each choice stays local. Searching never accepts a reading or replaces another occurrence.
+
+## Narrow the results
+
+**Whole words** keeps a short query like `la` out of `laut`, `pelaut` and `la-la`. It treats letters, combining marks, numbers and connector punctuation as part of a word. A hyphen or apostrophe between letters also keeps them together. **Match case** distinguishes `La` from `la`. Both filters start off and reset the results to the first screen when changed. The usual Arabic search normalization still applies. Word boundaries follow this character rule, so languages without spaces may work better with Whole words off.

@@ -288,3 +288,7 @@ Reflow [separate pairs of columns](COLUMNS.md) only with clear space above and b
 ## Reader focus after a jump
 
 Run the Find jump after the modal has restored focus. A highlight alone does not prove that the reader is visible. Check keyboard focus and viewport visibility at a phone width in `browser/uneven-columns.spec.cjs`.
+
+## Word boundaries
+
+Keep Whole words and Match case optional in [Find](FIND.md#narrow-the-results). Filter before counting and paging. Preserve raw UTF-16 selections after normalization. Check Arabic marks, distinctive Jawi letters, Malay reduplication, compound apostrophes and Indonesian capitals with `browser/word-matches.spec.cjs`.
