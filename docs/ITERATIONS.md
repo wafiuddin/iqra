@@ -12,27 +12,28 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) | `c83de0b` through `85d3d1c` |
 | 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) | `d06f2a4` through `db7e1d4` |
 | 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) | `ac20a08` through `f2b024a` |
-| 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `62492c8` |
-| 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `git log -1 -- docs/ROADMAP-10.md` |
-| 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `git log -1 -- docs/ROADMAP-11.md` |
-| 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `git log -1 -- docs/ROADMAP-12.md` |
-| 13 | [Read Arabic and Jawi in a Latin-language book](ROADMAP-13.md) | [Results](#iteration-13) | `git log -1 -- docs/ROADMAP-13.md` |
-| 14 | [Open the intended chapter and spread half](ROADMAP-14.md) | [Results](#iteration-14) | `git log -1 -- docs/ROADMAP-14.md` |
-| 15 | [Read newspaper columns across a single printing rule](ROADMAP-15.md) | [Results](#iteration-15) | `git log -1 -- docs/ROADMAP-15.md` |
-| 16 | [Recognize Malay and Indonesian credits and protect the package metadata](ROADMAP-16.md) | [Results](#iteration-16) | `git log -1 -- docs/ROADMAP-16.md` |
-| 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `git log -1 -- docs/ROADMAP-17.md` |
-| 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `git log -1 -- docs/ROADMAP-18.md` |
-| 19 | [Preserve the emphasis of each occurrence](ROADMAP-19.md) | [Results](#iteration-19) | `git log -1 -- docs/ROADMAP-19.md` |
-| 20 | [Protect the meaning and direction of paragraphs](ROADMAP-20.md) | [Results](#iteration-20) | `git log -1 -- docs/ROADMAP-20.md` |
-| 21 | [Turn simulated screens in the book’s reading direction](ROADMAP-21.md) | [Results](#iteration-21) | `git log -1 -- docs/ROADMAP-21.md` |
-| 22 | [Keep your place while comparing downloads](ROADMAP-22.md) | [Results](#iteration-22) | `git log -1 -- docs/ROADMAP-22.md` |
-| 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `git log -1 -- docs/ROADMAP-23.md` |
-| 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `git log -1 -- docs/ROADMAP-24.md` |
-| 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `git log -1 -- docs/ROADMAP-25.md` |
-| 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `git log -1 -- docs/ROADMAP-26.md` |
-| 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `git log -1 -- docs/ROADMAP-27.md` |
-| 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `git log -1 -- docs/ROADMAP-28.md` |
-| 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `git log -1 -- docs/ROADMAP-29.md` |
+| 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `74f6f17` |
+| 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `5fcbbae` through `76bfd07` |
+| 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `54b46b1` through `64b0941` |
+| 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `72ac5c9` through `c1e6a1a` |
+| 13 | [Read Arabic and Jawi in a Latin-language book](ROADMAP-13.md) | [Results](#iteration-13) | `ad03f10` through `2453974` |
+| 14 | [Open the intended chapter and spread half](ROADMAP-14.md) | [Results](#iteration-14) | `4ea19d3` through `284947d` |
+| 15 | [Read newspaper columns across a single printing rule](ROADMAP-15.md) | [Results](#iteration-15) | `770f7ec` |
+| 16 | [Recognize Malay and Indonesian credits and protect the package metadata](ROADMAP-16.md) | [Results](#iteration-16) | `5c4eefe` through `6489382` |
+| 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `60e89d5` |
+| 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `10ad545` |
+| 19 | [Preserve the emphasis of each occurrence](ROADMAP-19.md) | [Results](#iteration-19) | `fe7641f` |
+| 20 | [Protect the meaning and direction of paragraphs](ROADMAP-20.md) | [Results](#iteration-20) | `50c87ea` |
+| 21 | [Turn simulated screens in the book’s reading direction](ROADMAP-21.md) | [Results](#iteration-21) | `0d87e6a` |
+| 22 | [Keep your place while comparing downloads](ROADMAP-22.md) | [Results](#iteration-22) | `b8fffae` |
+| 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `9c3ee1b` |
+| 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `3e4b4a7` |
+| 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `2218ea2` |
+| 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `d452293` |
+| 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `a381951` |
+| 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `d944793` |
+| 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `1560ed3` through `88a2a5b` |
+| 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `git log -1 -- docs/ROADMAP-30.md` |
 
 ## Iteration 1
 
@@ -398,3 +399,9 @@ A release review reproduced a saved correction hidden by obsolete formatting. Th
 ### Take the difficult examples offline
 
 The [reading gallery](READING_PROOFS.md) recreates nine synthetic PDFs from the conversion tests in a temporary library. All nine source files were byte-identical after import. Their 18 downloads passed EPUBCheck without errors or warnings and matched the saved blocks. The first desktop comparison made the saved text look small beside the PDF. The final gallery uses the larger type setting. The offline browser check visited 91 screen views, checked both formats at 320 and 1250 pixels and recorded no external requests. The example inputs, output files and the 76-check device sheet stay outside source control.
+
+### Release result
+
+The [release checks](VALIDATION.md#iteration-30-checks) passed 1,334 Python tests and 101 browser tests. Across the original kit and the new gallery, 36 EPUB and KEPUB downloads passed EPUBCheck without errors or warnings. Compared with iteration 9, all 640 original screen renders matched, all 320 source destinations resolved and the paragraph breaks were unchanged. The local app served the verified production files. Testing used separate libraries.
+
+The [next roadmap](ROADMAP.md) starts with an ambiguous byline and changes that split a paragraph in two. These are cases where a reader still has to interpret the source. The [76 hardware checks](DEVICE_CHECKS.md) remain open.

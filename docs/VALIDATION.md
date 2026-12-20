@@ -4,6 +4,22 @@ The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Ear
 
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
+## Iteration 30 checks
+
+| Check | Outcome |
+| --- | --- |
+| All Python tests with scan matrices enabled | 1,334 passed across 86 files. The three disjoint runs passed 638, 406 and 290 tests. No skips. The bindings printed SWIG deprecation warnings. |
+| Chrome in an isolated library | 101 passed in two groups of 52 and 49. Eight of those tests passed again in a fresh library, covering multilingual credits and conversion changes. |
+| Build and color palette | Two byte-identical production builds. All 66 palette checks passed. |
+| Original eight stories and the linked note | 18 actual downloads passed EPUBCheck with zero errors and warnings. Both formats matched the saved content. |
+| Iteration 9 compared with iteration 30 | All 27 input and output files in the baseline matched the saved edition 9 kit. All 640 grayscale screen comparisons matched and 320 of 320 source links resolved in the new files. |
+| [Additional reading proofs](READING_PROOFS.md) | Nine generated PDFs, 18 more EPUBCheck-clean downloads, 91 offline screen views at two browser widths and no external requests. |
+| [Physical devices](DEVICE_CHECKS.md) | 76 prepared checks. All untested. |
+
+The original kit checks established behavior. The new examples let you inspect changes such as a paragraph continuing across a footer, an Arabic passage inside Latin text and a title page after a publisher credit. The two kits use separate inputs. Deliberately altered files in [export tests](EXPORT_CHECKS.md) measure whether the checker catches errors that can survive structural validation.
+
+Keep OCR and reading-order claims specific to the evidence. An unlabelled *Oleh* in an untagged PDF can be a given name or a byline. Close-set bilingual text may still require a page image. Physical-device fonts, layout and note behavior remain unverified.
+
 ## Iteration 9 results
 
 | Check | Outcome |
