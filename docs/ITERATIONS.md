@@ -48,6 +48,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 42 | [Protect a notebook draft during navigation](ROADMAP-42.md) | [Results](#iteration-42) | `b87d394` |
 | 43 | [Keep styled footnote numbers as the return links](ROADMAP-43.md) | [Results](#iteration-43) | `93d16a4` |
 | 44 | [Check the reading experience and prepare the release](ROADMAP-44.md) | [Results](#iteration-44) | `git log -1 -- docs/ROADMAP-44.md` |
+| 45 | [Choose a download size](ROADMAP-45.md) | [Results](#iteration-45) | `af31d56` through `7a61443` |
 
 ## Iteration 1
 
@@ -534,4 +535,14 @@ The [validation record](VALIDATION.md#iteration-44-checks) accounts for 1,447 Py
 
 The [original kit](DEVICE_CHECKS.md) retained all 320 source destinations. Of 640 screens, 624 matched exactly. The remaining 16 show the new numeric return link on the second screen of *The Lighthouse Postcard* in both formats at eight sizes. The comparison flagged the change. The XHTML outside the note, pixels above it, text after removing the former arrow, and both link targets matched in every case.
 
-Both local ZIPs were read back and compared with their source files. All 76 physical checks remain open. The [next plan](ROADMAP.md) addresses editable notebook transfer while keeping ordinary backups private.
+Both local ZIPs were read back and compared with their source files. All 76 physical checks remain open. Editable notebook transfer was planned next. A reader request for smaller downloads took priority.
+
+## Iteration 45
+
+### Compare download sizes without changing the saved book
+
+[Export quality](EXPORT_QUALITY.md) now offers Compact, Balanced and Original quality. The choice is saved per book. Measured file sizes appear beside ready downloads. Changing the proposed format or quality updates estimates without creating files. Re-exporting uses the edited chapters and original project assets.
+
+Small amounts of ink on an otherwise empty page exposed a weakness in the first image checks. Balanced now preserves sparse print in both light and dark layouts. Shared artwork keeps every reading occurrence. Identical split halves retain separate addresses so a jump to the second half still opens the correct screen. Subset fonts preserve Arabic and Jawi joining, marks and the license.
+
+Across all 18 downloads in each group, Balanced saved 17.8% and Compact saved 45.6% compared with Original quality. See the [validation record](VALIDATION.md#iteration-45-checks) for the screen comparison, estimates and limits. The [next plan](ROADMAP.md) returns to editable notebook transfer.

@@ -8,6 +8,8 @@ A block is one saved heading, paragraph, quotation, list item, printed contents 
 
 The comparison checks text and block order, printed labels, punctuation, accents, image references, supplied descriptions, captions and image bytes. It reads one spine document at a time and compares distinct image files in 256 KiB chunks. It allows layout whitespace changes, KEPUB position spans and generated return symbols. Missing or extra paragraphs still fail.
 
+The [quality setting](EXPORT_QUALITY.md) determines which image bytes are valid. Original quality keeps the saved bytes. When an optimized JPEG passes the local detail checks, the exporter records its digest for the duration of the job. Both finished files are checked against the source or its approved encoding. A separate verification run can reproduce the encoding from the saved source. Identical artwork can share a file while still counting once per reading occurrence. A split page retains each side's filename even when the halves are identical.
+
 A match verifies the saved reading content in that file. It cannot identify an OCR error already in the saved text, judge the original reading order, verify each style or predict a device's pagination. Compare scans against the PDF. Follow key links in [File preview](FILE_PREVIEW.md).
 
 ## Printed contents and notes
@@ -54,7 +56,7 @@ Full-page artwork and separate covers have no text blocks to inspect. The image,
 
 For a book made entirely of full sheets or split halves, Iqra checks that the file requests a fixed layout with one sheet per screen. It also checks individual spine entries for conflicting layout or spread settings. Adding an editable caption or prose keeps the edition reflowable.
 
-Every fixed sheet, including a separate cover, needs a viewport that matches its image width and height. Two halves of a spread may have different widths. After comparing the saved image bytes, Iqra reads the archive image header once and reuses those dimensions wherever that image appears. The check does not decode the full image or predict a particular device's zoom.
+Every fixed sheet, including a separate cover, needs a viewport that matches its image width and height. Two halves of a spread may have different widths. After verifying the image bytes for the chosen preset, Iqra reads the archive image header once and reuses those dimensions wherever that image appears. Reading the viewport dimensions requires only the header. The check cannot predict a particular device's zoom.
 
 ## When a check fails
 

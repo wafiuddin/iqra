@@ -261,6 +261,17 @@ Deduplicate a PDF cover only when the first reading block matches its page and f
 
 Call [the content comparison](EXPORT_CHECKS.md) after format validation and before adding each export URL. Match blocks independently in spine order, including repeated art and printed labels. Do not verify against the same generated XHTML used to write the book. Keep image reads bounded. Never include private phrases or paths in mismatch messages. Preserve a verified EPUB on direct KEPUB failure, and the whole prior edition on a failed staged replacement. See `test_fidelity.py`, `test_export_checks.py` and `test_editions.py`.
 
+## Export quality
+
+Keep [quality](EXPORT_QUALITY.md) at the packaging step. Use the saved chapters and original assets for every export, including switching back to Original quality. Do not run extraction, edit the PDF or write optimized files into the project assets. The full font and original images remain available. For older settings, identify existing downloads as Original and default a new export to Balanced. The notebook computes its own character set.
+
+- **Naskh.** Include headings, labels, alt text, metadata, normalization variants, combining marks and joining controls. Keep layout features, licensing and a full-font fallback. Compare the actual rendered letters with the full face in both formats. See `test_font_subset.py` and `test_inline_naskh.py`.
+- **Images.** Preserve dimensions and compare local detail after JPEG encoding. Global averages missed sparse print in the column tests. Keep Balanced's sparse-page guard for both light and dark backgrounds. Preserve tables, custom covers and PNG halves. Compact may optimize a PDF cover. Never derive a subsequent export from a previous JPEG. Keep approval digests scoped to a single job and check both finished archives. See `test_image_quality.py`, `test_illustrated_editions.py` and `test_optimized_assets.py`.
+- **Duplicate art.** Check content before sharing a member. Keep captions, descriptions, positions, cover roles and occurrence counts. File preview identifies a spread from the adjacent left and right filenames. Do not merge identical split halves. Test both directions with blank halves and a repeated sheet. See `test_spreads.py` and `test_illustration_layout.py`.
+- **Sizes.** Estimate the saved version only. Count shared artwork once. Sample up to five eligible body images by size and check the PDF cover separately. Measure only downloads advertised by the current edition. Recheck the version after the estimate and allow export when estimates fail. Exercise older books, dirty drafts, missing KEPUB support and phone widths with `test_export_quality.py`, `test_export_sizes.py` and `browser/export-quality.spec.cjs`.
+
+Keep exact screen comparisons for Original quality. For optimized books, investigate each changed screen, compare artwork with the source in tiles and verify text, dimensions and destinations separately. The [iteration 45 record](VALIDATION.md#iteration-45-checks) explains the observed differences.
+
 ## OCR differences
 
 Highlight complete differing words in the two readings so Arabic joining and vowel marks stay intact. Keep display markup out of corrections. Apply only explicit choices to the current draft. Verify cancellation, the unchanged PDF, the remaining paragraphs and both files after a one-word change at phone width. See `browser/line-review.spec.cjs`.

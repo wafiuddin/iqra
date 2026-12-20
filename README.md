@@ -136,6 +136,8 @@ Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra
 
 **EPUB** is widely supported by e-readers and reading apps. **KEPUB** is for compatible devices. Iqra uses kepubify to produce the `.kepub.epub` file.
 
+Open **Export book** to [compare file sizes and quality](docs/EXPORT_QUALITY.md). **Balanced** is the default. Try **Compact** to save space or **Original quality** to keep the images exactly as saved by Iqra. The dialog shows measured sizes for current downloads and estimates for other choices. You can change the quality without rebuilding the book.
+
 Under **Export book**, [matched content counts](docs/EXPORT_CHECKS.md) show how many saved blocks and illustrations reached each newly checked file. Keep checking OCR against the source. If you choose [an interior illustration as your cover](docs/COVER_CONTENT.md), it also stays in its chapter.
 
 Check your e-reader's supported formats and transfer instructions before sending a book. If the device supports USB transfer, connect it, copy the compatible file into its library, then safely eject the drive. Keep the full `.kepub.epub` extension when transferring KEPUB. Check a few chapters on your device; a desktop preview cannot reproduce every firmware or screen behavior.
@@ -265,7 +267,7 @@ Use [a separate temporary library](docs/AI_CONTEXT.md#browser-tests-in-a-separat
 
 The tests cover text and image retention, running headers, selected page ranges, real raster OCR, image fallbacks, layout-preserving export, protected-PDF rejection, metadata/navigation, escaped edits, missing image failures, EPUBCheck conformance, and actual KEPUB transformation with text preservation. OCR, KEPUB, and EPUBCheck tests explicitly skip when the relevant local tools are absent.
 
-Metadata and cover tests also check printed/OCR title and author suggestions, preservation of edited details, catalog errors and caching, selected cover persistence through rebuilding, exact cover-image inclusion in both exports, and restoring the PDF cover. Browser discovery tests use controlled catalog responses; a separate live Open Library lookup and export check is recorded in the validation report.
+Metadata and cover tests also check printed/OCR title and author suggestions, preservation of edited details, catalog errors and caching, selected cover persistence through rebuilding, exact custom cover inclusion in both exports, and restoring the PDF cover. Browser discovery tests use controlled catalog responses; a separate live Open Library lookup and export check is recorded in the validation report.
 
 Progressive metadata tests use original synthetic PDFs with title/author evidence on page 12 and a missing-author case that must reach the final page. API tests also cover scan progress, interrupted searches, concurrent edits, conflicting jobs, and fresh results after reprocessing. Browser tests check progress after a reload, explicit application, incomplete or failed searches, and the distinction between an author and an editor credit.
 

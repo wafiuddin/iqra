@@ -4,6 +4,24 @@ The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Ear
 
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
+## Iteration 45 checks
+
+Each [export quality](EXPORT_QUALITY.md) was tested on the eight generated stories and the linked footnote fixture in a temporary library. The same saved chapters and PDF were used across all presets for each book. All 54 downloads passed EPUBCheck with zero warnings. The stories had no extra or missing paragraph breaks. The footnote and return links survived in both formats.
+
+| Preset | Nine EPUBs in bytes | Nine KEPUBs in bytes | Total saving | Screens identical to iteration 44 |
+| --- | ---: | ---: | ---: | ---: |
+| Original quality | 5,446,336 | 5,453,096 | Baseline | 640 of 640 |
+| Balanced | 4,476,961 | 4,483,722 | 17.8% | 544 of 640 |
+| Compact | 2,962,830 | 2,969,589 | 45.6% | 400 of 640 |
+
+The 96 changed Balanced screens were comic and manga body pages. Compact changed the same 96 screens and 144 cover screens. All 400 text screens matched at every preset. XHTML and styles matched the previous kit, all 320 reflowable source destinations matched per preset and EPUB and KEPUB rendered alike at eight display sizes. The story covers and illustrated sheets passed the 3 by 4 tile comparison with the source PDF. The local comparison ZIP contains nine PDFs, 54 ebooks, measured sizes and a reading guide. All 65 files were read back.
+
+With both Balanced downloads available, the other sizes were estimated within one byte on this small set. These fixtures fit within the image sample limit. Larger books can differ appreciably. A separate 1,500-image test checks the sampling bound. Readability on physical displays remains [open for testing](DEVICE_CHECKS.md).
+
+The first scan runs found 40 failures in four column suites because JPEG recompression touched sparse print. The Balanced guard fixed these cases without dropping the byte comparisons. The full and focused runs together cover all 1,487 collected Python cases in 95 files with scan matrices enabled. The three follow-up groups passed 90, 71 and 43 tests, including repeats. All 14 illustrated-edition checks also passed with the generated PDF cover explicitly selected. Existing SWIG deprecation warnings remain.
+
+All 22 focused Chrome cases passed. Twelve were repeated after the final estimate changes, including the real Jawi export, 320-pixel view and unavailable sizes. Two production builds matched, 66 palette checks passed and all 13 served files matched the tested build. Existing project file identities, sizes and modification times were unchanged after restarting Iqra.
+
 ## Iteration 44 checks
 
 | Check | Outcome |
