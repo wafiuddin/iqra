@@ -438,3 +438,7 @@ Keep the [gallery](READING_PROOFS.md) reproducible with original examples, the n
 ## Unsaved notes and browser navigation
 
 Check the [notebook](NOTEBOOK.md) before a same-document route opens another book or the library. Browser unload protection alone cannot cover fragment changes. Keep the draft, focus and current address when the user cancels or a write is in progress. After an explicit discard, the library must scroll even when the notebook and Focus mode close together. Retain both address tests in [the browser suite](../tests/browser/notebook.spec.cjs).
+
+## Styled note returns
+
+Keep the numeric link on the leading digits in the source text, even if the formatted XHTML starts with emphasis or a Naskh span. Preserve the direction of the original paragraph, discard stale styling, retain punctuation and keep the generated arrow for notes without a separate leading number. Verify actual link text and labels as well as the href and return destination in [both formats](../tests/test_plain_notes.py). In the original linked note fixture the first number is bold.

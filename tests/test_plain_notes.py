@@ -1,9 +1,11 @@
 """A PDF span boundary is optional in a printed footnote number."""
 from uuid import uuid4
+from xml.etree import ElementTree as ET
 
 import pymupdf as fitz
 import pytest
 
+from backend.epub import _note_return
 from backend.extract import extract_document
 from backend.models import Settings
 from backend.print_layout import recover_note_band, split_notes
@@ -58,9 +60,35 @@ def test_native_plain_and_mixed_notes_keep_separate_destinations(tmp_path, mixed
         chapter = documents["EPUB/chapter-1.xhtml"]
         assert [link.get("href") for link in chapter.iter(X + "a")] == [
             "#note-1-1", "#note-1-2", "#ref-note-1-1", "#ref-note-1-2"]
-        assert [text(note).removeprefix("↩ ") for note in chapter.iter(X + "aside")] == expected
+        assert [text(note) for note in chapter.iter(X + "aside")] == expected
+        returns = [note.find(".//" + X + "a") for note in chapter.iter(X + "aside")]
+        assert [text(link) for link in returns] == ["1", "2"]
+        assert [link.get("aria-label") for link in returns] == ["Back to reference 1", "Back to reference 2"]
+        if mixed:
+            assert [text(item) for item in returns[0].iter(X + "strong")] == ["1"]
         assert [text(em) for em in chapter.iter(X + "em")] == ["ground after the storm."]
     assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("number,tail", [("12", ". Tide & wind"), ("١٢", ") A footnote"), ("١٢", ". الميناء")])
+def test_number_across_styles_keeps_the_entire_return_link(number, tail):
+    block = dict(text=number + tail, runs=[dict(text=number[0], bold=True),
+                 dict(text=number[1] + tail, italic=True)])
+    row = ET.fromstring("<p>" + _note_return(block, "note") + "</p>")
+    link = row.find("a")
+    assert link.get("aria-label") == "Back to reference " + number
+    assert text(link) == number and text(row) == block["text"]
+    assert text(link.find("strong")) == number[0] and text(link.find("em")) == number[1]
+    assert text(row.find("em")) == tail
+    assert len(link.findall(".//span[@class='naskh']")) == (2 if tail.startswith(")") else 0)
+
+
+@pytest.mark.parametrize("value,marker", [("12. A new text", "12"), ("A note", "↩"), ("12th century", "↩")])
+def test_return_ignores_stale_formatting_and_leaves_unnumbered_text_alone(value, marker):
+    row = ET.fromstring("<p>" + _note_return(dict(text=value, runs=[dict(text="9", bold=True)]), "note") + "</p>")
+    assert text(row.find("a")) == marker
+    assert text(row) == ("↩ " if marker == "↩" else "") + value
+    assert row.find(".//strong") is None
 
 
 def reference(number, y, words="A record of the crossing."):

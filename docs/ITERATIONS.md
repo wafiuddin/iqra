@@ -46,6 +46,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `git log -1 -- docs/ROADMAP-40.md` |
 | 41 | [Show the new reading and conversion results](ROADMAP-41.md) | [Results](#iteration-41) | `git log -1 -- docs/ROADMAP-41.md` |
 | 42 | [Protect a notebook draft during navigation](ROADMAP-42.md) | [Results](#iteration-42) | `git log -1 -- docs/ROADMAP-42.md` |
+| 43 | [Keep styled footnote numbers as the return links](ROADMAP-43.md) | [Results](#iteration-43) | `git log -1 -- docs/ROADMAP-43.md` |
 
 ## Iteration 1
 
@@ -515,3 +516,11 @@ Ten generated sources yielded 11 comparisons and 22 downloads. EPUBCheck reporte
 A changed notebook draft could disappear when the address changed without unloading the page. The first attempt to intercept the address change was too late. The router now checks with the notebook before opening another book. Cancelling retains the draft and restores the address. A pending write keeps the project open. Focus mode and dialogs release their scroll locks independently.
 
 All 11 focused Chrome checks passed in a fresh library, including cancel, discard, scrolling after leaving both layers, a deliberately delayed save and leaving after completion. Both production builds matched. All 66 palette checks passed.
+
+## Iteration 43
+
+### Make the printed number the return link
+
+The mixed-type PDF reproduced the extra arrow in the actual EPUB. The exporter now separates the leading number before applying the [inline styles](PLAIN_NOTES.md). This keeps a first digit in bold, a second in italics and a following period outside the link. Unnumbered notes keep an arrow.
+
+The old mixed example failed the stricter text comparison. With the change both EPUB and KEPUB passed. The 196 related Python tests included split numbers, Arabic-Indic and Latin text, stale spans and unnumbered notes. All ten browser checks for printed lines, footnotes and file previews passed on the updated server.

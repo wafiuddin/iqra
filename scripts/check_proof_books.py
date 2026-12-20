@@ -140,6 +140,9 @@ def proof(client, directory, example):
                 chapter = ET.fromstring(archive.read("EPUB/chapter-1.xhtml"))
                 assert [link.get("href") for link in chapter.findall(".//{*}a")] == [
                     "#note-1-1", "#note-1-2", "#ref-note-1-1", "#ref-note-1-2"]
+                returns = chapter.findall(".//{*}aside//{*}a")
+                assert ["".join(a.itertext()) for a in returns] == ["1", "2"]
+                assert returns[0].find(".//{*}strong") is not None
     data = book["metadata"]
     yield dict(key=key, label=label, tip=tip, title=data["title"], author=data.get("author", ""),
                frames=screens(folder, book["updated_at"], start, last))

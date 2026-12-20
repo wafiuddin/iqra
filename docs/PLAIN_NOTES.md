@@ -1,6 +1,8 @@
 # Read a printed footnote
 
-Select a raised number in the reader to follow its note to the end of the chapter. Choose **Back to text** to return. In a downloaded book the number or return arrow on the note leads back to the passage.
+Select a raised number in the reader to follow its note to the end of the chapter. Choose **Back to text** to return. In a downloaded book, the printed number at the start of the note leads back to the passage. This also works when the number is bold, italic or in Arabic-Indic digits. A note without a distinct leading number has a return arrow.
+
+Compare the two numbers in **Two numbered footnotes** in the [offline examples](READING_PROOFS.md). The first is bold and the second is followed by a period. The period stays outside the link. Try both numbers in the downloaded book.
 
 ## When the number and text share a font
 

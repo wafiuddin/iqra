@@ -92,11 +92,11 @@ def _passage_text(value, *, direction=None):
     return ARABIC_SCRIPT.sub(r'<span class="naskh">\g<0></span>', escaped)
 
 
-def inline(block, note_ids=()):
+def inline(block, note_ids=(), *, direction=None):
     runs = block.get("runs")
     if runs and "".join(r.get("text", "") for r in runs) == block.get("text", ""):
         result = []
-        direction = text_direction(block.get("text", ""), "ltr")
+        direction = direction or text_direction(block.get("text", ""), "ltr")
         for run in runs:
             text = _passage_text(run.get("text", ""), direction=direction)
             if run.get("italic"):
@@ -110,7 +110,34 @@ def inline(block, note_ids=()):
                     text = f'<a epub:type="noteref" id="ref-{target}" href="#{target}">{text}</a>'
             result.append(text)
         return "".join(result)
-    return _passage_text(block.get("text", ""))
+    return _passage_text(block.get("text", ""), direction=direction)
+
+
+def _note_return(block, target):
+    """Use the printed number even when it crosses inline style boundaries."""
+    value = block["text"]
+    marker = re.match(r"\d+\b", value)
+    if not marker:
+        return f'<a href="#ref-{target}" aria-label="Back to reference ↩">↩</a> {inline(block)}'
+
+    # Split the source before rendering so that every tag stays balanced and
+    # the punctuation and space after the number remain outside the link.
+    label = marker[0]
+    runs = block.get("runs") or []
+    before, after = [], []
+    if "".join(r.get("text", "") for r in runs) == value:
+        left = len(label)
+        for run in runs:
+            part = run["text"]
+            if left and part:
+                before.append(dict(run, text=part[:left]))
+            if part[left:]:
+                after.append(dict(run, text=part[left:]))
+            left = max(0, left - len(part))
+    direction = text_direction(value, "ltr")
+    number = inline(dict(text=label, runs=before), direction=direction)
+    rest = inline(dict(text=value[len(label):], runs=after), direction=direction)
+    return f'<a href="#ref-{target}" aria-label="Back to reference {label}">{number}</a>{rest}'
 
 
 # A reading notebook pairs each excerpt with the reader's own text. Keep
@@ -407,19 +434,12 @@ def build_epub(book, directory: Path, output: Path):
                     caption = f'<figcaption{block_direction}>{inline(block)}</figcaption>'
                 body.append(f'<figure{style}>{page_mark}<img src="{source}" alt="{xml_text(alt)}"/>{caption}</figure>')
             elif kind == "footnote":
-                text = inline(block)
                 target = xml_text(block["id"])
                 if block["id"] in note_ids:
-                    # Preserve the printed number as the return link, including
-                    # an Arabic-Indic number given its own font span.
-                    marker = re.match(r'^(?:(\d+)\b|<span class="naskh">(\d+)</span>)', text)
-                    label = (marker[1] or marker[2]) if marker else "↩"
-                    visible = marker[0] if marker else "↩"
-                    rest = text[marker.end():] if marker else " " + text
-                    text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{visible}</a>{rest}'
+                    text = _note_return(block, target)
                     body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p{block_direction}>{page_mark}{text}</p></aside>')
                 else:
-                    body.append(f'<aside class="footnote"><p{block_direction}>{page_mark}{text}</p></aside>')
+                    body.append(f'<aside class="footnote"><p{block_direction}>{page_mark}{inline(block)}</p></aside>')
             elif kind == "heading":
                 level = max(1, min(6, block.get("level") or 2))
                 body.append(f"<h{level}{block_direction}>{page_mark}{inline(block, note_ids)}</h{level}>")
