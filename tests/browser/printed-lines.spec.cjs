@@ -65,6 +65,29 @@ pdf,expected=compound_pdf(),EXPECTED
   });
 });
 
+test('a plain second note has its own text and return beside the PDF',async({page,request},info)=>{
+  await compare(page,request,info,`
+from test_plain_notes import notes_pdf, FIRST, SECOND
+pdf,expected=notes_pdf(mixed=True),["1 " + FIRST,"2. " + SECOND]
+`,async(blocks,expected,view)=>{
+    expect(blocks.filter(b=>b.type==='footnote').map(b=>b.text)).toEqual(expected);
+    await expect(view.locator('aside')).toHaveText(expected);
+    const position=page.getByTestId('reader-page-position');
+    await expect(position).toHaveText(/^Page 1 of \d+$/);
+    const start=await position.innerText();
+    const reference=view.getByLabel('Read note 2',{exact:true});
+    await expect(reference).toHaveAttribute('href','#note-1-2');
+    await reference.click();
+    const note=view.locator('aside[aria-current="true"]');
+    await expect(note).toHaveText(expected[1]);
+    await expect(note).toBeInViewport();
+    await expect(note.getByText('ground after the storm.',{exact:false})).toHaveCSS('font-style','italic');
+    await page.getByRole('button',{name:'Back to text',exact:true}).click();
+    await expect(position).toHaveText(start);
+    await expect(reference).toBeInViewport();
+  });
+});
+
 test('alternating print footers no longer interrupt the story at page turns',async({page,request},info)=>{
   await compare(page,request,info,`
 from test_numbered_margins import margin_pdf, expected

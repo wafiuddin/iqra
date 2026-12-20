@@ -1341,7 +1341,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if info["renewed"] and not columns:
                     ordered_lines, notes = scan_text.split_star_note(ordered_lines, info["height"])
                 if not columns and not notes:
-                    ordered_lines, notes = split_notes(ordered_lines, body_size, info["height"])
+                    ordered_lines, notes = split_notes(ordered_lines, body_size, info["height"],
+                                                       drawings=drawings, width=info["width"])
                 if notes:
                     note_top = notes[0][1][0]["bbox"][1]
                     if current and current.get("_endnotes") and page_no not in outline and notes[0][0].isdigit():

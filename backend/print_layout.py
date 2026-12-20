@@ -81,33 +81,93 @@ def photo_captions(images, lines, width, height):
     return [] if pending else paired
 
 
-def split_notes(lines, body_size, height):
-    """Separate a small-type note band only with unique matching superscripts.
+def _note_marker(line):
+    """Return the number and whether the PDF isolates it in its own run."""
+    runs = line["runs"]
+    if (len(runs) > 1 and re.fullmatch(r"[1-9]\d{0,3}", runs[0]["text"])
+            and re.match(r"^\d+\s+\S", line["text"])):
+        return runs[0]["text"], True
+    # Do not interpret a year at the start of a citation as a new note.
+    match = re.match(r"^([1-9][0-9]{0,2})[.)]?\s+\S", line["text"])
+    return (match[1] if match else None), False
 
-    An ordinal or a power alone is insufficient. Require a separate numbered
-    lead-in, a smaller type size throughout the band and a reference above it.
-    """
-    def marker(line):
-        runs = line["runs"]
-        if (len(runs) > 1 and re.fullmatch(r"[1-9]\d{0,3}", runs[0]["text"])
-                and re.match(r"^\d+\s+\S", line["text"])):
-            return runs[0]["text"]
-        return None
 
-    start = next((i for i, l in enumerate(lines) if l["bbox"][1] > height * .3
-                  and l["size"] <= body_size * .85 and marker(l)), None)
-    if not start or any(l["size"] > body_size * .85 for l in lines[start:]):
+def _note_rule(drawings, first, width):
+    """A thin visible stroke just above a lone note can confirm the boundary."""
+    left, top = first["bbox"][:2]
+    size = first["size"]
+    for drawing in drawings:
+        rect = fitz.Rect(drawing["rect"])
+        if (drawing["type"] == "s" and len(drawing["items"]) == 1 and drawing["items"][0][0] == "l"
+                and drawing["stroke_opacity"] > .5 and drawing["color"] and min(drawing["color"]) < .85
+                and drawing["width"] <= 1.5 and rect.height <= 1 and 3 * size <= rect.width <= width * .65
+                and abs(rect.x0 - left) <= 3 and 0 < top - rect.y1 <= 2 * size):
+            return True
+    return False
+
+
+def _confirmed_plain_notes(body, notes, body_size, height, drawings, width):
+    """Without a dedicated number run, corroborate the complete native band."""
+    numbers = list(notes)
+    references = []
+    for row in body:
+        for i, run in enumerate(row["runs"]):
+            if run.get("superscript"):
+                # A raised power on a number or short unit is weak evidence.
+                if not i or not re.search(r'(?:[^\W\d_]{3}|[.!?,;:"”’»)])$', row["runs"][i - 1]["text"]):
+                    return False
+                references.append(run["text"])
+    if references != numbers or any(int(b) != int(a) + 1 for a, b in zip(numbers, numbers[1:])):
+        return False
+    first = notes[numbers[0]][0]
+    left, top = first["bbox"][:2]
+    size = first["size"]
+    if top < height * .55 or top - body[-1]["bbox"][3] < body_size * .8:
+        return False
+    if len(notes) == 1 and not _note_rule(drawings, first, width):
+        return False
+    # Do not move a separate caption or footer along with the final note.
+    previous_top = None
+    for group in notes.values():
+        if abs(group[0]["bbox"][0] - left) > 3:
+            return False
+        for row in group:
+            x, y = row["bbox"][:2]
+            if (abs(row["size"] - size) > 1 or not -3 <= x - left <= 4 * size
+                    or (previous_top is not None and not .7 * size <= y - previous_top <= 2.6 * size)):
+                return False
+            previous_top = y
+    return True
+
+
+def split_notes(lines, body_size, height, *, drawings=(), width=0):
+    """Separate a small-type note band only with unique matching superscripts."""
+    # Only inspect the trailing small type. A numbered caption in the middle
+    # of the page cannot disqualify a genuine footnote further down.
+    start = None
+    for i in reversed(range(len(lines))):
+        row = lines[i]
+        if row["bbox"][1] <= height * .3 or row["size"] > body_size * .85:
+            break
+        if _note_marker(row)[0]:
+            start = i
+    if not start:
         return lines, []
     body = lines[:start]
     references = collections.Counter(r["text"] for l in body for r in l["runs"] if r.get("superscript"))
     notes = {}
+    plain = False
     for line in lines[start:]:
-        number = marker(line)
+        number, separate = _note_marker(line)
         if number:
             if references[number] != 1 or number in notes:
                 return lines, []
+            plain = plain or not separate
             group = notes[number] = []
         group.append(line)
+    if plain and (any(l.get("_ocr") or l.get("_logical") or l.get("dir", (0, 0))[0] < .99 for l in lines)
+                  or not _confirmed_plain_notes(body, notes, body_size, height, drawings, width)):
+        return lines, []
     return body, list(notes.items())
 
 

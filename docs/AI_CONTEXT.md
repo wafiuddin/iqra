@@ -392,3 +392,7 @@ Treat the saved text as authoritative when legacy spans no longer reproduce it. 
 ## Offline reading examples
 
 Use [the reading gallery](READING_PROOFS.md) for the second set of release examples. Set the data directory before any backend or fixture import. Keep the original eight stories and linked note separate for historical comparisons. Test the gallery offline from disk and keep personal files, generated ebooks and device observations out of source control. A rendered example does not certify physical hardware.
+
+## Plain numbered notes
+
+For [plain markers](PLAIN_NOTES.md), require an aligned, detached band of smaller native text and matching superscripts in order. Require an aligned separator stroke for a lone plain number. Ambiguous exponents, unmatched rows or a distant caption must not become a single linked note. Test plain and mixed markers in test_plain_notes.py and follow the second note in printed-lines.spec.cjs.

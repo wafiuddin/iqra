@@ -35,6 +35,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `1560ed3` through `88a2a5b` |
 | 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `git log -1 -- docs/ROADMAP-30.md` |
 | 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `git log -1 -- docs/ROADMAP-31.md` |
+| 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `git log -1 -- docs/ROADMAP-32.md` |
 
 ## Iteration 1
 
@@ -416,3 +417,11 @@ A bare *Oleh Koval* now offers [both interpretations](BYLINE_CHOICES.md) in Book
 [Change review](CHANGED_BLOCKS.md) now skips only provably unchanged passages inside a split and counts each side separately. An exhaustive check of 132,496 small sequence pairs caught a repeated passage crossing a trimmed edge. The revised comparison agreed on every pair. All 76 focused Python tests passed. The browser checks caught decorative arrows appearing as extra images. Hiding them from assistive technology kept the labels on the controls. All four checks passed on rerun, including 320 px keyboard navigation and restoration of both previous files.
 
 No physical e-reader was available. The device worksheet remains open. An independent reading test exposed a numbered footnote that was lost even though both downloads passed validation. This leads to iteration 32.
+
+## Iteration 32
+
+### Follow each footnote back to the right sentence
+
+Two synthetic native PDFs reproduced the problem. One lost both links, the other attached the second note to the first. [Plain markers](PLAIN_NOTES.md) now need independent layout and reference evidence. In both examples the resulting EPUB and KEPUB contained two separate notes and four working links. All four downloads passed EPUBCheck. At 320 × 460 points with 20 point text, the EPUB links crossed screens 1–2 and KEPUB links crossed screens 2–3 after its title sheet.
+
+All 154 focused Python checks and five browser checks for notes and printed lines passed. Unsupported cases remain readable without inferred links. The next cycle reduces repeated manual corrections in scanned prose.
