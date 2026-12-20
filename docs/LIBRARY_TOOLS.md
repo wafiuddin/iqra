@@ -2,6 +2,8 @@
 
 Open **Manage library** beside the shelf controls. On smaller screens look for the folder with a gear. It works on an empty shelf and shows the whole library, even when you have a search or Favorites open. Press Escape to close it and return to the shelf.
 
+To keep finished books in a folder, open [**Settings**](READING_LIBRARY.md#choose-an-ebook-folder) at the top of the library. A folder copy contains the reading edition. Use a project backup below if you need to keep editing in Iqra.
+
 ## Storage & backups
 
 Iqra measures local storage when you open the dialog. Reopen it for fresh totals after a conversion.

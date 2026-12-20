@@ -18,6 +18,7 @@ The studio uses React, TypeScript and Vite. The Python backend uses FastAPI, Pyd
 | Concern | Start here | What to check |
 | --- | --- | --- |
 | Library, import, job state, edits | `backend/main.py`, `backend/storage.py`, `backend/worker.py` | Server lock, worker isolation, progress, recovery, stale exports |
+| Ebook folder and reading shelves | `backend/ebook_folder.py`, `backend/delivery.py`, `backend/shelves.py`, `frontend/src/EbookFolder.tsx`, `frontend/src/ReadingShelf.tsx` | Keep copies separate from private projects, check stale settings and preserve resume anchors. See [the folder and shelf checks](#ebook-folder-and-reading-shelves). |
 | Local queue | `backend/batch.py`, `frontend/src/ImportQueue.tsx` | Single worker, per-file outcomes, cancel and retry |
 | Recovery and page retry | `backend/editions.py`, `backend/page_retry.py`, `frontend/src/PageRetry.tsx` | Isolation, cross-page joins, staged exports, undo |
 | Review and text edits | `frontend/src/ReviewQueue.tsx`, `frontend/src/inlineEdits.ts` | Per-revision progress, formatting and linked references |
@@ -260,6 +261,16 @@ Deduplicate a PDF cover only when the first reading block matches its page and f
 ## Check downloads against saved content
 
 Call [the content comparison](EXPORT_CHECKS.md) after format validation and before adding each export URL. Match blocks independently in spine order, including repeated art and printed labels. Do not verify against the same generated XHTML used to write the book. Keep image reads bounded. Never include private phrases or paths in mismatch messages. Preserve a verified EPUB on direct KEPUB failure, and the whole prior edition on a failed staged replacement. See `test_fidelity.py`, `test_export_checks.py` and `test_editions.py`.
+
+## Ebook folder and reading shelves
+
+Read [the library guide](READING_LIBRARY.md) and [API contract](../CONTRACT.md#optional-ebook-folder). User-selected destinations hold finished reading copies. Keep the managed project tree, original PDF, backup, notebook and private settings separate. The chooser is a draft until saved. Never launch a real picker from a test. Exercise real writes only below a temporary root with a separate temporary library.
+
+- Capture the folder revision when a conversion is queued. Copy only validated, currently advertised formats after publication, including batch acceptance and approved corrections. Skip previews, pending batches, samples, undo and private notebook jobs. Never hook copying into `prepare_exports`, which also builds unpublished and private files.
+- Avoid the main server lock during folder I/O. Keep the book busy through automatic delivery and reject stale manual requests. Keep the approved edition usable even when a destination is unplugged, replaced, full or changed. Confirm directory identity, reject symlinks, preserve the earlier bytes and serialize concurrent copies of the same title, including the fallback for volumes without hard links. Don't blindly recreate a missing mount point.
+- Collection membership and manual status use a separate versioned `shelf.json`. They survive rebuild and undo without changing the book timestamp or its downloads. A shelf read failure must not remove the book from the list. Bulk copying requires explicit opt-in and a snapshot of eligible book IDs and versions. A reconnect and retry must clear obsolete warnings.
+- Keep reader activity separate from the exact text and spread anchors. Do not mark the initial conversion preview or a resize as reading. Record intentional visits and turns without storing quotations. Ignore a stale extraction revision. Enter focus once from Read or Resume and release it on exit. At 320 pixels keep card controls inside the card and notifications clear of dialogs.
+- Run `test_ebook_folder.py`, `test_library_delivery.py`, batch, edition and notebook tests. Run `browser/reading-library.spec.cjs`, `browser/focus-reading.spec.cjs`, library, reader and export specs. Compare real saved files with the downloads. See [iteration 46](VALIDATION.md#iteration-46-checks).
 
 ## Export quality
 

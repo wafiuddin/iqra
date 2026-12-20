@@ -1,8 +1,8 @@
 # Iqra · اقرأ
 
-**Turn PDFs into EPUB and KEPUB books for your e-reader.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then read the result side by side with the original. Your library, edits, and exports stay local.
+**Convert PDFs to EPUB and KEPUB and keep a personal reading library.** Iqra runs on your computer. Drop in a PDF, let Iqra find the title and author, then compare the result with the original. Save finished books to a folder of your choice and return to your last page from the shelf.
 
-![Eight stories, including Arabic, Malay Jawi, a color comic and a right-to-left manga, on the Iqra sample shelf](docs/library-samples.png)
+![Iqra library with the PDF converter, reading status, collections and four generated examples](docs/reading-library.png)
 
 - **Convert** selectable text, scanned pages, and illustrated books. Automatic mode reflows text and preserves difficult layouts as images.
 - **Review** the chapter list, compare pages, and correct text in the browser. Try the paper, sepia, and night themes.
@@ -66,16 +66,24 @@ Select or drop multiple PDFs on the library. Keep the tab open until the uploads
 - Files rejected before upload finishes stay in this tab only. Choose them again after a reload.
 - **Open** a finished book while the rest convert. **Dismiss queue** hides the finished list in this browser and keeps your saved books.
 
+## Choose where ebooks are saved
+
+Go to **Your library → Settings** and choose an existing folder. Select EPUB, KEPUB or both. Iqra can save new books automatically and [copy existing books on request](docs/READING_LIBRARY.md#choose-an-ebook-folder). It keeps earlier files intact. Your editable projects and notebook stay in Iqra.
+
 ## Browse your library
 
-- Search by title, author or filename. Sort by date, title or author, and switch between covers and a list.
+- **Read** opens a book in focus mode. **Continue reading** takes you back to your place. Use the arrow beside the moon to minimize the converter and keep more books in view.
+- Select the tag beside Read to [organize your books](docs/READING_LIBRARY.md#find-your-next-read) into collections. Filter by **Want to read**, **Reading** or **Finished**.
+- Search by title, author, filename or collection. Sort by date, last read, title or author, and switch between covers and a list.
 - Tap a heart to save a book to **Favorites**. When at least two books in view are ready, **Surprise me** picks one. Choose **Pick another** to try a different book.
-- Open a book to return to your reading position. Use the three dots beside it to download available files or delete the local project.
+- Open the cover to edit in the studio. The three dots beside its title give you downloads, a manual folder copy and project deletion. Deleting a project keeps separately saved ebook files.
 - Open **Samples** to try a story. Iqra creates a local copy the first time you open it. Choosing it again reopens that copy with your saved edits.
 
 The moon button switches the welcome illustration between daylight and moonlight. This browser remembers that choice, your favorites, sort order and view.
 
 ## Compare the sample books
+
+![Eight stories, including Arabic, Malay Jawi, a color comic and a right-to-left manga, on the Iqra sample shelf](docs/library-samples.png)
 
 Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you open an example, Iqra converts its original PDF locally. On wider screens it opens the first story page beside the PDF. On smaller screens tap **Compare PDF**. Use **Source PDF**, **EPUB** or **KEPUB** above the reader to download the available files. After editing, export again to refresh the downloads.
 

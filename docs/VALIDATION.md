@@ -4,6 +4,20 @@ The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Ear
 
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
+## Iteration 46 checks
+
+All conversions used generated PDFs and an isolated library. A Jawi book, a comic, a manga and a text story went through the normal PDF import flow with both ebook formats selected.
+
+| Check | Result |
+| --- | --- |
+| Folder copies | All eight saved files matched their corresponding downloads byte for byte and passed EPUBCheck. |
+| Reading order | Saved blocks were checked against the source. All 143 rendered screen pairs matched between the EPUB and KEPUB across eight viewport sizes. |
+| Restart | The chosen folder and collection survived a server restart. Saving the same file again produced no duplicate. |
+| Responsive layout | Full shelf, compact converter and list view passed 66 layout checks across 22 widths from 320 to 1440 pixels. |
+| Regression tests | 122 distinct Python tests and 50 distinct browser tests passed across targeted runs. These include disconnected folder recovery, stale settings, reading positions, right-to-left navigation, batch import and export quality. |
+
+The macOS chooser script compiled. Tests simulated selection, cancellation and timeout. The native dialog, a physical removable drive and a hardware e-reader still need hands-on checks. The [library guide](READING_LIBRARY.md) explains what stays in the project and which preferences are specific to one browser.
+
 ## Iteration 45 checks
 
 Each [export quality](EXPORT_QUALITY.md) was tested on the eight generated stories and the linked footnote fixture in a temporary library. The same saved chapters and PDF were used across all presets for each book. All 54 downloads passed EPUBCheck with zero warnings. The stories had no extra or missing paragraph breaks. The footnote and return links survived in both formats.

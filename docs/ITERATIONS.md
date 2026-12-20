@@ -49,6 +49,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 43 | [Keep styled footnote numbers as the return links](ROADMAP-43.md) | [Results](#iteration-43) | `93d16a4` |
 | 44 | [Check the reading experience and prepare the release](ROADMAP-44.md) | [Results](#iteration-44) | `git log -1 -- docs/ROADMAP-44.md` |
 | 45 | [Choose a download size](ROADMAP-45.md) | [Results](#iteration-45) | `af31d56` through `7a61443` |
+| 46 | [A reading library and an ebook folder](ROADMAP-46.md) | [Results](#iteration-46) | `0862f5d` through `5caec8d` |
 
 ## Iteration 1
 
@@ -545,4 +546,14 @@ Both local ZIPs were read back and compared with their source files. All 76 phys
 
 Small amounts of ink on an otherwise empty page exposed a weakness in the first image checks. Balanced now preserves sparse print in both light and dark layouts. Shared artwork keeps every reading occurrence. Identical split halves retain separate addresses so a jump to the second half still opens the correct screen. Subset fonts preserve Arabic and Jawi joining, marks and the license.
 
-Across all 18 downloads in each group, Balanced saved 17.8% and Compact saved 45.6% compared with Original quality. See the [validation record](VALIDATION.md#iteration-45-checks) for the screen comparison, estimates and limits. The [next plan](ROADMAP.md) returns to editable notebook transfer.
+Across all 18 downloads in each group, Balanced saved 17.8% and Compact saved 45.6% compared with Original quality. See the [validation record](VALIDATION.md#iteration-45-checks) for the screen comparison, estimates and limits. The [next plan](ROADMAP-46.md) prioritizes the reading library. Notebook transfer moves to iteration 47.
+
+## Iteration 46
+
+### Save finished ebooks and return to the last page
+
+[Library settings](READING_LIBRARY.md) let readers choose an existing folder, select EPUB, KEPUB or both, and decide whether to save future exports automatically. Copying books already on the shelf takes a separate selection. Identical copies are reused and new editions get a numbered filename. If the drive is unavailable, the download stays in Iqra and the reader can retry.
+
+The shelf now opens books directly in focus mode, remembers recent reading in this browser and filters by reading status and collections. Minimize the converter for a larger shelf. Open a cover to return to the editing studio.
+
+The [validation record](VALIDATION.md#iteration-46-checks) covers saved files, reading order, folder recovery and small screens. The [next plan](ROADMAP.md) returns to private notebook transfer.

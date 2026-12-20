@@ -1,6 +1,6 @@
-# Iqra roadmap · Iteration 46
+# Iqra roadmap · Iteration 47
 
-[Previous plan](ROADMAP-45.md) · [Results](ITERATIONS.md#iteration-45)
+[Previous plan](ROADMAP-46.md) · [Results](ITERATIONS.md#iteration-46)
 
 ## Move a private notebook to another copy of the same book
 
