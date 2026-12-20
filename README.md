@@ -100,9 +100,15 @@ Use the [e-reader checklist](docs/DEVICE_CHECKS.md) to create a local test set w
 
 Text wrapping around a side illustration can continue as one paragraph. Check the reading order in **Compare PDF**, especially with decorative layouts.
 
-In **Compare PDF**, select a page and choose **Retry page**. Compare saved text, the original PDF and a proposed reflow, OCR pass or full-page image. **Replace page** checks fresh downloads and saves one undo point. Cancel keeps the saved book. Joined text and linked notes are reviewed together. Older text editions need one rebuild to record these boundaries.
+In **Compare PDF**, select a page and choose **Retry page**. Compare saved text, the original PDF and a proposed reflow, OCR pass or full-page image. **Replace page** checks fresh downloads and saves one undo point. Cancel keeps the saved book. Joined text and linked notes are reviewed together. For [older books](docs/LONG_BOOKS.md), Iqra checks nearby pages first and asks you to confirm uncertain boundaries.
 
 On weak image-only scans Iqra can try rotation, slight straightening and stronger contrast on temporary copies. Check names, digits and Arabic or Jawi marks in **Compare PDF**. The source stays unchanged.
+
+Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) on a recognized scan. Review names and numbers against the PDF, even if both readings agree. With clear [ruled tables](docs/TABLES.md), Iqra keeps the grid together while nearby text resizes.
+
+**File preview** shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. Closing it returns to your reading position.
+
+**Manage library** shows disk use and lets you [download several books](docs/LIBRARY_TOOLS.md) or [back up one book](docs/PORTABLE.md). Keep the ZIP private. It includes the original PDF without encryption. Restoring creates a separate book.
 
 **Compare PDF → Split spread** appears for landscape sheets in fixed-layout books. Move the divider if the fold is off-center. Preview both sides in reading order before replacing a page. Leave drawings that cross the centre whole, or use **Retry page → Keep the original page image** to rejoin a spread.
 

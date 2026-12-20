@@ -18,15 +18,14 @@ from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import batch, covers, editions, page_retry
-from backend import line_review
+from backend import batch, collection, covers, editions, line_review, page_retry, portable, screens
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
-from backend import screens
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
                              book_dir, epubcheck_paths, now, ocr_languages, read_book,
                              save_book, tool_path)
@@ -53,6 +52,7 @@ async def lifespan(app):
         except BlockingIOError:
             raise RuntimeError("Iqra is already running for this library. Open http://127.0.0.1:8787")
         try:
+            portable.cleanup()
             for path in BOOKS.glob("*/book.json"):
                 try:
                     book = json.loads(path.read_text())
@@ -87,6 +87,10 @@ async def local_requests(request: Request, call_next):
             return JSONResponse({"detail": "This local app only accepts changes from its own browser window."}, status_code=403)
     length = request.headers.get("content-length")
     limit = MAX_UPLOAD + 1024 * 1024 if request.url.path == "/api/books" and request.method == "POST" else 32 * 1024 * 1024
+    if request.url.path == "/api/restore":
+        limit = portable.MAX_ARCHIVE + 1024 * 1024
+        if length and length.isdigit() and int(length) > limit:
+            return JSONResponse({"detail": "Backups can be up to 512 MB."}, status_code=413)
     if length and length.isdigit() and int(length) > limit:
         return JSONResponse({"detail": "This request is too large. PDFs can be up to 100 MB."}, status_code=413)
     response = await call_next(request)
@@ -274,6 +278,50 @@ def health():
     return {"status": "ok", "app": "Iqra", "kepubify": bool(tool_path("kepubify")),
             "ocr": bool(languages), "ocr_languages": languages,
             "ocr_auto_languages": automatic_ocr_languages(languages), "epubcheck": bool(epubcheck_paths())}
+
+
+@app.get("/api/library/usage")
+def library_usage():
+    return collection.usage()
+
+
+@app.post("/api/library/download")
+def download_bundle(request: collection.Bundle):
+    with lock:
+        books = []
+        for key in dict.fromkeys(request.ids):
+            book = get_book(key)
+            if key not in retrying and not editions.exchanging(book) and collection.eligible(book, request.format):
+                books.append(book)
+        keys = {book["id"] for book in books}
+        retrying.update(keys)
+    try:
+        stream = collection.package(books, request.format)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    except OSError:
+        raise HTTPException(409, "Could not prepare the download. Check available disk space.")
+    finally:
+        with lock:
+            retrying.difference_update(keys)
+    return StreamingResponse(iter(lambda: stream.read(1024 * 1024), b""), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="iqra-{request.format}.zip"'},
+                             background=BackgroundTask(stream.close))
+
+
+@app.get("/api/books/{book_id}/backup")
+def backup_book(book_id: str):
+    path = retry_action(book_id, portable.backup)
+    return FileResponse(path, media_type="application/zip", filename="book.iqra.zip",
+                        background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+@app.post("/api/restore", status_code=201)
+def restore_book(file: UploadFile = File(...)):
+    try:
+        return pool.submit(portable.restore, file.file).result()
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 @app.get("/api/books")

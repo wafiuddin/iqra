@@ -2,7 +2,7 @@
 
 ## Iteration 1 · First edition and safe corrections
 
-The [starting roadmap](ROADMAP.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use the outcomes to choose the next three iterations, then publish a fresh plan.
+The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use the outcomes to choose the next three iterations, then publish a fresh plan.
 
 ### Device kit and capacity baseline
 
@@ -25,3 +25,12 @@ These are single local runs. The scan recognized all twelve sheets. The queue co
 ### Adjustable spreads
 
 The default book keeps every sheet whole. The optional divider can move from 1% to 99% of the preserved width. Five cuts on a 1,001 pixel sheet reconstructed every pixel. Browser tests passed at 38% in left-to-right order and 61% in right-to-left order, including undo and restoring the selected side.
+
+### Reading and library checks
+
+- [Older books](LONG_BOOKS.md) retained 99 unrelated review decisions after a one-page retry in a 100-page example. Undo restored all 100. A separate backend test preserved an adjacent edit, italic style and linked note.
+- [OCR review](OCR_REVIEW.md) matched 20 of 20 lines on five new sheets. Three wrong characters remained in 757. The skewed Jawi paragraph now stays separate. Keep human review available even on matching lines.
+- [Mixed tables](TABLES.md) retained 20 surrounding lines, nine cells and a caption. The cropped grid matched the PDF raster exactly. Eight uncertain cases kept the conservative behavior.
+- [Library tools](LIBRARY_TOOLS.md) measure usage, download checked editions and [restore an independent copy](PORTABLE.md). Tests exercise damaged backups, a restored Jawi edit with a custom cover and undo, and a 320 px shelf.
+
+Hardware verification remains open. Keep the 100 MiB source limit and the single conversion worker. Source-page links that pass structural validation can still open the wrong screen. Investigate this next.

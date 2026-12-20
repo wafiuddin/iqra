@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine, ArrowRight, ArrowUpDown, BookHeart, BookOpen, BookOpenText, ChevronDown,
-  CircleHelp, Dices, Ellipsis, Heart, LayoutGrid, Library, List, LoaderCircle, Moon,
+  CircleHelp, Dices, Ellipsis, FolderCog, Heart, LayoutGrid, Library, List, LoaderCircle, Moon,
   Search, SearchX, ShieldCheck, Sparkles, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import IqraLogo from './IqraLogo';
 import LibraryScene from './LibraryScene';
+import LibraryTools from './LibraryTools';
 import Modal from './Modal';
 import { busyBook, type Book } from './types';
 
@@ -22,6 +23,7 @@ type Props = {
   onOpen: (id: string) => void;
   onSample: (id: string) => void;
   onDelete: (book: Book) => void;
+  onRestored: (book: Book) => void;
 };
 
 type Sample = { id: string; title: string; description: string; cover: string; format?: string; detail?: string; lang?: string };
@@ -176,7 +178,8 @@ function sortBy(order: Order) {
   };
 }
 
-function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete }: Props) {
+function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRestored }: Props) {
+  const [manage, setManage] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => {
     const saved = load('favorites');
     return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
@@ -233,8 +236,18 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete }: Pr
               <button key={id} aria-label={label} title={label} aria-pressed={view === id} onClick={() => { setView(id); store('shelf-view', id); }}><Icon size={17}/></button>)}
           </div>
         </>}
+        <button className="manage-library" aria-label="Manage library" title="Manage library" aria-haspopup="dialog"
+          disabled={!!action} onClick={() => setManage(true)}>
+          <FolderCog size={18} aria-hidden/><span>Manage library</span>
+        </button>
       </div>
     </div>
+    {manage && <LibraryTools books={books} onClose={() => setManage(false)} onRestored={book => {
+      setManage(false);
+      setSearch('');
+      onShelf('all');
+      onRestored(book);
+    }}/>}
     {showSamples ? <>
       <p className="sample-intro">Open a sample to compare the PDF with your ebook and download both formats.</p>
       <div className="sample-categories" role="group" aria-label="Sample categories">

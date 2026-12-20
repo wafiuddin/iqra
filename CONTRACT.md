@@ -136,3 +136,9 @@ A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads 
 ## OCR line comparison
 
 `POST /api/books/{id}/line-review` accepts a selected OCR page and saved `updated_at`. It returns source crops, aligned passages and alternate readings. Only one unambiguous saved occurrence is editable. Applying selected corrections changes the browser draft. Saving still runs normal validation and invalidates prior downloads.
+
+## Library tools
+
+- `GET /api/library/usage` returns `{books:[{id,source,current,undo,total}],total}` measured in bytes on demand. Totals can change during conversion.
+- `POST /api/library/download` accepts `{ids,format}` with 1–200 IDs and `epub` or `kepub`. One ZIP contains current validated ready files. Duplicate IDs collapse. Busy or incomplete editions are omitted. An empty result returns 409.
+- `GET /api/books/{id}/backup` creates an unencrypted Iqra ZIP with the PDF, saved edition and available undo point. `POST /api/restore` takes one multipart `file` up to 512 MiB and returns a new book with status code 201 after regenerating exports. See [the backup format](docs/PORTABLE.md).

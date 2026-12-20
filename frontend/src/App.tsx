@@ -372,7 +372,7 @@ export default function App() {
       {loading ? <div className="loading-state"><LoaderCircle className="spin"/><p>Opening your library…</p></div> : !book ?
         <Bookshelf shelf={shelf} books={books} action={action} onShelf={setShelf}
           onChoose={() => fileRef.current?.click()} onUpload={selectFiles} queue={queue.panel} onOpen={openBook}
-          onSample={demo} onDelete={deleteBook}/> : activeBook && <div className="studio-page">
+          onSample={demo} onDelete={deleteBook} onRestored={acceptImport}/> : activeBook && <div className="studio-page">
         <button className="back-link" onClick={toLibrary}><ArrowLeft size={14}/>Back to your library</button>
         <Workflow stage={book.status === 'exporting' ? 3 : busyBook(book) ? 1 : 2}/>
         {busyBook(book) ? <ConversionCard book={book}/> : <>

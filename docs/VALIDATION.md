@@ -1,5 +1,7 @@
 # How Iqra was tested
 
+The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Earlier results below describe the fixtures and conditions used at the time. See [OCR line review](OCR_REVIEW.md) for the corrected skewed Jawi paragraph.
+
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
 ## Run the checks

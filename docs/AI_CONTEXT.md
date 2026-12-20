@@ -164,6 +164,16 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Multi-book import** — Keep multi-file selection and drop paths equivalent. Use the existing one-worker limit and independent uploads, each with the same size limit. Stage before publishing under the cancellation lock. Keep the source of accepted jobs, even on restart. Pause only unsent uploads. Keep queue dismissal separate from book deletion. A rejected upload stays in the browser session. See `test_batch.py` and `browser/batch.spec.cjs`.
 
+## Additional regression checks
+
+- [Older books](LONG_BOOKS.md) need bounded reconstruction, explicit approval on uncertain boundaries and retention of unrelated review decisions after a local retry. Never promote a partial scan to whole-book evidence. See `test_long_books.py`.
+- Keep [OCR line review](OCR_REVIEW.md) opt-in, exact and versioned. Compare source crops, preserve marks and names and only patch unambiguous text into a draft. Test the five languages and the full scan matrix. Matching OCR trials can both be wrong.
+- [Mixed tables](TABLES.md) require one verified grid, a caption, exact cell coverage and unambiguous columns. Preserve unclear sheets. Check the crop, reading order, links and caption in both files and at phone width.
+- **File preview** reads only current validated files, in a separate process, with the reader position intact. Keep fixed sheets on their own spine documents. See `test_screens.py`.
+- [Library tools](LIBRARY_TOOLS.md) must exclude incomplete exports. [Restoring](PORTABLE.md) an untrusted archive uses fresh IDs, validates only known members, rebuilds exports and publishes atomically. Never overwrite a project. Keep all temporary archives private. See `test_portable.py` and `test_collection.py`.
+
+See the [iteration log](ITERATIONS.md) for baseline measurements, verification and limitations.
+
 ## Experience and privacy
 
 - Keep instructions short, direct and friendly. Use **e-reader** in product copy and **EPUB** and **KEPUB** for formats. Preserve technical identifiers such as `koboSpan` and the `.kepub.epub` extension.
