@@ -1,17 +1,17 @@
-# Iqra roadmap · Iteration 7
+# Iqra roadmap · Iteration 8
 
-[Previous plan](ROADMAP-06.md) · [Results and decision log](ITERATIONS.md#iteration-6)
+[Previous plan](ROADMAP-07.md) · [Results and decision log](ITERATIONS.md#iteration-7)
 
-## 1. Find a passage without uploading it
+## 1. Recover upright native text
 
-Search across all draft chapters, including captions, lists, notes, indexes and printed contents. Keep the query in memory. Offer snippets with chapter and PDF page. Match case-insensitively, ignore optional Arabic vowel marks and tatweel in a search copy and keep distinct Jawi letters. Handle repeated results, long books and cancellation with bounded batches.
+A printed sheet can look upright because the PDF rotates its already rotated text. Six paragraphs came out backwards at a half turn. Quarter turns lost reflow. Recover displayed coordinates only with consistent horizontal prose and safe geometry. Never alter the source file or its crop. Keep normal pages, ordinary rotation metadata and the existing Arabic, Jawi and scan paths intact.
 
-## 2. Jump to the exact occurrence
+## 2. Protect ambiguous pages
 
-Move the reader to the selected text offset across styled runs, even with two chapters on one PDF page. Preserve the position through type changes and reload. In the editor, select the exact text for a manual correction. Keep edits and downloads unchanged on search or cancellation. Verify keyboard use, narrow layout, right-to-left results, notes, repeated text and draft-only edits.
+A link, mixed direction, table, annotation, form or artwork may use a different coordinate space. In automatic mode, preserve uncertain sheets with the appropriate notes. Respect manual overrides. Verify emphasis, word order, cropped pages, assets, links and both downloads. Compare a cropped half turn in the browser with the PDF.
 
 ## Next decision
 
-One new comparison found a page that looked upright in the PDF but read in reverse paragraph order. Reproduce the interaction between content orientation, crop boxes and PDF rotation settings.
+The same reading-order study identified two columns of unequal width that interleave silently. Inspect the boundaries between long prose, sidebars, headings and tables before extending column detection.
 
 Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.

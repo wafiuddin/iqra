@@ -10,7 +10,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) |
 | 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) |
 | 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) |
-| 7 | [Find a passage in the draft](ROADMAP.md) | [Results](#iteration-7) |
+| 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) |
+| 8 | [Upright text and rotated PDFs](ROADMAP.md) | [Results](#iteration-8) |
 
 ## Iteration 1
 
@@ -116,3 +117,7 @@ The expanded OCR run passed 163 tests, including 25 difficult pages, the indepen
 The new [draft search](FIND.md) returns 40 results per screen and includes Arabic and Jawi. Standalone tests on 1,500 synthetic blocks scanned 2.1 million Arabic characters in 38 ms and 3 million Latin characters in 19 ms locally. Timings exclude rendering and vary with hardware. A separate 320 px check exercised keyboard focus and cancellation.
 
 The integrated tests selected the first word of a styled phrase in a long paragraph, resized the reader, reopened it and followed a note. The first reload assertion measured the browser viewport before scrolling to the reader. The revised test brings the reader into view and checks the start of the phrase. At 360 px, search paged through 210 occurrences, selected marked Arabic after an emoji and found an unsaved edit without saving it. The book on disk stayed unchanged.
+
+All seven Chrome tests for Find, the reader, RTL notes and chapter navigation passed. Searching exposed why correct reading order matters even when every word survives. The next fixture has the right words in reverse paragraph order.
+
+## Iteration 8
