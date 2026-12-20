@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw
-from . import page_layout, quality, scan_text
+from . import page_layout, quality, scan_text, table_layout
 from .openings import join_split_subheads, repair_opening, repair_references
 from .scan_chapters import filter_page_bookmarks, scan_sections, restore_scan_heading
 from .scan_margins import mark_scan_margins
@@ -684,6 +684,37 @@ def _group_runs(lines, settings):
     return runs
 
 
+def _table_blocks(page, lines, body_size, settings, assets):
+    """Validate each text band separately before saving the intervening grid."""
+    table = table_layout.identify(page, lines, body_size)
+    if not table:
+        return None
+    page_no = page.number + 1
+    regions = []
+    columns = None
+    for band in (table.before, table.after):
+        layout = _column_layout(band, page.rect.width)
+        columns = columns or layout
+        if (not table_layout.clear_order(band, layout)
+                or _complex_reasons(page, band, layout, retained_artwork=[table.clip])):
+            return None
+        ordered = _ordered_lines(band, layout)
+        if quality.order(band, ordered) is not ordered:
+            return None
+        simple = _paragraphs(ordered, page_no, body_size, settings, layout)
+        formatted = refine_structured_blocks(simple, ordered, page.rect.width, body_size, settings, layout)
+        blocks, fallback = quality.check_prose(ordered, simple, formatted)
+        if fallback == "source":
+            return None
+        regions.append(blocks)
+
+    src = f"table-{page_no}.png"
+    _render(page, assets / src, 1800, table.clip)
+    figure = _image_block(src, page_no, table.alt, table.clip.y0)
+    figure.update(text=table.caption["text"], runs=table.caption["runs"])
+    return [*regions[0], figure, *regions[1]], columns
+
+
 def _photo_blocks(photos, page, number, assets, settings):
     result = []
     for i, (rect, angle, caption) in enumerate(photos, 1):
@@ -1013,12 +1044,13 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             if removed:
                 warn("headers_removed", "Repeated running headers, footers, or marginal page numbers were removed. Turn off cleanup if these contain content you want to keep.", page_no, "info")
             recognition_lines = lines
-            branding = title_page_mark(page, lines, _content_drawings(page), body_size,
+            drawings = _content_drawings(page) if not original else []
+            branding = title_page_mark(page, lines, drawings, body_size,
                                        recognized=info["ocr"], page_image=info["page_image"], layered=info["layered"]) if not original else None
             if branding:
                 lines = [line for line in lines if line not in branding["lines"]]
             if info["masked"] or (not original and settings.get("remove_headers", True)
-                                  and not lines and not info["images"] and not _content_drawings(page)):
+                                  and not lines and not info["images"] and not drawings):
                 omitted.add(page_no)
                 warn("blank_pages_omitted", "Blank pages and pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
                 previous_page_last = None
@@ -1037,7 +1069,14 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents
             )) if not original else None
             semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if not original and not semantic_contents else None
-            reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not original else []
+            table = None
+            if (drawings and mode == "auto" and settings.get("include_images", True)
+                    and not (original or info["ocr"] or info["ocr_failed"] or info["scan"] or info["layered"]
+                             or info["images"] or branding or semantic_contents or semantic_index or in_index)):
+                table = _table_blocks(page, lines, body_size, settings, assets)
+                if table:
+                    columns = table[1]
+            reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not (original or table) else []
             if (semantic_contents and semantic_contents.get("decorative_rules")
                     and "vector artwork or a ruled table" in reasons):
                 reasons.remove("vector artwork or a ruled table")
@@ -1082,6 +1121,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             elif semantic_index:
                 page_blocks = semantic_index
                 warn("index_reconstructed", "Index entries and subentries retain their source order and indentation. Printed page references remain references to the source edition.", page_no, "info")
+            elif table:
+                page_blocks = table[0]
+                total_images += 1
+                warn("table_preserved", "The table stays as an image. Its caption and surrounding paragraphs can resize.", page_no, "info")
             elif preserve:
                 src = f"page-{page_no}.jpg"
                 content_clip = None
