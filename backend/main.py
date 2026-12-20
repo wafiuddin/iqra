@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import fcntl
 import os
@@ -21,9 +22,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from backend import batch, collection, covers, editions, line_review, page_retry, portable, screens
+from backend import batch, change_preview, collection, covers, editions, line_review, page_retry, portable, screens
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
@@ -692,6 +694,27 @@ def retry_action(book_id, operation, *args):
 @app.post("/api/books/{book_id}/line-review")
 def review_lines(book_id: str, request: line_review.LineReviewRequest):
     return retry_action(book_id, line_review.review, request)
+
+
+@app.post("/api/books/{book_id}/preview-changes")
+async def preview_changes(book_id: str, request: change_preview.Preview):
+    result = await run_in_threadpool(retry_action, book_id, change_preview.preview, request)
+    if result["token"]:
+        # Also discard abandoned comparisons if the tab never receives the reply.
+        asyncio.get_running_loop().call_later(change_preview.LIFETIME, pool.submit, change_preview.expire,
+                                              book_dir(book_id), result["token"])
+    return result
+
+
+@app.post("/api/books/{book_id}/preview-changes/{token}")
+def apply_changes(book_id: str, token: str, request: change_preview.Choices):
+    return retry_action(book_id, change_preview.finish, token, request)
+
+
+@app.delete("/api/books/{book_id}/preview-changes/{token}", status_code=204)
+def cancel_changes(book_id: str, token: str):
+    retry_action(book_id, change_preview.finish, token)
+    return Response(status_code=204)
 
 
 @app.post("/api/books/{book_id}/page-retry")

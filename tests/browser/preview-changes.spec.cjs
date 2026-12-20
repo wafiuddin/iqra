@@ -1,0 +1,145 @@
+const {test,expect} = require('../../frontend/node_modules/@playwright/test');
+const {execFileSync} = require('node:child_process');
+const root = require('node:path').resolve(__dirname,'../..');
+
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const settings=page=>page.getByRole('tab',{name:'Conversion',exact:true}).click();
+const open=page=>button(page,'Preview changes').click();
+
+test('check only the selected changes on a narrow screen and preserve the other 99 reviews',async({page},info)=>{
+  const pages=Array.from({length:100},(_,i)=>i+1);
+  const original={id:'original',filename:'journal.pdf',updated_at:'initial',status:'ready',
+    metadata:{title:'The log',language:'en',author:'Iqra'},stats:{pages:100,total_pages:100,words:200,chapters:100},
+    chapters:pages.map(n=>({id:'c'+n,title:'Day '+n,source_page:n,blocks:[{
+      id:'b'+n,type:'paragraph',text:'Saved text '+n+'.',source_page:n}]})),
+    warnings:[{code:'columns',message:'Check both columns.',pages,severity:'warning'}],
+    validation:{status:'passed',messages:[]},exports:{},settings:{start_page:1,cover_page:null,ocr:'off',mode:'auto'}};
+  const rep=n=>[{id:'new'+n,type:'paragraph',text:'Reflowed text '+n+'.',source_page:n}];
+  const groups=[49,50].map(n=>({chapter:n-1,pages:[n],saved:original.chapters[n-1].blocks,replacement:rep(n),
+    images:{},warnings:[],uncertain_pages:n===50?[49]:[]}));
+  let book=original, discarded=0;
+  const writes=[];
+  await page.route('**/api/**',async route=>{
+    const req=route.request(), {pathname}=new URL(req.url());
+    if(pathname.includes('/assets/'))return route.fulfill({contentType:'image/svg+xml',
+      body:'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360"><text x="14" y="48">Journal</text></svg>'});
+    if(req.method()==='GET')return route.fulfill({json:pathname.endsWith('/original')?book:pathname==='/api/books'?[book]:{}});
+    if(req.method()==='DELETE'){ discarded++;return route.fulfill({status:204}); }
+    if(pathname.endsWith('/preview-changes'))return route.fulfill({json:{updated_at:book.updated_at,token:'ready',unchanged:[51],skipped:[],groups}});
+    if(pathname.endsWith('/ready')){
+      writes.push(req.postDataJSON());
+      book=structuredClone(original);
+      book.chapters[49].blocks=rep(50);
+      book.updated_at='changed';
+      book.extraction_revision='accepted';
+      book.previous_edition={extraction_revision:'legacy',title:'The log',pages:100,chapters:100};
+    }else if(pathname.endsWith('/undo-rebuild'))book=original;
+    else return route.abort();
+    return route.fulfill({json:book});
+  });
+  await page.setViewportSize({width:360,height:790});
+  const anchor={chapterId:'c50',blockId:'b50',offset:0};
+  await page.addInitScript(({anchor,pages})=>{
+    localStorage.setItem('iqra-review-original-legacy',JSON.stringify(pages));
+    localStorage.setItem('iqra-reading-original',JSON.stringify(anchor));
+  },{anchor,pages});
+  await page.goto('/#original');
+  await settings(page);
+  const preview=async()=>{
+    await open(page);
+    const dialog=page.getByRole('dialog');
+    await expect(dialog.getByLabel('From page')).toHaveValue('50');
+    await dialog.getByLabel('From page').fill('40');
+    await expect(button(page,'Compare pages')).toBeDisabled();
+    await dialog.getByLabel('From page').fill('49');
+    await dialog.getByLabel('Through page').fill('51');
+    await button(page,'Compare pages').click();
+    await expect(dialog).toContainText('Saved text 49.');
+    await expect(dialog).toContainText('Reflowed text 50.');
+    await expect(dialog).toContainText('Unchanged pages · 51');
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(button(page,'Apply selected changes')).toBeDisabled();
+    return dialog;
+  };
+  await preview();
+  await page.keyboard.press('Escape');
+  await expect.poll(()=>discarded).toBe(1);
+  expect(writes).toEqual([]);
+  const d=await preview();
+  await d.getByLabel('Replace saved content on page 50').check();
+  await expect(button(page,'Apply selected changes')).toBeDisabled();
+  await d.getByLabel('I checked the paragraph and note boundaries.').check();
+  await page.screenshot({path:info.outputPath('phone-preview.png')});
+  await button(page,'Apply selected changes').click();
+  await expect(page.locator('.ereader-content')).toContainText('Reflowed text 50.');
+  expect(writes).toEqual([{selected:[50],confirm_boundaries:true}]);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('iqra-review-original-accepted')))).toEqual(pages.filter(n=>n!==50));
+  page.once('dialog',dia=>dia.accept());
+  await button(page,'Undo rebuild').click();
+  await expect(page.locator('.ereader-content')).toContainText('Saved text 50.');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('iqra-reading-original')))).toEqual(anchor);
+  await page.getByRole('tab',{name:'Edit chapters'}).click();
+  await page.locator('[data-edit-id="b50"]').fill('My unsaved change.');
+  await settings(page);
+  await expect(button(page,'Preview changes')).toBeDisabled();
+  await page.getByRole('tab',{name:'Edit chapters'}).click();
+  await expect(page.locator('[data-edit-id="b50"]')).toHaveValue('My unsaved change.');
+});
+
+test('fresh comparison of a real PDF can reject a stale proposal and apply only the chosen page',async({page,request},info)=>{
+  const buffer=execFileSync(root+'/.venv/bin/python',['-c',`
+import pymupdf,sys
+with pymupdf.open() as pdf:
+    for n in range(1,6):
+        page=pdf.new_page()
+        page.insert_text((50,170),f"Entry {n} describes the boats anchored along the shore.")
+        page.insert_text((50,280),f"A small lamp marked the jetty on day {n}.")
+    sys.stdout.buffer.write(pdf.tobytes())
+`],{cwd:root});
+  const response=await request.post('/api/books',{multipart:{file:{name:'journal.pdf',mimeType:'application/pdf',buffer},
+    settings:JSON.stringify({cover_page:null})}});
+  expect(response.status()).toBe(202);
+  const endpoint='/api/books/'+(await response.json()).id;
+  const read=async()=>(await request.get(endpoint)).json();
+  try{
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const book=await read();
+    const blocks=book.chapters.flatMap(c=>c.blocks);
+    blocks.find(b=>b.source_page===2).text='A deliberate change.';
+    blocks.find(b=>b.source_page===3).text='Bad third page.';
+    const edit=async()=>{ expect((await request.put(endpoint,{data:{chapters:book.chapters}})).ok()).toBe(true); };
+    await edit();
+    const prepare=async()=>{
+      await page.goto('/#'+book.id);
+      await settings(page);
+      await open(page);
+      const dialog=page.getByRole('dialog');
+      await dialog.getByLabel('From page').fill('2');
+      await dialog.getByLabel('Through page').fill('4');
+      await button(page,'Compare pages').click();
+      await expect(dialog).toContainText('Bad third page.',{timeout:30000});
+      await dialog.getByLabel('Replace saved content on page 3').check();
+      return dialog;
+    };
+    const dialog=await prepare();
+    blocks.find(b=>b.source_page===4).text='A later edit.';
+    await edit();
+    await button(page,'Apply selected changes').click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(button(page,'Apply selected changes')).toBeDisabled();
+    await button(page,'Cancel').click();
+    await page.reload();
+    await prepare();
+    await page.screenshot({path:info.outputPath('desktop-preview.png')});
+    await button(page,'Apply selected changes').click();
+    await expect(button(page,'Undo rebuild')).toBeVisible({timeout:60000});
+    const updated=await read();
+    const words=updated.chapters.flatMap(c=>c.blocks).map(b=>b.text);
+    expect(words).toContain('A deliberate change.');
+    expect(words).toContain('A later edit.');
+    expect(words).toContain('Entry 3 describes the boats anchored along the shore.');
+    expect(words).not.toContain('Bad third page.');
+    expect(updated.validation.content.epub).toEqual(updated.validation.content.kepub);
+    expect(await (await request.get(endpoint+'/source')).body()).toEqual(buffer);
+  }finally{ await request.delete(endpoint); }
+});

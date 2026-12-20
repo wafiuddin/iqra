@@ -25,6 +25,17 @@ def blocks(book):
     return [b for chapter in book["chapters"] for b in chapter["blocks"]]
 
 
+def linked_ranges(all_blocks):
+    """Include continuations and the full distance between a note and its reference."""
+    by_id = {b["id"]: b["source_page"] for b in all_blocks}
+    for b in all_blocks:
+        start = b["source_page"]
+        ends = [start, b.get("source_end_page", start)]
+        ends.extend(by_id[r["note_id"]] for r in b.get("runs", []) if r.get("note_id") in by_id)
+        if min(ends) != max(ends):
+            yield min(ends), max(ends)
+
+
 def affected(book, page, reconstructed=None):
     """Close the selection over joined paragraphs and paired note references."""
     lo = book["settings"]["start_page"]
@@ -34,14 +45,7 @@ def affected(book, page, reconstructed=None):
     all_blocks = blocks(book)
     if reconstructed is None and not book.get("source_spans") and lo != hi and any(b["type"] != "image" for b in all_blocks):
         raise ValueError("Check the PDF boundaries in this older edition before trying again.")
-    by_id = {b["id"]: b["source_page"] for b in all_blocks}
-    spans = list(reconstructed or [])
-    for b in all_blocks:
-        start = b["source_page"]
-        ends = [start, b.get("source_end_page", start)]
-        ends.extend(by_id[r["note_id"]] for r in b.get("runs", []) if r.get("note_id") in by_id)
-        if min(ends) != max(ends):
-            spans.append((min(ends), max(ends)))
+    spans = [*(reconstructed or []), *linked_ranges(all_blocks)]
     first = last = page
     while True:
         before = first, last
@@ -207,6 +211,26 @@ def _merge(book, proposal):
     return book
 
 
+def publish_replacements(book, stage, proposals):
+    """Merge the selected groups into one validated edition with a single undo."""
+    candidate = read_book(book["id"])
+    pages = set()
+    for proposal in proposals:
+        candidate = _merge(candidate, proposal)
+        pages.update(proposal["pages"])
+    outside = {b.get("src") for b in blocks(book) if b["source_page"] not in pages}
+    assets = stage / "assets"
+    # No live file is opened for writing, including the current custom cover.
+    for src in (book_dir(book["id"]) / "assets").iterdir():
+        if (assets / src.name).exists():
+            if src.name in outside:
+                raise ValueError("Another page shares this image. Keep the current version.")
+        elif src.is_file():
+            shutil.copy2(src, assets / src.name)
+    worker.prepare_exports(candidate, stage, "both" if tool_path("kepubify") else "epub")
+    return editions.publish(book, candidate, stage)
+
+
 def finish(book, token, apply, confirm_boundaries=False):
     if not re.fullmatch("[0-9a-f]{32}", token):
         raise ValueError("Preview the page again.")
@@ -223,18 +247,7 @@ def finish(book, token, apply, confirm_boundaries=False):
             raise ValueError("This book has changed. Reopen it and preview the page again.")
         if proposal.get("uncertain_pages") and not confirm_boundaries:
             raise ValueError("Compare the saved paragraphs with the PDF and confirm the page boundaries first.")
-        candidate = _merge(read_book(book["id"]), proposal)
-        outside = {b.get("src") for b in blocks(book) if b["source_page"] not in proposal["pages"]}
-        assets = stage / "assets"
-        # No live file is opened for writing, including the current custom cover.
-        for src in (directory / "assets").iterdir():
-            if (assets / src.name).exists():
-                if src.name in outside:
-                    raise ValueError("Another page shares this image. Keep the current version.")
-            elif src.is_file():
-                shutil.copy2(src, assets / src.name)
-        worker.prepare_exports(candidate, stage, "both" if tool_path("kepubify") else "epub")
-        return editions.publish(book, candidate, stage)
+        return publish_replacements(book, stage, [proposal])
     finally:
         shutil.rmtree(stage, ignore_errors=True)
 

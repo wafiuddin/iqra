@@ -280,3 +280,7 @@ Word counts can pass on interleaved newspaper articles. Keep the centered layout
 ## Newspaper section headings
 
 Reflow [separate pairs of columns](COLUMNS.md) only with clear space above and below a wide heading and independent gutters on both sides. Account for text and emphasis in both regions. Unresolved crossings and sidebars stay as sheets. Check `test_column_sections.py`, `test_uneven_columns.py`, `test_column_guards.py` and `browser/column-sections.spec.cjs`.
+
+## Comparing a range of pages
+
+[Preview changes](PREVIEW_CHANGES.md) must use saved settings on a temporary copy. Compare ordered blocks, styles, image bytes and note links, and close the affected range over both old and new joins. Keep changes unchecked and reject stale tokens. Validate both downloads before publishing. Test expiry, cancellation, an interrupted apply, the 100-page edit and undo, 99 retained reviews and a changed draft with `test_preview_changes.py` and `browser/preview-changes.spec.cjs`.

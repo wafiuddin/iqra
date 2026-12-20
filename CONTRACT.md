@@ -148,3 +148,7 @@ In OCR line review, `retry` may contain a corroborated Arabic reading from up to
 ## Verified content
 
 New export reports can include `validation.content` keyed by checked format. Each result contains integer `blocks` and `images` counts as defined in [the content check](docs/EXPORT_CHECKS.md). Older results have no such guarantee. An absent or stale download cannot inherit a match. On failed direct KEPUB conversion the already checked EPUB can stay available. The overall report is failed.
+
+## Preview saved page ranges
+
+[Preview changes](docs/PREVIEW_CHANGES.md#api) uses a saved revision, one to eight consecutive pages and a single-use comparison token. The response contains changed groups, unchanged pages and explained skips. Only explicitly selected groups are published after checks. A failed or expired token requires a fresh comparison. This operation keeps one undo point.

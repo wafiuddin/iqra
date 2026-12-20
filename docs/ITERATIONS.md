@@ -172,3 +172,7 @@ The [newspaper comparison](COLUMNS.md) exposed 14 failures in 30 cases. A separa
 ### Additional readings for uncertain lines
 
 Arabic line review recovered 21 of 30 previously missed final hamzas and 20 of 26 new misses. No new false suggestions appeared on the 137 correct agreements. Fifteen errors remained. Indonesian trials identified two misleading lowercase substitutions which Iqra now withholds. The [OCR report](OCR_REVIEW.md) separates fonts, comparison times and errors. All 89 focused tests passed. Automatic import retained 125 of 125 paragraph boundaries and still had 16 character errors in 6,135 characters.
+
+### Compare before replacing saved work
+
+[Preview changes](PREVIEW_CHANGES.md) compares up to eight selected pages. Browser tests covered an unsaved draft, cancelling a comparison and rejecting a stale preview after an edit in a second session. Selecting page 50 retained 99 unrelated review decisions on a 360-pixel screen. Undo restored the anchor. The 100-page backend trial kept its custom cover and a linked note. The 23 backend checks included timeout and rollback. Preview took 0.52–0.74 seconds and apply took 4.15–4.29 seconds in two measured trials. The first sampled peaks were 280,133 and 1,460,322 bytes of temporary files respectively. Selected groups replace whole pages, including their edits.

@@ -1,0 +1,13 @@
+.preview-launch { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 16px 0; }
+.preview-launch > span { font-size: 13px; color: var(--muted); flex: 1 1 190px; line-height: 1.5; }
+.change-panel { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+.change-panel p { margin: 0; }
+.change-range { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.change-range input { min-width: 0; width: 100%; }
+.change-group { border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding-top: 14px; }
+.change-group > h3 { margin: 0; font-size: 16px; }
+.change-panel label:has(input[type=checkbox]) { display: flex; gap: 8px; align-items: baseline; color: var(--primary); font-weight: 600; cursor: pointer; }
+.change-panel input[type=checkbox] { accent-color: var(--primary); width: 17px; height: 17px; flex: none; }
+.change-panel small { color: var(--primary); font: 600 12px/1.5 system-ui,sans-serif; }
+.change-panel .retry-excerpt p + p { margin-top: 8px; }
+.change-panel .retry-excerpt > div + div { margin-top: 8px; }

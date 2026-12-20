@@ -92,6 +92,8 @@ Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you o
 
 The default **Intelligent balance** setting checks every new import. Iqra compares paragraphs with the lines it extracted. If formatting drops or repeats text, it tries simpler paragraphs and then individual lines. If a page is still missing, Iqra restores its image. Blank pages and removed print marks are listed in **Conversion notes**.
 
+On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Choose only the groups you want to replace. Each selected group replaces all edits on those pages.
+
 For an older book, choose **Conversion → Rebuild book** to run the latest checks. Rebuilding replaces chapter and text edits and keeps one undo. Your PDF, saved book details and custom cover stay intact.
 
 Use **Start review** to compare the highest-priority page with the PDF. Each page appears once with all its notes. **Next issue** skips a page without marking it. **Mark reviewed** saves your progress in this browser. Use **Undo review** to go back or **Resume review** to return to the first unresolved page. Open **Conversion notes** to check routine OCR reminders and layout decisions. You can download a valid edition at any time.
@@ -104,7 +106,7 @@ In **Compare PDF**, select a page and choose **Retry page**. Compare saved text,
 
 On weak image-only scans Iqra can try rotation, slight straightening and stronger contrast on temporary copies. Check names, digits and Arabic or Jawi marks in **Compare PDF**. The source stays unchanged.
 
-Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) on a recognized scan. Review names and numbers against the PDF, even if both readings agree. With clear [ruled tables](docs/TABLES.md), Iqra keeps the grid together while nearby text resizes.
+Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) on a recognized scan. Use **Find other uses** to check a repeated word. Review names and numbers against the PDF, even if both readings agree. With clear [ruled tables](docs/TABLES.md), Iqra keeps the grid together while nearby text resizes.
 
 [**File preview**](docs/FILE_PREVIEW.md) shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. Closing it returns to your reading position.
 
@@ -194,7 +196,7 @@ When a superscript number uniquely matches a small-print footnote on the page, I
 
 Iqra turns clearly labelled sideways photo plates upright and pairs them with editable captions. It can also recover dated entries, chronology labels and hanging bibliography entries. Image descriptions start with a generic page label that you can edit.
 
-For [rotated text](docs/ROTATION.md), Iqra uses the order you see in the PDF when it can verify the direction of every line. For [unequal newspaper columns](docs/COLUMNS.md), it looks for the space between the articles and reads down each side. Automatic mode keeps the whole sheet when a heading breaks across both columns and the order is unclear.
+For [rotated text](docs/ROTATION.md), Iqra uses the order you see in the PDF when it can verify the direction of every line. For [unequal newspaper columns](docs/COLUMNS.md), it looks for the space between the articles and reads down each side. A wide heading can divide the page into two sections with different margins. Automatic mode keeps the whole sheet if the order is unclear.
 
 PDFs describe where marks appear on a page. Iqra infers headers, paragraph boundaries, columns, line-end hyphens and chapter headings from that layout. Tables, equations, unpaired footnotes, web links, complex illustrations and scans may need manual review or layout preservation.
 
