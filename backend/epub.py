@@ -23,6 +23,7 @@ from backend import spreads
 XHTML = "http://www.w3.org/1999/xhtml"
 EPUB = "http://www.idpf.org/2007/ops"
 OPF = "http://www.idpf.org/2007/opf"
+ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u0870-\u08ff\ufb50-\ufdff\ufe70-\ufefc]")
 
 
 def is_rtl_language(language):
@@ -100,15 +101,15 @@ def inline(block, note_ids=()):
     return xml_text(block.get("text", ""))
 
 
-def book_css(settings, language="en"):
+def book_css(settings, language="en", *, mixed=False):
     rtl = is_rtl_language(language)
     spacing = settings.get("paragraph_spacing", "indented")
     indent, margin = ("1.3em", "0") if spacing == "indented" else ("0", "0.65em")
     family = "sans-serif" if settings.get("font_family") == "sans-serif" else "serif"
     alignment = "left" if settings.get("alignment") == "left" else "justify"
-    if rtl and alignment == "left":
+    if (rtl or mixed) and alignment == "left":
         alignment = "start"
-    heading_alignment = "start" if rtl else "left"
+    heading_alignment = "start" if rtl or mixed else "left"
     start_side = "right" if rtl else "left"
     reset_padding = "padding-left: 0; " if rtl else ""
     height = max(1.1, min(2.2, float(settings.get("line_height", 1.55))))
@@ -119,7 +120,12 @@ p[dir="rtl"] { text-align: start; }
 @supports (text-align-last: right) {
   p[dir="rtl"] { text-align: justify; text-align-last: right; }
 }
-""" if rtl and alignment == "justify" else ""
+""" if (rtl or mixed) and alignment == "justify" else ""
+    if mixed:
+        rtl_alignment += """
+.index-entry[dir="rtl"] { padding-left: 0; padding-right: 1em; }
+ul li[dir="rtl"] { margin-right: 1.4em; }
+"""
     return f"""@charset "UTF-8";
 html {{ margin: 0; padding: 0; }}
 body {{ margin: 0 3%; padding: 0; font-family: {family}; line-height: {height}; }}
@@ -193,6 +199,13 @@ def needs_heading(blocks, title):
     return not has_opening_heading and not image_only
 
 
+def _reading_text(chapters):
+    for chapter in chapters:
+        yield chapter["title"]
+        for block in chapter["blocks"]:
+            yield block.get("text", "")
+
+
 def build_epub(book, directory: Path, output: Path):
     metadata = book["metadata"]
     language = metadata.get("language", "en")
@@ -202,11 +215,11 @@ def build_epub(book, directory: Path, output: Path):
     if page_direction == "auto":
         page_direction = book.get("page_progression") or ("rtl" if rtl else "ltr")
     progression = f' page-progression-direction="{page_direction}"' if page_direction == "rtl" or rtl else ''
-    start_side = "right" if rtl else "left"
-    # Only RTL publications gain explicit block-level directions. Latin editions
-    # retain their existing markup; an English paragraph within Jawi reads LTR.
-    def text_dir(text):
-        return f' dir="{text_direction(text)}"' if rtl else ''
+    # A quoted paragraph may run opposite to the binding. Leave ordinary
+    # Latin markup alone and inherit the enclosing direction for bare numbers.
+    def text_dir(text, parent_rtl=rtl):
+        base = text_direction(text, "rtl" if parent_rtl else "ltr")
+        return f' dir="{base}"' if parent_rtl or base == "rtl" else ''
 
     chapters = book.get("chapters", [])
     if not chapters or not any(ch.get("blocks") for ch in chapters):
@@ -216,10 +229,10 @@ def build_epub(book, directory: Path, output: Path):
     layout = ('<meta property="rendition:layout">pre-paginated</meta>'
               '<meta property="rendition:spread">none</meta>' if fixed else
               '<meta property="rendition:layout">reflowable</meta>')
-    files = {"EPUB/styles.css": PAGE_CSS if fixed else book_css(book["settings"], language)}
+    mixed = not fixed and not rtl and any(text_direction(s, "ltr") == "rtl" for s in _reading_text(chapters))
+    files = {"EPUB/styles.css": PAGE_CSS if fixed else book_css(book["settings"], language, mixed=mixed)}
     manifest = [('css', 'styles.css', 'text/css', '')]
-    if rtl and not fixed and any(re.search(r"[\u0600-\u06ff\u0750-\u077f]", block.get("text", ""))
-                                 for chapter in chapters for block in chapter["blocks"]):
+    if not fixed and (rtl or mixed) and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
         public = Path(__file__).resolve().parents[1] / "frontend/public"
         font = "fonts/NotoNaskhArabic-Regular.otf"
         files["EPUB/" + font] = public / font
@@ -333,6 +346,14 @@ def build_epub(book, directory: Path, output: Path):
             kind = block["type"]
             page = block["source_page"]
             block_direction = text_dir(block.get("text", ""))
+            if kind in ("toc-entry", "index-entry"):
+                # Preserve the right-hand hierarchy in RTL books even for
+                # Latin titles. LTR books can also contain full RTL rows.
+                row_direction = "" if rtl else block_direction
+                row_rtl = rtl or bool(row_direction)
+                level = max(1, min(6, block.get("level") or 1))
+                side = "right" if row_rtl else "left"
+                row_style = f'{row_direction} style="margin-{side}: {level - 1}em"'
             # A hidden anchor has no layout position. Attach the empty semantic
             # marker to the first line of the actual target, including inside li.
             list_tag = "ul" if kind == "list-item" else "ol" if kind == "toc-entry" else None
@@ -376,18 +397,16 @@ def build_epub(book, directory: Path, output: Path):
             elif kind == "list-item":
                 body.append(f"<li{block_direction}>{page_mark}{inline(block, note_ids)}</li>")
             elif kind == "toc-entry":
-                level = max(1, min(6, block.get("level") or 1))
-                label = (f'<span class="toc-page"{text_dir(block["page_label"])}>&#160;&#160;{xml_text(block["page_label"])}</span>'
+                label = (f'<span class="toc-page"{text_dir(block["page_label"], row_rtl)}>&#160;&#160;{xml_text(block["page_label"])}</span>'
                          if block.get("page_label") else "")
                 row = f'<span class="toc-title"{block_direction}>{inline(block)}</span>{label}'
                 target = pages.get(block.get("target_page"))
                 row = (f'<a class="toc-row" href="{target}">{row}</a>' if target
                        else f'<span class="toc-row">{row}</span>')
-                body.append(f'<li class="toc-entry" style="margin-{start_side}: {(level - 1)}em">{page_mark}{row}</li>')
+                body.append(f'<li class="toc-entry"{row_style}>{page_mark}{row}</li>')
             elif kind == "index-entry":
-                level = max(1, min(6, block.get("level") or 1))
                 content = f'<span{block_direction}>{inline(block)}</span>' if rtl else inline(block)
-                body.append(f'<p class="index-entry" style="margin-{start_side}: {(level - 1)}em">{page_mark}{content}</p>')
+                body.append(f'<p class="index-entry"{row_style}>{page_mark}{content}</p>')
             else:
                 body.append(f"<p{block_direction}>{page_mark}{inline(block, note_ids)}</p>")
         if in_list:

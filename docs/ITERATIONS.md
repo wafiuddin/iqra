@@ -219,3 +219,9 @@ Moving one marker to a note shifted the destination from screen 2 to 9 in EPUB a
 Ten of twelve initial cases failed. All 13 [three-column checks](COLUMNS.md#three-parallel-articles) now pass, including a simulated duplicated row replacing a missing one. Four clear layouts kept their 27 paragraphs in order with emphasis. Uncertain cases preserved the sheet. Nine integrated browser checks passed. The 18 sample exports retained all 640 screens and 320 source link positions.
 
 The next independent mixed-language fixture retained the right words but misplaced closing punctuation on the opposite side of an Arabic sentence. Another clean page combining six Latin and Arabic-script paragraphs lost all editable text in automatic mode.
+
+## Iteration 13
+
+### Bilingual downloads
+
+The final [glyph checks](MIXED_SCRIPTS.md) put the opening parenthesis, closing parenthesis and period at x positions 346, 325 and 322 in both downloads. Before the fix they appeared at 76, 174 and 179. The English line stayed in place. All six English, Malay and Indonesian exports passed EPUBCheck without warnings. The broader set passed 115 tests and the final focused check passed 53.

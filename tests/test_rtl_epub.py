@@ -183,14 +183,55 @@ def test_default_alignment_keeps_short_rtl_paragraphs_right_and_latin_left(tmp_p
 @pytest.mark.parametrize('language', ['en', 'ms', 'ms-Latn', 'ar-Latn'])
 def test_latin_output_keeps_existing_direction_and_styles(tmp_path, language):
     book = synthetic_book(tmp_path, language)
+    book['metadata'].update(title='Stories by the sea', description='A short story.')
+    book['chapters'] = [
+        {'id': 'contents', 'title': 'Contents', 'source_page': 1, 'blocks': [
+            {'id': 'contents-title', 'type': 'heading', 'level': 1, 'text': 'Contents', 'source_page': 1},
+            {'id': 'entry', 'type': 'toc-entry', 'text': 'Chapter One', 'source_page': 1,
+             'target_page': 2, 'page_label': 'xii', 'level': 2},
+        ]},
+        {'id': 'body', 'title': 'Chapter One', 'source_page': 2, 'blocks': [
+            {'id': 'p', 'type': 'paragraph', 'text': LATIN, 'source_page': 2},
+        ]},
+    ]
     output = build_epub(book, tmp_path, tmp_path / 'latin.epub')
     documents, package, css = contents(output)
     assert package.get('dir') is None
     assert package.find(O + 'spine').get('page-progression-direction') is None
     assert not any(element.get('dir') for root in documents.values() for element in root.iter())
+    assert package.find('.//{*}item[@media-type="font/otf"]') is None
     assert css == book_css(book['settings'])
     assert 'h1, h2, h3, h4, h5, h6 { text-align: left;' in css
     assert documents['EPUB/chapter-1.xhtml'].find('.//' + X + 'li[@class="toc-entry"]').get('style') == 'margin-left: 1em'
+    assert_links_resolve(documents)
+
+
+@pytest.mark.parametrize('language', ['en', 'ms', 'ms-Latn', 'ar-Latn'])
+def test_rtl_passages_in_ltr_book_preserve_semantics_and_turns(tmp_path, language):
+    book = synthetic_book(tmp_path, language)
+    output = build_epub(book, tmp_path, tmp_path / 'mixed.epub')
+    documents, package, css = contents(output)
+    assert package.get('dir') is None
+    assert package.find(O + 'spine').get('page-progression-direction') is None
+    assert all(root.get('dir') is None and root.get('lang') == language for root in documents.values())
+    assert package.find('.//' + D + 'title').get('dir') == 'rtl'
+    assert package.find('.//' + D + 'description').get('dir') == 'rtl'
+    assert package.find('.//' + D + 'creator').get('dir') is None
+    assert package.find('.//{*}item[@media-type="font/otf"]').get('href') in css
+    body = documents['EPUB/chapter-2.xhtml']
+    paragraphs = {text(p): p for p in body.iter(X + 'p')}
+    for original in (JAWI, ARABIC, REFERENCE, NOTE):
+        assert paragraphs[original].get('dir') == 'rtl'
+    assert paragraphs[LATIN].get('dir') is None
+    for tag in ('h1', 'li', 'figcaption'):
+        assert body.find('.//' + X + tag).get('dir') == 'rtl'
+    rows = documents['EPUB/chapter-1.xhtml'].findall('.//' + X + 'li[@class="toc-entry"]')
+    assert rows[0].get('dir') == 'rtl' and rows[0].get('style') == 'margin-right: 1em'
+    assert rows[0].find('.//' + X + 'span[@class="toc-page"]').get('dir') == 'ltr'
+    assert rows[1].get('dir') is None and rows[1].get('style') == 'margin-left: 0em'
+    entry = documents['EPUB/chapter-3.xhtml'].find('.//' + X + 'p[@class="index-entry"]')
+    assert entry.get('dir') == 'rtl' and entry.get('style') == 'margin-right: 1em'
+    assert_links_resolve(documents)
 
 
 @pytest.mark.parametrize('language,cover', [('ms-Arab', True), ('ar', False)])
