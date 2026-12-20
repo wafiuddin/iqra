@@ -41,20 +41,35 @@ class Choices(StrictModel):
     confirm_boundaries: StrictBool = False
 
 
-def _same(saved, fresh, original, proposed):
+def _same(before, after, original, proposed):
     """Generated IDs are incidental. Text order, styling, references and pixels matter."""
-    if len(saved) != len(fresh):
+    if before["type"] != "footnote":
+        before, after = dict(before, id=""), dict(after, id="")
+    if before != after:
         return False
-    for before, after in zip(saved, fresh):
-        if before["type"] != "footnote":
-            before, after = dict(before, id=""), dict(after, id="")
-        if before != after:
-            return False
-        if after.get("src"):
-            src = after["src"]
-            if not filecmp.cmp(original / src, proposed / src, shallow=False):
-                return False
-    return True
+    src = after.get("src")
+    return not src or filecmp.cmp(original / src, proposed / src, shallow=False)
+
+
+def _changes(saved, fresh, original, proposed):
+    """Locate review positions within one group without guessing paragraph matches."""
+    def same(index):
+        return _same(saved[index], fresh[index], original, proposed)
+
+    if len(saved) == len(fresh):
+        indices = [i for i in range(len(saved)) if not same(i)]
+        return {"saved": indices, "replacement": indices.copy()}
+
+    # A split or join shifts the rest of the group. Only trim unchanged ends,
+    # stopping before either side of a repeated passage could be used twice.
+    limit = min(len(saved), len(fresh))
+    start = tail = 0
+    while start < limit and same(start):
+        start += 1
+    while start + tail < limit and same(-1 - tail):
+        tail += 1
+    return {"saved": list(range(start, len(saved) - tail)),
+            "replacement": list(range(start, len(fresh) - tail))}
 
 
 def _proposal(book, pages, chapter, old, fresh, warnings, uncertain, source, proposed):
@@ -66,12 +81,13 @@ def _proposal(book, pages, chapter, old, fresh, warnings, uncertain, source, pro
     notices = [dict(w, pages=sorted(set(w["pages"]).intersection(pages))) for w in warnings
                if set(w["pages"]).intersection(pages)]
     page_retry._preserve_links(book, pages, replacement, notices)
-    if _same(saved, replacement, source, proposed):
+    changes = _changes(saved, replacement, source, proposed)
+    if not any(changes.values()):
         return None
     for b in replacement:
         if b["type"] != "footnote":
             b["id"] = "change-" + uuid.uuid4().hex
-    return dict(pages=pages, chapter=chapter, saved=saved, replacement=replacement, warnings=notices,
+    return dict(pages=pages, chapter=chapter, saved=saved, replacement=replacement, changes=changes, warnings=notices,
                 reconstructed=not book.get("source_spans"),
                 uncertain_pages=sorted(n for n in uncertain if pages[0] - 1 <= n <= pages[-1] + 1))
 
@@ -137,7 +153,7 @@ def preview(book, request):
             pending.mkdir()
             proposals = []
             for group in groups:
-                proposals.append({key: value for key, value in group.items() if key != "saved"})
+                proposals.append({key: value for key, value in group.items() if key not in {"saved", "changes"}})
                 group["images"] = {}
                 for src in {b["src"] for b in group["replacement"] if b.get("src")}:
                     (scratch / "assets" / src).rename(pending / src)

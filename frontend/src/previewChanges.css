@@ -11,3 +11,11 @@
 .change-panel small { color: var(--primary); font: 600 12px/1.5 system-ui,sans-serif; }
 .change-panel .retry-excerpt p + p { margin-top: 8px; }
 .change-panel .retry-excerpt > div + div { margin-top: 8px; }
+
+.change-panel .change-mark {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent-tint);
+}
+.change-panel .change-mark > small { display: block; color: var(--accent); margin-bottom: 4px; }

@@ -151,4 +151,4 @@ New export reports can include `validation.content` keyed by checked format. Eac
 
 ## Preview saved page ranges
 
-[Preview changes](docs/PREVIEW_CHANGES.md#api) uses a saved revision, one to eight consecutive pages and a single-use comparison token. The response contains changed groups, unchanged pages and explained skips. Only explicitly selected groups are published after checks. A failed or expired token requires a fresh comparison. This operation keeps one undo point.
+[Preview changes](docs/PREVIEW_CHANGES.md#api) uses a saved revision, one to eight consecutive pages and a single-use comparison token. The response contains changed groups, unchanged pages and explained skips. Each group includes [zero-based review positions](docs/CHANGED_BLOCKS.md) for the saved and proposed sides. Only explicitly selected groups are published after checks. A failed or expired token requires a fresh comparison. This operation keeps one undo point.

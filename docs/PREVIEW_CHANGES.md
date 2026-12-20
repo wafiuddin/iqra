@@ -3,7 +3,7 @@
 For an existing text or mixed-layout book, open **Conversion → Preview changes**. Save the draft first and leave the conversion settings as saved. To try different settings on a single page, use **Compare PDF → Retry page**.
 
 1. Choose one to eight consecutive PDF pages. Select **Compare pages**.
-2. Compare each proposed change with the original page and your saved edition. Check chapter openings, the order of columns, image captions and footnotes.
+2. Compare each proposed change with the original page and your saved edition. **Show only passages to review** hides unchanged context on both sides and leaves the PDF visible. [Review labels](CHANGED_BLOCKS.md) identify the affected range. When the number of passages changes, that range can include matching text. Check chapter openings, the order of columns, image captions and footnotes.
 3. Select only the groups you want to replace. A group can include several pages when text continues across a page turn or a reference points to a note on another page. On an older book, check the adjacent text before confirming uncertain boundaries.
 4. Choose **Apply selected changes**. Iqra checks the new downloads before publishing them. **Undo rebuild** restores the previous edition and consumes the undo point.
 

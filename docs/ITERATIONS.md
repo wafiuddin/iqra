@@ -30,6 +30,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `git log -1 -- docs/ROADMAP-24.md` |
 | 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `git log -1 -- docs/ROADMAP-25.md` |
 | 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `git log -1 -- docs/ROADMAP-26.md` |
+| 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `git log -1 -- docs/ROADMAP-27.md` |
 
 ## Iteration 1
 
@@ -357,3 +358,11 @@ A split atlas inspection then showed that a structurally valid file can change v
 A four-page atlas with a 44% split, mirrored turns, an interior cover and repeated artwork produced seven reading sheets. The [illustration comparison](EXPORT_CHECKS.md) rejected all 24 deliberate changes to otherwise valid files, including a one-pixel mismatch on a repeated sheet. Twelve altered files independently passed EPUBCheck without warnings. All 28 focused checks passed. The seven sheets required six distinct image headers and no full image decode. The writer and page order remain unchanged.
 
 While reviewing saved projects, finding the one changed paragraph among many identical passages still required manually comparing two whole pages.
+
+## Iteration 27
+
+### Focus on changed passages
+
+[Review positions](CHANGED_BLOCKS.md) now identify the affected range. Selecting **Show only passages to review** removes matching context from the two text columns and leaves the PDF visible. This comparison retained the original changed or unchanged decision across 5,000 seeded cases, including 1,449 unchanged. All 39 comparison, retry and edition checks passed. Both browser scenarios passed, including a stale request, selective apply, undo, phone layout and an unsaved draft.
+
+On a page with two small corrections, whole-page replacement still overwrites the first correction when the reader only wants to fix the second.

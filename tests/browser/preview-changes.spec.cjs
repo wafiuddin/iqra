@@ -118,6 +118,17 @@ with pymupdf.open() as pdf:
       await dialog.getByLabel('Through page').fill('4');
       await button(page,'Compare pages').click();
       await expect(dialog).toContainText('Bad third page.',{timeout:30000});
+      const group=dialog.locator('.change-group').filter({hasText:'Bad third page.'});
+      const focus=dialog.getByLabel('Show only passages to review');
+      await expect(focus).not.toBeChecked();
+      await expect(group.locator('.change-mark p')).toHaveText(['Bad third page.',
+        'Entry 3 describes the boats anchored along the shore.']);
+      await expect(group).toContainText('A small lamp');
+      await focus.check();
+      await expect(group).not.toContainText('A small lamp');
+      await expect(group.locator('.change-mark')).toHaveCount(2);
+      await expect(group.getByRole('img')).toBeVisible();
+      await expect(button(page,'Apply selected changes')).toBeDisabled();
       await dialog.getByLabel('Replace saved content on page 3').check();
       return dialog;
     };

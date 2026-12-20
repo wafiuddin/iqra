@@ -372,3 +372,7 @@ Keep the [numbered margin checks](MARGINS.md) gated by font, location and consis
 ## Fixed-layout guard
 
 Match viewport width and height to the actual image header on every page, even when the same image occurs twice. Cache dimensions per asset and respect cover offsets. Test package and spine overrides in test_illustration_layout.py alongside test_illustrated_editions.py and spreads.spec.cjs.
+
+## Focused comparison
+
+Use [review positions](CHANGED_BLOCKS.md) only to show the parts worth checking. Never post those hints as instructions. Retain strict equal-length comparisons and trim matching ends only when lengths differ. Include byte changes, generated IDs and large repeated inputs in test_change_ranges.py. Keep selection off when changing the display filter.

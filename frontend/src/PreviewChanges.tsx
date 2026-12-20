@@ -9,6 +9,7 @@ import './previewChanges.css';
 type Group = {
   pages: number[]; chapter: number; saved: Block[]; replacement: Block[];
   images: Record<string, string>; warnings: Book['warnings']; uncertain_pages: number[];
+  changes?: { saved: number[]; replacement: number[] };
 };
 type Proposal = {
   token: string; updated_at: string; groups: Group[]; unchanged: number[];
@@ -19,9 +20,15 @@ type Props = {
   onApplied: (book: Book, pages: number[]) => void;
 };
 
-function Side({ rows, url }: { rows: Block[]; url: (name: string) => string }) {
+function Side({ rows, url, changes, focus }: {
+  rows: Block[]; url: (name: string) => string; changes?: number[]; focus?: boolean;
+}) {
+  const review = changes && new Set(changes);
   return <div className="retry-excerpt" tabIndex={0}>
-    {rows.map((row, index) => <div key={index}>
+    {focus && review?.size === 0 && <p>No passages on this side.</p>}
+    {rows.map((row, index) => focus && review && !review.has(index) ? null :
+      <div key={index} className={review?.has(index) ? 'change-mark' : undefined}>
+      {review?.has(index) && <small>Review · {row.type.replace('-', ' ')} {index + 1}</small>}
       {row.src && <img src={url(row.src)} alt={row.alt || 'Page ' + row.source_page}/>}
       <p dir="auto">
         {row.runs?.length ? row.runs.map((r, i) => <span key={i}
@@ -42,6 +49,7 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
   const [last, setLast] = useState('');
   const [result, setResult] = useState<Proposal>();
   const [chosen, setChosen] = useState<number[]>([]);
+  const [focus, setFocus] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState<'reading' | 'saving'>();
   const [error, setError] = useState('');
@@ -82,7 +90,7 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
   async function preview() {
     if (!valid || busy || disabled || hint) return;
     const request = ++ticket.current;
-    setBusy('reading'); setError(''); setChosen([]); setConfirmed(false);
+    setBusy('reading'); setError(''); setChosen([]); setConfirmed(false); setFocus(false);
     try {
       const response = await api<Proposal>(path, { method:'POST', body:JSON.stringify({
         updated_at:book.updated_at, start_page:+first, end_page:+last,
@@ -145,6 +153,10 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
           <p role="status">{result.groups.length ? 'Only the changes you choose will replace saved work.' :
             result.skipped.length ? 'No replacements available in this range.' : 'The pages match your saved edition.'}</p>
           {!!result.unchanged.length && <p>Unchanged pages · {result.unchanged.join(', ')}</p>}
+          {result.groups.some(g => g.changes) && <label>
+            <input type="checkbox" checked={focus} onChange={e=>setFocus(e.target.checked)}/>
+            Show only passages to review
+          </label>}
           {result.skipped.map((item,i) => <p key={i}>Skipped · {item.pages.join(', ')} — {item.reason}</p>)}
           {result.groups.map(group => {
             const key = group.pages[0];
@@ -156,8 +168,10 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
                   {group.pages.map(p => <a key={p} href={'/api/books/' + book.id + '/source#page=' + p} target="_blank" rel="noreferrer">
                     <img src={asset('source-' + p + '.jpg')} alt={'Original page ' + p}/></a>)}
                 </div></section>
-                <section><h3>Saved edition</h3><Side rows={group.saved} url={asset}/></section>
-                <section><h3>New version</h3><Side rows={group.replacement} url={name => group.images[name]}/></section>
+                <section><h3>Saved edition</h3><Side key={String(focus)} rows={group.saved}
+                  changes={group.changes?.saved} focus={focus} url={asset}/></section>
+                <section><h3>New version</h3><Side key={String(focus)} rows={group.replacement}
+                  changes={group.changes?.replacement} focus={focus} url={name => group.images[name]}/></section>
               </div>
               {group.warnings.filter(w=>w.severity === 'warning').map((w,i)=><p key={i}>{w.message}</p>)}
               {!!group.uncertain_pages.length && <p className="retry-warning">
