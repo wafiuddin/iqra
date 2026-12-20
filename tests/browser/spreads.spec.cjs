@@ -39,6 +39,13 @@ for (const rtl of [true,false]) test('split spread keeps both halves and reading
     await expect(page.getByLabel('Source page',{exact:true})).toHaveValue('2');
     await page.reload();
     await expect(pos).toHaveText('Page 3 of 4');
+    const dialog = page.getByRole('dialog');
+    await button('File preview').click();
+    await expect(dialog.locator('.file-frame img')).toHaveAccessibleName('EPUB screen 3',{timeout:5000});
+    await dialog.getByLabel('Preview format').selectOption('kepub');
+    await expect(dialog.locator('.file-frame img')).toHaveAccessibleName('KEPUB screen 3');
+    await page.keyboard.press('Escape');
+    await expect(pos).toHaveText('Page 3 of 4');
     await button('Zoom in').click();
     await expect(page.locator('.sheet-view')).toHaveClass(/zoomed/);
     await button('Fit page').click();

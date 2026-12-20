@@ -100,6 +100,7 @@ type ReaderProps = {
   book: Book; chapterIndex: number; sourcePage: number;
   onChapterChange: (index: number) => void;
   onNavigatePage: (page: number, blockId?: string) => void;
+  onSpreadSide: (side?: 'left' | 'right') => void;
   onVisibleSource: (page: number) => void;
   findTarget?: BookMatch;
   sourceTarget?: { page: number; request: number; blockId?: string };
@@ -381,7 +382,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
 
 // Keep each preserved sheet intact. Only the visible page is decoded, even
 // when the PDF has hundreds of panels and no chapter bookmarks.
-function PageReader({ book, sourcePage, sourceTarget, onNavigatePage }: ReaderProps) {
+function PageReader({ book, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
   const rtl = turnsRightToLeft(book);
   const sheets = useMemo(() => book.chapters!.flatMap(chapter => {
     const rows = [...chapter.blocks];
@@ -399,6 +400,11 @@ function PageReader({ book, sourcePage, sourceTarget, onNavigatePage }: ReaderPr
   const exact = sheets.findIndex(s => s.block.source_page === sourcePage && s.block.id === wanted);
   const index = exact >= 0 ? exact : Math.max(0, sheets.findIndex(s => s.block.source_page === sourcePage));
   const { chapter, block } = sheets[index];
+  useLayoutEffect(() => {
+    const side = block.src?.endsWith('-left.png') ? 'left' : block.src?.endsWith('-right.png') ? 'right' : undefined;
+    onSpreadSide(side);
+    return () => onSpreadSide(undefined);
+  }, [block.src, onSpreadSide]);
   const [zoomed, setZoomed] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; y: number } | null>(null);

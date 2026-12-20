@@ -5,12 +5,14 @@ import { api } from './api';
 import Modal from './Modal';
 import './filePreview.css';
 
+type Location = { source: number; side?: 'left' | 'right' };
+
 type Frame = {
   screen: number; total: number; image: string;
   links: { screen: number; x: number; y: number; width: number; height: number }[];
 };
 
-function Display({ book, source, renders }: { book: Book; source: number; renders: {current: Promise<void>} }) {
+function Display({ book, source, side, renders }: Location & { book: Book; renders: {current: Promise<void>} }) {
   const [format, setFormat] = useState(book.exports.epub ? 'epub' : 'kepub');
   const [size, setSize] = useState('compact');
   const [enlarged, setEnlarged] = useState(false);
@@ -30,7 +32,7 @@ function Display({ book, source, renders }: { book: Book; source: number; render
       if (!current) return;
       try {
         const result = await api<Frame>('/books/' + book.id + '/screen', { method: 'POST',
-          body: JSON.stringify({ format, size, enlarged, screen, source, version: book.updated_at }),
+          body: JSON.stringify({ format, size, enlarged, screen, source, side, version: book.updated_at }),
         });
         if (current) setFrame(result);
       } catch (e) {
@@ -38,7 +40,7 @@ function Display({ book, source, renders }: { book: Book; source: number; render
       }
     });
     return () => { current = false; };
-  }, [book.id, book.updated_at, format, size, enlarged, source, screen, renders]);
+  }, [book.id, book.updated_at, format, size, enlarged, source, side, screen, renders]);
 
   function start() { setBack(undefined); setScreen(undefined); }
   return <div className="file-view">
@@ -78,16 +80,16 @@ function Display({ book, source, renders }: { book: Book; source: number; render
   </div>;
 }
 
-export default function FilePreview({ book, source, dirty }: { book: Book; source: number; dirty: boolean }) {
-  const [start, setStart] = useState<number>();
+export default function FilePreview({ book, source, side, dirty }: Location & { book: Book; dirty: boolean }) {
+  const [start, setStart] = useState<Location>();
   const renders = useRef(Promise.resolve());
   const available = !dirty && book.validation?.status === 'passed' && !!(book.exports?.epub || book.exports?.kepub);
   return <>
     <button className="text-button file-open" disabled={!available}
       title={available ? 'Inspect your saved EPUB or KEPUB' : 'Save and export this book first'}
-      onClick={() => setStart(source)}><ScanEye size={16}/>File preview</button>
+      onClick={() => setStart({source, side})}><ScanEye size={16}/>File preview</button>
     {available && start && <Modal title="File preview" kicker="SIMULATED SCREEN" onClose={() => setStart(undefined)}>
-      <Display book={book} source={start} renders={renders}/>
+      <Display book={book} {...start} renders={renders}/>
     </Modal>}
   </>;
 }

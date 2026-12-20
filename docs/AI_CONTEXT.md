@@ -320,3 +320,7 @@ Check for [three distinct columns](COLUMNS.md#three-parallel-articles) before ac
 ## Mixed scripts
 
 Keep [per-passage direction and font checks](MIXED_SCRIPTS.md) separate from book language and page turns. Require reliable native glyph order, disjoint rows and shared horizontal space for [mixed-script extraction](MIXED_PROSE.md). Test with the source, saved runs, both downloads and [reader](../tests/browser/mixed-reader.spec.cjs). Preserve ambiguous pages.
+
+## Chapter destinations and split spreads
+
+Retain [chapter and document comparisons](EXPORT_CHECKS.md) in both formats, including reused covers and repeated titles. In [File preview](FILE_PREVIEW.md) pass the visible physical side from the reader, even after reload. Page-only requests open the first sheet. A direct screen wins. Never derive the second half from PDF number plus one. Run test_spreads.py, test_screens.py, test_chapter_navigation.py and the spreads and file-preview browser tests.

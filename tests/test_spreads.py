@@ -103,8 +103,21 @@ def test_split_preview_order_and_undo_in_both_formats(client, direction, rotatio
                 crop = sheet.crop((0 if not index else cut, 0, cut if not index else sheet.width, sheet.height))
                 assert half.size == crop.size
                 assert ImageChops.difference(half.convert("RGB"), crop.convert("RGB")).getbbox() is None
-    for link in updated["exports"].values():
+    for fmt, link in updated["exports"].items():
         check_download(client.get(link).raise_for_status().content, direction, expected, assets)
+        options = dict(format=fmt, version=updated["updated_at"], source=2)
+        def preview(**params):
+            return client.post(url + "/screen", json={**options, **params}).raise_for_status().json()
+        default = preview()
+        assert default["screen"] == 2
+        first, second = ("left", "right") if direction == "ltr" else ("right", "left")
+        assert preview(side=first)["image"] == default["image"]
+        other = preview(side=second)
+        assert other["screen"] == 3 and other["image"] != default["image"]
+        assert preview(side=second, screen=2)["image"] == default["image"]
+        assert preview(side=second, source=3)["screen"] == 4
+        assert client.post(url + "/screen", json=dict(options, side="middle")).status_code == 422
+    assert client.get(url).json() == updated
     assert client.get(url + "/source").content == source
     restored = client.post(url + "/undo-rebuild").raise_for_status().json()
     assert restored["chapters"] == book["chapters"]

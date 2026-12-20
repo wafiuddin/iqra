@@ -84,7 +84,7 @@ def test_source_page_aliases_and_note_links_reach_their_rendered_text(tmp_path, 
 
 def test_hidden_markers_in_older_books_still_open_the_chapter(tmp_path, monkeypatch):
     original = epub.book_css
-    monkeypatch.setattr(epub, "book_css", lambda *args: original(*args) + "\n.pagebreak { display: none; }")
+    monkeypatch.setattr(epub, "book_css", lambda *args, **kwargs: original(*args, **kwargs) + "\n.pagebreak { display: none; }")
     path = annotated_book(tmp_path)
     request = Screen(format="epub", source=3, version="test")
     assert render(path, request)["screen"] == 2

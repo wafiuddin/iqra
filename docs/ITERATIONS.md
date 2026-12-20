@@ -17,6 +17,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `git log -1 -- docs/ROADMAP-11.md` |
 | 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `git log -1 -- docs/ROADMAP-12.md` |
 | 13 | [Read Arabic and Jawi in a Latin-language book](ROADMAP-13.md) | [Results](#iteration-13) | `git log -1 -- docs/ROADMAP-13.md` |
+| 14 | [Open the intended chapter and spread half](ROADMAP-14.md) | [Results](#iteration-14) | `git log -1 -- docs/ROADMAP-14.md` |
 
 ## Iteration 1
 
@@ -242,3 +243,9 @@ Opening File preview after resuming the second half of a spread showed screen 2 
 ### Chapter destinations
 
 The [chapter comparison](EXPORT_CHECKS.md) found all 22 altered cases missed in the initial run. Ten passed EPUBCheck independently without warnings. The focused set passed 30 cases, including two where the saved title changed after export. A wider run passed 102 checks. Keep duplicate chapter names and shared PDF labels in spine order.
+
+### Inspect the visible half
+
+The rotated manga previously opened EPUB screen 2 after resuming the second half on screen 3. The physical side now reaches [File preview](FILE_PREVIEW.md) independently of storage. Only a verified adjacent pair in the saved download permits advancing. All 16 screen and spread tests passed, including legacy marker coverage after forwarding new stylesheet arguments through its test wrapper. Four browser checks passed with both formats, both directions, reload, zoom, undo and repeated dialog opens. All 66 palette checks passed.
+
+A page with a thin vertical rule showed the first sentence of the second article immediately after the first sentence of the first article. The same issue appeared under a ruled headline.

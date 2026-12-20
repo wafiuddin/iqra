@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import subprocess
 import sys
 import unicodedata
@@ -25,6 +26,7 @@ class Screen(StrictModel):
     size: Literal["compact", "large"] = "compact"
     enlarged: bool = False
     source: int = Field(ge=1, le=1500)
+    side: Optional[Literal["left", "right"]] = None
     screen: Optional[int] = Field(default=None, ge=1, le=1000000)
 
 
@@ -44,7 +46,7 @@ def preview(book, request):
     return json.loads(result.stdout)
 
 
-def source_target(path: Path, source: int) -> str:
+def source_target(path: Path, source: int, side=None) -> str:
     with zipfile.ZipFile(path) as archive:
         nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
     pages = nav.find(".//{*}nav[@{http://www.idpf.org/2007/ops}type='page-list']")
@@ -62,6 +64,24 @@ def source_target(path: Path, source: int) -> str:
         number = int(label if pages is not None and label.isdecimal() else fragment)
         if closest < number <= source:
             closest, target = number, "EPUB/" + href
+    # Each split spread has one page-list entry. Only advance if the saved
+    # file itself contains both halves in adjacent spine documents. The cover
+    # can move the pair and the direction can reverse it.
+    match = re.fullmatch(r"EPUB/sheet-([0-9]+)\.xhtml#page-" + str(source), target)
+    if side and match:
+        following = f"EPUB/sheet-{int(match[1]) + 1}.xhtml"
+        other = "right" if side == "left" else "left"
+        with zipfile.ZipFile(path) as archive:
+            def has_half(filename, half):
+                try:
+                    root = ET.fromstring(archive.read(filename))
+                except KeyError:
+                    return False
+                images = root.findall(".//{*}img")
+                return len(images) == 1 and images[0].get("src") == f"images/page-{source}-{half}.png"
+
+            if has_half(target.split("#")[0], other) and has_half(following, side):
+                return following
     return target
 
 
@@ -95,7 +115,7 @@ def render(path: Path, request: Screen):
         else:
             # Older editions can have non-rendered page markers. Resolve the
             # owning spine document before falling back to the first screen.
-            target = source_target(path, request.source)
+            target = source_target(path, request.source, request.side)
             # A fixed sheet is its own spine document. Resolving an image
             # anchor at its bottom edge can jump one screen too far.
             if target.startswith("EPUB/sheet-"):
