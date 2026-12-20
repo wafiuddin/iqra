@@ -27,7 +27,7 @@ Block: `{id, type:'paragraph'|'heading'|'image'|'quote'|'list-item'|'toc-entry'|
 - Store plain text. Preview and EPUB use formatted runs only when their concatenated text equals the block text. Studio edits keep valid runs outside the changed range. Editing the reference marker itself removes its link and displays a warning.
 - An image requires an asset basename in `src`. Its `text` is an optional visible caption and `alt` is the image description. Only images can have `image_role:'publisher-mark'`. The reader and exports render that logo compactly.
 - A contents entry keeps the printed folio in `page_label`. Extraction can set `target_page` from a PDF link, an unambiguous outline match or a unique heading confirmed by printed numbering. Preview and export link only to pages represented in the book. Index entries use `level` for indentation and retain the printed references as text.
-- A numbered superscript run can carry `note_id` matching a `footnote` block ID, for example `note-12-3` for note 3 on PDF page 12. Each numeric part has 1–4 digits. Extraction appends matched notes to the chapter and keeps their original `source_page`. A link requires one matching superscript reference in the same chapter. Missing or ambiguous pairs keep their text without a broken link.
+- A superscript run can carry `note_id` matching a `footnote` block ID, for example `note-12-3` for note 3 on PDF page 12. Each numeric part has 1–4 digits. An unambiguous asterisk on a recovered scan keeps its visible `*` and uses zero as the final numeric part, for example `note-12-0`. Extraction appends matched notes to the chapter and keeps their original `source_page`. A link requires one matching superscript reference in the same chapter. Missing or ambiguous pairs keep their text without a broken link.
 
 exports: `{epub?:string, kepub?:string}` download URLs.
 validation: `{status:'not_run'|'passed'|'failed', engine:string, messages:string[]}`.
@@ -106,6 +106,8 @@ Matching line spacing and a full text measure can continue a paragraph alongside
 `POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`, `split`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.
 
 ## Difficult scans
+
+Automatic OCR may reread an English scan with a damaged invisible text layer. An accepted replacement emits `scan_layer_replaced` and `ocr_review`. In automatic layout, `scan_layout` indicates original sheets kept for artwork, display type or uncertain recognition. Confirmed blank scans count toward `blank_pages` when cleanup is enabled. Their source previews remain available.
 
 An accepted OCR correction adds the informational `ocr_cleanup` note alongside `ocr_review`. At most two additional orientation trials run on eligible image-only pages. Extraction uses upright layout coordinates and original PDF coordinates for artwork checks.
 

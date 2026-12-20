@@ -15,6 +15,9 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw
+from . import scan_text
+from .scan_chapters import filter_page_bookmarks, scan_sections, restore_scan_heading
+from .scan_margins import mark_scan_margins
 from .contents_matching import match_printed_contents
 from .contents import CONTENTS_HEADING, extract_contents, extract_index
 from .structured_text import refine_structured_blocks
@@ -564,7 +567,8 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
         appendix = bold and (re.fullmatch(r"appendix\s+(?:\d+[a-z]?|[a-z]|[ivxlcdm]+)", text, re.I)
                              or (previous and previous["block"] == line["block"] and blocks
                                  and blocks[-1]["type"] == "heading" and blocks[-1]["text"].lower().startswith("appendix ")))
-        heading = large or is_chapter or appendix or (bold and words <= 10 and line["size"] >= body_size * 1.04)
+        heading = (line.get("_scan_subheading") or large or is_chapter or appendix
+                   or (bold and words <= 10 and line["size"] >= body_size * 1.04))
         kind = "heading" if heading else "list-item" if BULLET_RE.match(text) else "paragraph"
         if kind == "list-item":
             marker = BULLET_RE.match(text)
@@ -576,7 +580,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                 remove -= count
                 if not line_runs[0]["text"]:
                     line_runs.pop(0)
-        level = 1 if is_chapter or line["size"] >= body_size * 1.5 else 2
+        level = 1 if not line.get("_scan_subheading") and (is_chapter or line["size"] >= body_size * 1.5) else 2
         if previous is not None and blocks and kind == "heading" and blocks[-1]["type"] == "heading":
             gap = line["bbox"][1] - previous["bbox"][3]
             center = (line["bbox"][0] + line["bbox"][2]) / 2
@@ -631,10 +635,10 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                     and max(previous["size"], line["size"]) < body_size * 1.2):
                 adjacent = (_line_distance(previous, line) < rtl_spacing
                             and (adjacent or prior_width >= max(10 * body_size, rtl_width * .8)))
-            continuation = (adjacent and same_column and not indented_start) or index in prose_wraps
+            continuation = (adjacent and same_column and not indented_start) or index in prose_wraps or line.get("_prose_wrap")
             paragraph_break = not (continuation and kind == "paragraph"
                                    and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
-                                   and not new_speaker)
+                                   and not new_speaker and not line.get("_speaker_start"))
         if not paragraph_break:
             blocks[-1]["runs"] = _join_runs(blocks[-1]["runs"], line_runs, settings.get("dehyphenate", True))
             blocks[-1]["text"] = _text(blocks[-1]["runs"])
@@ -686,7 +690,8 @@ def _photo_blocks(photos, page, number, assets, settings):
 def _chapter_notes(notes, blocks, page_no, settings):
     result = []
     for number, lines in notes:
-        note_id = f"note-{page_no}-{number}"
+        # Zero is reserved for a single matched, unnumbered scan note.
+        note_id = f"note-{page_no}-{0 if number == '*' else number}"
         runs = _group_runs(lines, settings)
         for block in blocks:
             for run in block.get("runs", []):
@@ -747,6 +752,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             warn("page_range", f"Only source pages {start}–{end} are included in this edition.", severity="info")
         tessdata = ocr_directory()
         languages = resolve_ocr_language(settings.get("ocr_language", "auto"))
+        scan_language = scan_text.scan_language(doc, selected, settings, languages)
         cover_page = settings.get("cover_page", 1)
         if cover_page is not None:
             if not 1 <= int(cover_page) <= len(doc):
@@ -780,6 +786,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 layered = bool(traces) and all(span["type"] == 3 for span in traces)
             masked = (not image_infos and settings.get("remove_headers", True) and mode != "facsimile"
                       and masked_blank(page, lines, body_drawings))
+            if (scan_language and mode == "auto" and settings.get("remove_headers", True)
+                    and has_page_image and not native_text.strip() and not body_drawings
+                    and scan_text.white_sheet(page, assets / f"source-{page_no}.jpg")):
+                masked = True
             photos = photo_captions(image_infos, lines, page.rect.width, page.rect.height)
             if photos:
                 has_page_image = False
@@ -792,19 +802,39 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             bad_encoding = native_text.count("\ufffd") > max(2, len(native_text) * .01)
             did_ocr = False
             ocr_failed = False
-            should_ocr = not masked and mode != "facsimile" and (settings.get("ocr") == "always" or (settings.get("ocr", "auto") == "auto" and (needs_ocr or bad_encoding)))
+            # A damaged search layer may appear to contain abundant text.
+            # Check artwork against the original boxes before a retry can
+            # mistake labels in a diagram for a page of prose.
+            recover = bool(scan_language and has_page_image and not illustrated
+                           and scan_text.eligible(page, native_text))
+            keep_scan = bool(recover and mode == "auto" and (
+                (index < 10 and scan_text.display_title(lines)) or _scan_has_artwork(page, lines)))
+            should_ocr = (not masked and not keep_scan and mode != "facsimile"
+                          and (recover or settings.get("ocr") == "always"
+                               or (settings.get("ocr", "auto") == "auto" and (needs_ocr or bad_encoding))))
+            renewed = False
             if should_ocr:
                 if languages:
                     try:
                         _progress(progress_path, 5 + int(index / len(selected) * 42), f"Recognizing text on page {page_no}")
-                        lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines,
-                                                text_flags, languages, tessdata,
-                                                scan=has_page_image and not native_text.strip())
+                        if recover:
+                            fresh = scan_text.replacement(page, native_text, scan_language, text_flags, tessdata)
+                            if fresh:
+                                lines = fresh
+                                renewed = True
+                                warn("scan_layer_replaced", "The PDF's hidden text contained reading errors. Iqra recognized the printed words again on these pages.", page_no, "info")
+                            elif mode == "auto":
+                                keep_scan = True
+                        else:
+                            lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines,
+                                                    text_flags, languages, tessdata,
+                                                    scan=has_page_image and not native_text.strip())
                         if any(line.get("_scan_cleanup") for line in lines):
                             warn("ocr_cleanup", "A temporary copy improved recognition by straightening, rotating or adjusting contrast. The source PDF is unchanged.", page_no, "info")
-                        did_ocr = True
-                        ocr_pages += 1
-                        warn("ocr_review", "Text recognition (OCR) was used on these pages. Check the recognized text against the PDF; this is a review reminder, not a conversion error.", page_no)
+                        if not recover or renewed:
+                            did_ocr = True
+                            ocr_pages += 1
+                            warn("ocr_review", "Text recognition (OCR) was used on these pages. Check the recognized text against the PDF; this is a review reminder, not a conversion error.", page_no)
                     except Exception:
                         ocr_failed = True
                         warn("ocr_failed", "Text recognition failed on these pages. Their original appearance is preserved so content is not silently discarded.", page_no)
@@ -829,6 +859,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         if 1 <= number <= len(doc):
                             folio_progressions[(region, _margin_position(line, page.rect.height), number - page_no)].add(page_no)
             pages.append({"number": page_no, "width": page.rect.width, "height": page.rect.height, "lines": lines,
+                          "renewed": renewed, "keep_scan": keep_scan,
                           "masked": masked, "layered": layered, "illustrated": illustrated,
                           "photos": photos if not did_ocr else [],
                           "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
@@ -859,13 +890,24 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
         sequential_folios = {key for key, numbers in folio_progressions.items() if len(numbers) >= 3}
         outline: dict[int, str] = {}
         if settings.get("detect_chapters", True):
-            toc = doc.get_toc()
+            toc = filter_page_bookmarks(doc.get_toc(), len(doc))
             # Use the shallowest outline level present, preserving the book's intended chapters.
             in_range = [item for item in toc if start <= item[2] <= end and item[1].strip()]
             level = min((item[0] for item in in_range), default=1)
             for item in in_range:
                 if item[0] == level:
                     outline.setdefault(item[2], _clean(item[1]))
+        if settings.get("remove_headers", True):
+            mark_scan_margins(pages)
+        scan_contents = {}
+        if not outline and mode != "facsimile":
+            scan_outline, scan_contents = scan_sections(doc, pages, body_size)
+            if settings.get("detect_chapters", True):
+                outline = scan_outline
+                if outline and pages[0]["number"] == cover_page:
+                    first = next((p for p in pages[1:] if not p["masked"]), None)
+                    if first and first["number"] < min(outline):
+                        outline[first["number"]] = "Front matter"
         chapters = []
         current = None
         preserved_pages = 0
@@ -884,8 +926,14 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             in_index = info["index_heading"] or (previous_index and page_no not in outline)
             # Marginal dialogue, captions and panel numbers are part of the
             # original picture, even when several sheets use a repeated label.
-            original = mode == "facsimile" or info["illustrated"]
+            original = mode == "facsimile" or info["illustrated"] or info["keep_scan"]
             for line in ([] if original else info["lines"]):
+                if line.get("_scan_margin"):
+                    removed = True
+                    continue
+                if page_no in scan_contents or (info.get("scan_heading") and line["bbox"][3] <= info["scan_heading"][2]):
+                    lines.append(line)
+                    continue
                 y0, y1 = line["bbox"][1], line["bbox"][3]
                 region = _margin_region(line, info["height"], info["width"])
                 page_number = region and bool(re.fullmatch(r"[\s–—\-]*(?:\d{1,4}|[ivxlcdm]{1,8})[\s–—\-]*", line["text"], re.I))
@@ -933,12 +981,14 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             if info["masked"] or (not original and settings.get("remove_headers", True)
                                   and not lines and not info["images"] and not _content_drawings(page)):
                 blank_pages += 1
-                warn("blank_pages_omitted", "Pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
+                warn("blank_pages_omitted", "Blank pages and pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
                 previous_page_last = None
                 previous_contents = previous_index = False
                 continue
             columns = _column_layout(lines, info["width"])
-            semantic_contents = extract_contents(doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents) if not original else None
+            semantic_contents = (scan_contents.get(page_no) or extract_contents(
+                doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents
+            )) if not original else None
             semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if not original and not semantic_contents else None
             reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not original else []
             photos = info["photos"] if mode != "facsimile" and not removed else []
@@ -1002,6 +1052,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 total_images += 1
                 if info["illustrated"]:
                     warn("illustrated_pages", "Full-page artwork stays together so panels and lettering keep their positions. Zoom to read small print.", page_no, "info")
+                elif info["keep_scan"]:
+                    warn("scan_layout", "These scans contain artwork, display type or uncertain text. Their original layout is preserved as an image.", page_no, "info")
                 elif mode != "facsimile":
                     detail = ", ".join(reasons) or ("unreadable or image-only content" if empty or info["scan"] else "uncertain text recognition")
                     warn("preserved_pages", "Some pages are preserved as images to protect their content and layout. They do not have resizable or selectable text. Inspect the source preview to decide whether to try reflow.", page_no)
@@ -1014,12 +1066,15 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 else:
                     warn("images_excluded", "Embedded images were excluded by your conversion setting.", page_no, "info")
             else:
-                ordered_lines = _ordered_lines(lines, columns)
-                if not columns:
+                ordered_lines = (scan_text.prose_rows(lines, body_size) if info["renewed"] and not columns
+                                 else _ordered_lines(lines, columns))
+                if info["renewed"] and not columns:
+                    ordered_lines, notes = scan_text.split_star_note(ordered_lines, info["height"])
+                if not columns and not notes:
                     ordered_lines, notes = split_notes(ordered_lines, body_size, info["height"])
                 if notes:
                     note_top = notes[0][1][0]["bbox"][1]
-                    if current and current.get("_endnotes") and page_no not in outline:
+                    if current and current.get("_endnotes") and page_no not in outline and notes[0][0].isdigit():
                         previous_note = current["_endnotes"][-1]
                         continued = note_continuation(page, ordered_lines, notes, previous_note)
                         if continued:
@@ -1029,8 +1084,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                             previous_note["text"] = _text(previous_note["runs"])
                             ordered_lines = ordered_lines[:-len(continued)]
                             note_top = continued[0]["bbox"][1]
-                    warn("notes_linked", "Matched numbered references to their footnotes. Select a reference to read its note at the end of the chapter.", page_no, "info")
-                elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65 for l in lines):
+                    warn("notes_linked", "Matched references to their footnotes. Select a reference to read its note at the end of the chapter.", page_no, "info")
+                elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65
+                                         and (not info["renewed"] or len(l["text"]) >= 12) for l in lines):
                     warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
                 page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
                 page_blocks = refine_structured_blocks(page_blocks, ordered_lines, info["width"], body_size, settings, columns)
@@ -1079,6 +1135,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         warn("images_excluded", "Embedded images were excluded by your conversion setting.", page_no)
                     insert_at = next((i for i, block in enumerate(page_blocks) if block.get("_top", 0) > rect.y0), len(page_blocks))
                     page_blocks.insert(insert_at, mark)
+            if info.get("scan_heading") and not preserve:
+                page_blocks = restore_scan_heading(page_blocks, info)
             new_title = outline.get(page_no)
             if current is None or new_title:
                 current = {"id": f"chapter-{len(chapters) + 1}", "title": new_title or result_metadata["title"], "source_page": page_no, "blocks": []}

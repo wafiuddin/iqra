@@ -152,7 +152,7 @@ Leave **Conversion → Scans & text recognition → Recognition language** on **
 | Arabic | Arabic (`ara`) | `ar` |
 | Malay in Jawi script | Jawi (Malay) (`jawi`) | `ms-Arab` |
 
-Automatic recognition checks for Arabic script and looks for distinctive Jawi letters and Malay words on each candidate page. Short passages and shared words can be ambiguous. Choose **Jawi (Malay)** or **Arabic** for a known single-language scan if the automatic choice is wrong. For PDFs with a broken embedded text layer, set **OCR mode** to recognize every page.
+Automatic recognition checks for Arabic script and looks for distinctive Jawi letters and Malay words on each candidate page. Short passages and shared words can be ambiguous. Choose **Jawi (Malay)** or **Arabic** for a known single-language scan if the automatic choice is wrong. For English scans with repeated errors in invisible text, Automatic can reread printed pages, recover chapters from printed contents and remove numbered running headers. This can take several minutes for a long book. If recognition still misses text, try **Retry page** or set **OCR mode** to recognize every page.
 
 **Book language** controls text direction in the preview, EPUB and KEPUB. Iqra checks embedded Arabic-script text against its position on the page before making it editable. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
 
