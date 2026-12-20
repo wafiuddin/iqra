@@ -15,7 +15,8 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw
-from . import scan_text
+from . import page_layout, scan_text
+from .openings import join_split_subheads, repair_opening, repair_references
 from .scan_chapters import filter_page_bookmarks, scan_sections, restore_scan_heading
 from .scan_margins import mark_scan_margins
 from .contents_matching import match_printed_contents
@@ -567,10 +568,13 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
         appendix = bold and (re.fullmatch(r"appendix\s+(?:\d+[a-z]?|[a-z]|[ivxlcdm]+)", text, re.I)
                              or (previous and previous["block"] == line["block"] and blocks
                                  and blocks[-1]["type"] == "heading" and blocks[-1]["text"].lower().startswith("appendix ")))
-        heading = (line.get("_scan_subheading") or large or is_chapter or appendix
+        subhead = line.get("_scan_subheading") or line.get("_list_heading") or line.get("_opening_subhead")
+        heading = (subhead or large or is_chapter or appendix
                    or (bold and words <= 10 and line["size"] >= body_size * 1.04))
         kind = "heading" if heading else "list-item" if BULLET_RE.match(text) else "paragraph"
-        if kind == "list-item":
+        if line.get("_drawn_bullet"):
+            kind = "list-item"
+        elif kind == "list-item":
             marker = BULLET_RE.match(text)
             remove = marker.end()
             text = text[remove:]
@@ -580,7 +584,7 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
                 remove -= count
                 if not line_runs[0]["text"]:
                     line_runs.pop(0)
-        level = 1 if not line.get("_scan_subheading") and (is_chapter or line["size"] >= body_size * 1.5) else 2
+        level = 1 if not subhead and (is_chapter or line["size"] >= body_size * 1.5) else 2
         if previous is not None and blocks and kind == "heading" and blocks[-1]["type"] == "heading":
             gap = line["bbox"][1] - previous["bbox"][3]
             center = (line["bbox"][0] + line["bbox"][2]) / 2
@@ -629,13 +633,16 @@ def _paragraphs(lines: list[dict], page_no: int, body_size: float, settings: dic
             indented_start = (indentation > body_size * .75 or inset > body_size * .75) and ends_sentence
             new_speaker = text.startswith(("‘", "“", "«", '"', "'")) and ends_sentence and previous["text"].endswith(("’", "”", "»", '"', "'"))
             bullet_wrap = (blocks[-1]["type"] == "list-item" and same_block
-                           and line["bbox"][0] > blocks[-1]["_left"] + body_size * .5)
+                           and (line["bbox"][0] > blocks[-1]["_left"] + body_size * .5
+                                or abs(line["bbox"][0] - blocks[-1]["_left"]) < body_size * .2))
             adjacent = ((same_block or close_blocks) and gap < max(5, body_size * .65)) or ocr_wrap or rtl_wrap
             if (aligned_rtl and rtl_spacing and min(previous["size"], line["size"]) >= body_size * .7
                     and max(previous["size"], line["size"]) < body_size * 1.2):
                 adjacent = (_line_distance(previous, line) < rtl_spacing
                             and (adjacent or prior_width >= max(10 * body_size, rtl_width * .8)))
-            continuation = (adjacent and same_column and not indented_start) or index in prose_wraps or line.get("_prose_wrap")
+            continuation = ((adjacent and same_column and not indented_start) or index in prose_wraps
+                            or line.get("_prose_wrap") or (same_block and same_column and text[:1].islower()
+                            and previous["text"].endswith((". . .", "…")) and 0 <= gap < body_size * .5))
             paragraph_break = not (continuation and kind == "paragraph"
                                    and (blocks[-1]["type"] == "paragraph" or bullet_wrap)
                                    and not new_speaker and not line.get("_speaker_start"))
@@ -790,13 +797,18 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     and has_page_image and not native_text.strip() and not body_drawings
                     and scan_text.white_sheet(page, assets / f"source-{page_no}.jpg")):
                 masked = True
+            if (mode == "auto" and not lines and not image_infos and len(selected) > 1
+                    and settings.get("remove_headers", True) and body_drawings
+                    and page_layout.empty_frame(page, page.get_drawings())):
+                masked = True
+            bullets = page_layout.list_candidates(lines, body_drawings) if not has_page_image else []
             photos = photo_captions(image_infos, lines, page.rect.width, page.rect.height)
             if photos:
                 has_page_image = False
             illustrated = (mode == "auto" and not (photos or masked)
                            and _illustrated_sheet(assets / f"source-{page_no}.jpg", body_drawings,
                                                   has_page_image, native_text))
-            outlined_text = (not layered and not masked and not photos and len(core_native.strip()) < 80
+            outlined_text = (not (bullets and len(bullets) == len(body_drawings)) and not layered and not masked and not photos and len(core_native.strip()) < 80
                              and any(_area(d["rect"]) > 15 and not paper_mask(d) for d in body_drawings))
             needs_ocr = not illustrated and (has_page_image or outlined_text) and len(core_native.strip()) < 80
             bad_encoding = native_text.count("\ufffd") > max(2, len(native_text) * .01)
@@ -861,7 +873,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             pages.append({"number": page_no, "width": page.rect.width, "height": page.rect.height, "lines": lines,
                           "renewed": renewed, "keep_scan": keep_scan,
                           "masked": masked, "layered": layered, "illustrated": illustrated,
-                          "photos": photos if not did_ocr else [],
+                          "photos": photos if not did_ocr else [], "bullets": bullets if not did_ocr else [],
                           "ocr": did_ocr, "ocr_failed": ocr_failed, "scan": needs_ocr, "page_image": has_page_image, "images": image_infos,
                           "contents_heading": any(CONTENTS_HEADING.fullmatch(line["text"].strip()) for line in lines),
                           "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
@@ -888,6 +900,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
         repeat_threshold = 3
         repeated = {key for key, numbers in margin_pages.items() if len(numbers) >= repeat_threshold}
         sequential_folios = {key for key, numbers in folio_progressions.items() if len(numbers) >= 3}
+        for n in page_layout.mark_lists(pages):
+            warn("lists_recovered", "Printed bullets and their wrapped lines were kept together as list items.", n, "info")
         outline: dict[int, str] = {}
         if settings.get("detect_chapters", True):
             toc = filter_page_bookmarks(doc.get_toc(), len(doc))
@@ -897,6 +911,12 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             for item in in_range:
                 if item[0] == level:
                     outline.setdefault(item[2], _clean(item[1]))
+            if mode != "facsimile":
+                nested = page_layout.nested_chapters(doc, pages, in_range, level, body_size)
+                for n, title in nested.items():
+                    if n not in outline:
+                        outline[n] = title
+                        warn("chapters_recovered", "Chapter titles were confirmed against the printed contents and PDF bookmarks.", n, "info")
         if settings.get("remove_headers", True):
             mark_scan_margins(pages)
         scan_contents = {}
@@ -931,7 +951,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if line.get("_scan_margin"):
                     removed = True
                     continue
-                if page_no in scan_contents or (info.get("scan_heading") and line["bbox"][3] <= info["scan_heading"][2]):
+                if line.get("_list_heading") or line.get("_drawn_bullet") or page_no in scan_contents or (info.get("scan_heading") and line["bbox"][3] <= info["scan_heading"][2]):
                     lines.append(line)
                     continue
                 y0, y1 = line["bbox"][1], line["bbox"][3]
@@ -986,11 +1006,16 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 previous_contents = previous_index = False
                 continue
             columns = _column_layout(lines, info["width"])
+            if not (columns or original or info["ocr"] or info["page_image"] or info["contents_heading"] or in_index):
+                lines = repair_opening(lines, info["width"], body_size, outline.get(page_no))
             semantic_contents = (scan_contents.get(page_no) or extract_contents(
                 doc, page, lines, heading_present=info["contents_heading"], continuing=previous_contents
             )) if not original else None
             semantic_index = extract_index(page, _ordered_lines(lines, columns), heading_present=in_index, columns=columns, dehyphenate=settings.get("dehyphenate", True)) if not original and not semantic_contents else None
             reasons = _complex_reasons(page, lines, columns, info["ocr"] or info["layered"], [branding["rect"]] if branding else None) if not original else []
+            if (semantic_contents and semantic_contents.get("decorative_rules")
+                    and "vector artwork or a ruled table" in reasons):
+                reasons.remove("vector artwork or a ruled table")
             photos = info["photos"] if mode != "facsimile" and not removed else []
             if photos and "rotated or vertical text" in reasons:
                 reasons.remove("rotated or vertical text")
@@ -1086,10 +1111,12 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                             note_top = continued[0]["bbox"][1]
                     warn("notes_linked", "Matched references to their footnotes. Select a reference to read its note at the end of the chapter.", page_no, "info")
                 elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65
-                                         and (not info["renewed"] or len(l["text"]) >= 12) for l in lines):
+                                         and not l.get("_list_heading") and (not info["renewed"] or len(l["text"]) >= 12) for l in lines):
                     warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
                 page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
                 page_blocks = refine_structured_blocks(page_blocks, ordered_lines, info["width"], body_size, settings, columns)
+                if not (columns or notes or info["ocr"] or info["page_image"]):
+                    page_blocks = repair_references(page_blocks, ordered_lines, body_size, settings)
                 if reasons:
                     warn("complex_reflow", "Reflow was explicitly requested for complex pages. Verse line breaks, equations, diagrams, tables, or reading order may change; use automatic or preserve-layout mode if needed.", page_no)
                 # Scan backgrounds are not useful illustrations after full-page OCR.
@@ -1107,6 +1134,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         pix.save(str(assets / src), jpg_quality=90)
                         image_block = _image_block(src, page_no, f"Illustration from source page {page_no}", rect.y0)
                         image_block["_left"] = rect.x0
+                        if page_layout.chapter_mark(rect, info, page_blocks, outline.get(page_no)):
+                            image_block["image_role"] = "chapter-mark"
+                            image_block["alt"] = outline[page_no]
                         if columns:
                             middle, _ = columns
                             insert_at = next((i for i, b in enumerate(page_blocks) if
@@ -1156,7 +1186,11 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             first = page_blocks[0]
             chronology_wrap = (previous_page_last and previous_page_last.get("_chronology_row")
                                and abs(first.get("_left", 0) - previous_page_last.get("_continuation_left", -100)) < 2)
-            if (previous_page_last and not new_title and first["type"] == "paragraph" and previous_page_last["type"] == "paragraph"
+            list_wrap = (previous_page_last and previous_page_last["type"] == "list-item"
+                         and first["type"] == "paragraph" and first["text"][:1].islower()
+                         and abs(first.get("_left", 0) - previous_page_last.get("_left", -100)) < body_size * .25)
+            if (previous_page_last and not new_title and first["type"] == "paragraph"
+                and (previous_page_last["type"] == "paragraph" or list_wrap)
                 and not first.get("_structured") and (not previous_page_last.get("_structured") or chronology_wrap)):
                 prev_text = previous_page_last["text"]
                 matching_body = [line for line in lines if abs(line["size"] - first.get("_size", body_size)) < 1]
@@ -1173,7 +1207,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 if ((first["text"][:1].islower() or capital_continuation or rtl_continuation or chronology_wrap)
                     and not re.search(r"[.!?:;؟؛۔][\"'”’»)]?\d{0,3}$", prev_text)
                     and first.get("_top", 9999) < info["height"] * .28 and previous_page_last.get("_near_bottom")
-                    and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size)) < 1):
+                    and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size))
+                    < (max(1, body_size * .1) if first["text"][:1].islower() else 1)):
                     previous_page_last["runs"] = _join_runs(previous_page_last.get("runs", [{"text": prev_text}]), first.get("runs", []), settings.get("dehyphenate", True))
                     previous_page_last["text"] = _text(previous_page_last["runs"])
                     previous_page_last["source_end_page"] = page_no
@@ -1201,6 +1236,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     bool(note_top is not None and 0 <= note_top - bottom < body_size * 5))
         if not chapters or not any(c["blocks"] for c in chapters):
             raise ValueError("No readable pages were found in the selected page range.")
+        join_split_subheads(chapters, pages, body_size)
         for page_no in match_printed_contents(chapters, pages, body_size, doc):
             warn("contents_unlinked", "Some contents entries have no confirmed destination in this edition. Their titles and printed page labels remain readable.", page_no)
         contents_targets = {block["target_page"]: block["text"] for chapter in chapters for block in chapter["blocks"] if block["type"] == "toc-entry" and block.get("target_page")}

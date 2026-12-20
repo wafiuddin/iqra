@@ -312,7 +312,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
     return <span key={index} style={style}>{run.text}</span>;
   }) : block.text;
   if (block.type === 'footnote') return <aside {...attributes} id={block.id} className="reader-footnote" aria-current={activeNote === block.id || undefined}>{content}</aside>;
-  if (block.type === 'image') return <figure {...attributes} className={block.image_role === 'publisher-mark' ? 'publisher-mark' : block.text ? 'reader-plate' : undefined}><img src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src || '')}`} alt={block.alt || 'Preserved PDF page'} onLoad={onImageLoad}/>{block.text && <figcaption>{content}</figcaption>}</figure>;
+  if (block.type === 'image') return <figure {...attributes} className={block.image_role || (block.text ? 'reader-plate' : undefined)}><img src={`/api/books/${book.id}/assets/${encodeURIComponent(block.src || '')}`} alt={block.alt || 'Preserved PDF page'} onLoad={onImageLoad}/>{block.text && <figcaption>{content}</figcaption>}</figure>;
   if (block.type === 'heading') {
     const chapterLabel = /^(chapter|part|book|section)\s+[\divxlc]+[.\s]*$/i.test(block.text.trim());
     return block.level === 1 ? <h1 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h1> : block.level === 2 ? <h2 {...attributes} className={chapterLabel ? 'chapter-label' : undefined}>{content}</h2> : <h3 {...attributes}>{content}</h3>;

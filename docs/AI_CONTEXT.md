@@ -85,6 +85,12 @@ This is the conversion regression history. Each row pairs an observed failure or
 - **Margins.** Require nearby pages with consistent printed number offsets before removing noisy alternating scan headers. Keep real openings, captions, numbered prose, contents, index rows and sparse artwork. Turning off cleanup retains the original rows. See `test_scan_margins.py`.
 - **Reading order.** Reassemble overlapping fragments left to right on a shared baseline. Use local type size, line pitch, margins and whitespace to distinguish wraps from paragraphs and subheads. Keep speaker changes distinct, preserve hanging bibliography lines and link a lone asterisk only to a detached smaller note with exactly one matching reference. Keep the star visible and reserve the numeric suffix `-0` for its link. See `test_scan_text.py` and `test_print_layout.py`.
 
+### Digital book layouts
+
+- **Nested chapters and linked contents.** Preserve genuine shallower bookmarks. Require forward contents links and matching prominent printed headings before promoting nested bookmarks. Allow only link underlines and a heading separator fully explained by the linked text. Keep unresolved artwork and actual tables intact. Combine a part label and title only when both agree with the same destination and outline. See `backend/contents.py`, `backend/page_layout.py`, `test_linked_contents.py` and `test_page_layout.py`.
+- **Opening pages.** Reattach a large initial using size, position and the surrounding prose. Keep a small chapter graphic with its heading through the editor, reader and exports. Rejoin centered bold subheads when the line wraps on the next page and preserve the source span. Keep sequential hanging endnotes separate. See `backend/openings.py`, `test_openings.py` and `browser/chapter-mark.spec.cjs`.
+- **Drawn bullets and frames.** Confirm recurring filled circles beside text before making list items. Protect repeated centered list headings even when the list starts overleaf. A page containing only the clipped bottom edge of a continued box may be omitted with cleanup in Automatic. Keep complete drawings, real text, links and annotations. See `test_page_layout.py`.
+
 ### Saved projects, reader and export
 
 | Failure to guard against | What must survive | Regression tests |

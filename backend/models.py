@@ -74,7 +74,7 @@ class Block(StrictModel):
     target_page: Optional[int] = Field(default=None, ge=1, le=1500)
     src: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)$")
     alt: Optional[str] = Field(default=None, max_length=2000)
-    image_role: Optional[Literal["publisher-mark"]] = None
+    image_role: Optional[Literal["publisher-mark", "chapter-mark"]] = None
     runs: Optional[List[Run]] = Field(default=None, max_length=10000)
 
     @model_validator(mode="after")
@@ -84,7 +84,7 @@ class Block(StrictModel):
         if self.type == "image" and not self.src:
             raise ValueError("Image blocks must reference an existing book image.")
         if self.image_role and self.type != "image":
-            raise ValueError("Publisher marks must be image blocks.")
+            raise ValueError("Image roles require an image block.")
         return self
 
 

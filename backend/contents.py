@@ -104,17 +104,91 @@ def _outline_target(document: Any, title: str) -> Optional[int]:
     return next(iter(targets)) if len(targets) == 1 else None
 
 
+def _linked_rules(page, links, headings):
+    """Accept only thin strokes by linked text and a single title separator."""
+    drawings = page.get_drawings()
+    if not drawings:
+        return False
+    heading = fitz.Rect(headings[0]["bbox"]) if len(headings) == 1 else None
+    for drawing in drawings:
+        rect = fitz.Rect(drawing["rect"])
+        items = drawing.get("items")
+        if (rect.height > 1.5 or rect.width <= 0 or (drawing.get("width") or 0) > 1.5
+                or not items or any(item[0] not in ("l", "re") for item in items)):
+            return False
+        # A linked title may be underlined in several fragments. Require
+        # correspondence to actual text, even for a page-wide annotation.
+        if any(link.x0 - 2 <= rect.x0 and rect.x1 <= link.x1 + 2
+               and text.x0 - 2 <= rect.x0 and rect.x1 <= text.x1 + 2
+               and text.y1 - .35 * text.height <= rect.y0 <= text.y1 + .25 * text.height
+               for link, text in links):
+            continue
+        if (heading is not None and heading.y1 <= rect.y0 <= heading.y1 + heading.height
+                and rect.width <= page.rect.width * .8
+                and abs((rect.x0 + rect.x1) - (heading.x0 + heading.x1)) <= 6):
+            heading = None
+            continue
+        return False
+    return True
+
+
+def _linked_outline(document, rows):
+    """Corroborate split labels and indentation with exact bookmark evidence."""
+    try:
+        outline = document.get_toc()
+    except Exception:
+        return rows
+    if not outline:
+        return rows
+    levels = {level for level, _, _ in outline}
+    by_page = {}
+    for level, title, number in outline:
+        by_page.setdefault(number, set()).add((level, " ".join(title.split())))
+
+    result = []
+    for row in rows:
+        entries = by_page.get(row["target_page"], set())
+        previous = result[-1] if result else None
+        # Separate annotations often cover a part number and a subtitle.
+        # A shared page alone cannot combine two independent entries.
+        if (len(entries) == 1 and previous and not previous["page_label"]
+                and previous["target_page"] == row["target_page"]
+                and 0 < row["top"] - previous["top"] <= 3 * max(row["size"], previous["size"])):
+            level, title = next(iter(entries))
+            pattern = re.escape(previous["title"]) + r"(\s*[|:–—-]?\s+)" + re.escape(row["title"])
+            match = re.fullmatch(pattern, title, re.I)
+            if match:
+                previous["title"] += match[1] + row["title"]
+                previous["page_label"] = row["page_label"]
+                previous["level"] = min(6, level - min(levels) + 1)
+                previous["confirmed"] = True
+                continue
+        matches = {level for level, title in entries if title.casefold() == row["title"].casefold()}
+        if len(matches) == 1:
+            row["confirmed"] = True
+            if len(levels) > 1:
+                row["level"] = min(6, matches.pop() - min(levels) + 1)
+        result.append(row)
+    return result
+
+
 def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_present: bool = False, continuing: bool = False) -> Optional[dict]:
     """Return semantic toc-entry blocks, or a reason for a safe page fallback."""
     heading_lines = [line for line in lines if CONTENTS_HEADING.fullmatch(line["text"].strip())]
     if not (heading_present or heading_lines or continuing):
         return None
+    links = [link for link in page.get_links() if link.get("from") and link.get("kind") in (fitz.LINK_GOTO, fitz.LINK_NAMED)]
+    # Some editions list their own contents page among the front matter.
+    heading_lines = [line for line in heading_lines if not any(
+        _area(fitz.Rect(link["from"]) & fitz.Rect(line["bbox"])) >= _area(fitz.Rect(line["bbox"])) * .55
+        for link in links)]
     body = [line for line in lines if line not in heading_lines]
     if not body:
         return None
-    links = [link for link in page.get_links() if link.get("from") and link.get("kind") in (fitz.LINK_GOTO, fitz.LINK_NAMED)]
     rows = []
     assigned = set()
+    linked_lines = []
+    destinations = {}
     for link in links:
         rect = fitz.Rect(link["from"])
         selected = []
@@ -133,14 +207,22 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
             if _area(intersection) >= _area(line_rect) * .55 or leader_row or detached_folio:
                 selected.append(line)
                 selected_indices.append(index)
-        if not selected or any(index in assigned for index in selected_indices):
+        if not selected:
+            continue
+        target = destination_page(document, link)
+        if any(destinations.get(index, target) != target for index in selected_indices):
+            return {"fallback": "Overlapping contents links disagree. The original layout is retained in automatic mode."}
+        if any(index in assigned for index in selected_indices):
             continue
         title, page_label, left = _title_and_label(selected, page.rect.width)
         if not title or len(title) > 1000:
             continue
-        rows.append({"title": title, "page_label": page_label, "target_page": destination_page(document, link),
+        rows.append({"title": title, "page_label": page_label, "target_page": target,
                      "left": left, "top": min(line["bbox"][1] for line in selected), "right": max(line["bbox"][2] for line in selected),
                      "size": selected[0]["size"]})
+        if target:
+            linked_lines.extend((rect, fitz.Rect(line["bbox"])) for line in selected)
+        destinations.update(dict.fromkeys(selected_indices, target))
         assigned.update(selected_indices)
     if links:
         # Publishers sometimes annotate only the main chapters, leaving printed
@@ -189,7 +271,11 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
                     rows.append({"title": title, "page_label": page_label, "target_page": None,
                                  "left": left, "top": line["bbox"][1], "right": line["bbox"][2], "size": line["size"]})
                     assigned.add(index)
-    if len(rows) < 3:
+    fully_linked = len(linked_lines) == len(body)
+    if fully_linked:
+        rows.sort(key=lambda row: (row["top"], row["left"]))
+        rows = _linked_outline(document, rows)
+    if len(rows) < 3 and not (continuing and fully_linked and all(row.get("confirmed") for row in rows)):
         # A continuation heuristic cannot turn an ordinary prose page into TOC.
         return {"fallback": "Contents layout could not be reconstructed confidently."} if heading_present or heading_lines else None
     if len(assigned) != len(body):
@@ -214,7 +300,7 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
     for row in rows:
         peers = [candidate for candidate in rows if not two_columns or (candidate["left"] >= middle) == (row["left"] >= middle)]
         indent = row["left"] - min(candidate["left"] for candidate in peers)
-        level = min(6, 1 + max(0, int(round(indent / max(15, row["size"] * 1.5)))))
+        level = row.get("level") or min(6, 1 + max(0, int(round(indent / max(15, row["size"] * 1.5)))))
         block = {"id": "", "type": "toc-entry", "text": row["title"], "source_page": page.number + 1, "level": level,
                  "_top": row["top"], "_bottom": row["top"], "_left": row["left"]}
         if row["page_label"]:
@@ -222,7 +308,10 @@ def extract_contents(document: Any, page: Any, lines: list[dict], *, heading_pre
         if row["target_page"]:
             block["target_page"] = row["target_page"]
         blocks.append(block)
-    return {"blocks": blocks, "entries": len(rows), "linked": sum(row["target_page"] is not None for row in rows)}
+    result = {"blocks": blocks, "entries": len(rows), "linked": sum(row["target_page"] is not None for row in rows)}
+    if fully_linked and _linked_rules(page, linked_lines, heading_lines):
+        result["decorative_rules"] = True
+    return result
 
 
 def extract_index(page: Any, lines: list[dict], *, heading_present: bool, columns=None, dehyphenate=True) -> Optional[list[dict]]:

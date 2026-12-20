@@ -133,6 +133,9 @@ figure {{ margin: 1.2em 0; text-align: center; page-break-inside: avoid; }}
 img {{ max-width: 100%; max-height: 95vh; width: auto; height: auto; object-fit: contain; }}
 figcaption {{ font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
 .plate img {{ max-height: 60vh; }}
+.chapter-mark {{ margin: .6em auto; page-break-after: avoid; break-after: avoid; }}
+.chapter-mark img {{ max-height: 5em; max-width: 40%; }}
+.chapter-mark + h1 {{ margin-top: .3em; }}
 .footnote {{ margin-top: 1em; font-size: .9em; }}
 .footnote p {{ text-indent: 0; text-align: start; }}
 .publisher-mark {{ display: block; float: none; clear: both; margin-top: 1.4em; margin-bottom: 1.4em; }}
@@ -319,6 +322,9 @@ def build_epub(book, directory: Path, output: Path):
         has_opening_heading = (bool(blocks) and blocks[0]["type"] == "heading") or any(
             block["type"] == "heading" and " ".join(block.get("text", "").split()).casefold() == normalized_title
             for block in blocks[:4])
+        if (len(blocks) >= 2 and blocks[0].get("image_role") == "chapter-mark"
+                and blocks[1]["type"] == "heading"):
+            has_opening_heading = True
         if not has_opening_heading and not image_only:
             body.append(f"<h1{text_dir(title)}>{xml_text(title)}</h1>")
         in_list = None
@@ -341,7 +347,8 @@ def build_epub(book, directory: Path, output: Path):
             if kind == "image":
                 source = add_image(block["src"])
                 alt = block.get("alt") or f"Illustration from source page {page}"
-                style = ' class="publisher-mark"' if block.get("image_role") == "publisher-mark" else ""
+                role = block.get("image_role")
+                style = f' class="{role}"' if role in ("publisher-mark", "chapter-mark") else ""
                 caption = ""
                 if block.get("text"):
                     style = ' class="plate"'
