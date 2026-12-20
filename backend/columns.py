@@ -1,4 +1,4 @@
-"""Conservative evidence for pairs of horizontal prose columns."""
+"""Conservative evidence for horizontal prose columns."""
 from statistics import median
 import unicodedata
 
@@ -150,3 +150,60 @@ def framed_columns(lines, width, body):
         return ()
     rows = sorted(lines, key=lambda row: (row["bbox"][1], row["bbox"][0]))
     return ((rows, layout),)
+
+
+def three_columns(lines, width, body):
+    """Resolve three simultaneous columns before accepting a two-column guess.
+
+    Return None without evidence of a third article. An empty tuple signals
+    three competing margins with insufficient evidence to reflow safely.
+    """
+    if not 13 <= len(lines) <= 350:
+        return None
+    display = [row for row in lines if row["size"] >= 1.24 * body]
+    groups = []
+    prose = sorted((row for row in lines if row["size"] < 1.24 * body), key=lambda row: row["bbox"][0])
+    for row in prose:
+        if not groups or row["bbox"][0] - groups[-1][-1]["bbox"][0] > max(.1 * width, 5 * body):
+            groups.append([])
+        groups[-1].append(row)
+    lanes = [group for group in groups if len(group) >= 3]
+    if len(lanes) < 3:
+        return None
+    # Separate sections can move their two margins halfway down the sheet.
+    # They do not form a third column unless all three run side by side.
+    top = max(min(row["bbox"][1] for row in lane) for lane in lanes)
+    bottom = min(max(row["bbox"][3] for row in lane) for lane in lanes)
+    if bottom <= top:
+        return None
+    counts = []
+    for lane in lanes:
+        origin = median(row["bbox"][0] for row in lane)
+        counts.append(sum(abs(row["bbox"][0] - origin) < body and .9 * body <= row["size"] <= 1.1 * body
+                          and len(row["text"].split()) >= 4 and sum(c.isalpha() for c in row["text"]) >= 14
+                          and row["bbox"][2] - row["bbox"][0] >= width * .13 for row in lane))
+    if sum(count >= 5 for count in counts) < 2:
+        return None
+    if (len(groups) != 3 or min(counts) < 5 or bottom - top < max(50, 5 * body)
+            or not _native_prose(lines) or len(display) > 1
+            or any(run.get("superscript") for row in lines for run in row.get("runs", ()))):
+        return ()
+    for lane in lanes:
+        origin = median(row["bbox"][0] for row in lane)
+        if (sum(top <= row["bbox"][1] < bottom for row in lane) < 4
+                or any(abs(row["bbox"][0] - origin) > 2 * body or row["size"] < .85 * body for row in lane)):
+            return ()
+        lane.sort(key=lambda row: row["bbox"][1])
+    for left, right in zip(lanes, lanes[1:]):
+        if min(r["bbox"][0] for r in right) - max(r["bbox"][2] for r in left) < max(.02 * width, body * 1.25):
+            return ()
+    if display:
+        x0, _, x1, y1 = display[0]["bbox"]
+        if (y1 + body > min(r["bbox"][1] for r in prose)
+                or x0 + body > max(r["bbox"][2] for r in lanes[0])
+                or x1 - body < min(r["bbox"][0] for r in lanes[-1])):
+            return ()
+        lanes[0].insert(0, display[0])
+    # Each region is already a single column. Never use a second page-wide
+    # split or join the bottom of one article to the top of the next.
+    return tuple((lane, None) for lane in lanes)

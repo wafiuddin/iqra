@@ -312,3 +312,7 @@ In the reader, prefer an explicit block ID, then a block that starts on the requ
 ## Source marker ownership
 
 A working link can lead to the wrong paragraph. Validate ordered source labels, destinations and first-block ownership against saved content in both books. Account for the optional generated heading, cover, first split half, fixed sheets and joined labels. Exercise the shifted marker in `test_source_destinations.py`.
+
+## Three parallel articles
+
+Check for [three distinct columns](COLUMNS.md#three-parallel-articles) before accepting a partial two-column layout. Verify both gutters, substantial overlapping prose and the original lines exactly once. Keep uncertain sheets. Test `test_three_columns.py` and `browser/column-sections.spec.cjs`.

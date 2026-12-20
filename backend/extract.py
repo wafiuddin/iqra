@@ -25,7 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
-from .columns import divided_sections, framed_columns, uneven_columns
+from .columns import divided_sections, framed_columns, three_columns, uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
@@ -724,16 +724,19 @@ def _band_blocks(page, band, layout, body_size, settings):
     return None if fallback == "source" else blocks
 
 
-def _section_blocks(page, sections, body_size, settings):
-    """Reflow each column pair independently, treating the divider as a subheading."""
+def _section_blocks(page, lines, sections, body_size, settings):
+    """Check that the regions own every line once, then reflow them independently."""
     if not sections or page.get_links() or page.first_annot or page.first_widget:
+        return None
+    included = [row for rows, _ in sections for row in rows]
+    if quality.order(lines, included) is not included:
         return None
     blocks = []
     for rows, layout in sections:
         band = _band_blocks(page, rows, layout, body_size, settings)
         if not band:
             return None
-        if blocks:
+        if blocks and layout:
             if band[0]["type"] != "heading":
                 return None
             band[0]["level"] = 2
@@ -1147,14 +1150,16 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             if not (original or table or info["ocr"] or info["scan"] or info["renewed"] or info["layered"]
                     or info["ocr_failed"] or semantic_contents or previous_contents or semantic_index or in_index
                     or branding or unresolved_rotation or any(r != "interleaved columns" for r in reasons)):
-                sections = divided_sections(lines, info["width"], body_size)
+                sections = three_columns(lines, info["width"], body_size)
+                if sections is None:
+                    sections = divided_sections(lines, info["width"], body_size)
                 if sections is None:
                     sections = framed_columns(lines, info["width"], body_size)
                 if sections is not None:
-                    # Never let one page-wide gutter override the independent
-                    # geometry of a second pair of columns with new margins.
+                    # A page-wide gutter can hide a third article or ignore
+                    # changing margins on opposite sides of a divider.
                     if not (info["images"] or drawings):
-                        section_blocks = _section_blocks(page, sections, body_size, settings)
+                        section_blocks = _section_blocks(page, lines, sections, body_size, settings)
                     if section_blocks:
                         columns = sections[0][1]
                     reasons = [] if section_blocks else ["interleaved columns"]
@@ -1194,7 +1199,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 warn("links_review", "Check the printed links on these pages. Their text is retained, but the PDF link destinations may be missing.", page_no)
             if mode != "facsimile" and any(unicodedata.bidirectional(c) in ("R", "AL") for line in lines for c in line["text"]):
                 warn("rtl_review", "Compare right-to-left text with the PDF. Check word order, punctuation, numbers, dots and diacritics. Automatic mode keeps uncertain layouts as page images.", page_no)
-            if columns and not semantic_index and not (semantic_contents and semantic_contents.get("blocks")):
+            has_columns = bool(columns or section_blocks)
+            if has_columns and not semantic_index and not (semantic_contents and semantic_contents.get("blocks")):
                 warn("columns", "Multiple text columns were detected. Review their reading order against the original page.", page_no)
             empty = not any(l["text"].strip() for l in lines)
             preserve = original or info["ocr_failed"] or (info["scan"] and not info["ocr"]) or empty or (mode == "auto" and bool(reasons))
@@ -1373,15 +1379,15 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 body_left = min((line["bbox"][0] for line in matching_body), default=0)
                 # A proper noun can begin a continued sentence. Require a long
                 # preceding paragraph plus an established, unindented body edge.
-                capital_continuation = (first["text"][:1].isupper() and len(prev_text.split()) >= 10 and not columns
+                capital_continuation = (first["text"][:1].isupper() and len(prev_text.split()) >= 10 and not has_columns
                     and len(matching_body) >= 3 and abs(first.get("_left", 0) - body_left) < max(2, body_size * .2))
                 # Arabic and Jawi do not have a lowercase signal. Require a
                 # full final line followed by an established right margin.
-                rtl_continuation = (previous_page_last.get("_rtl_full") and "_right" in first and not columns
+                rtl_continuation = (previous_page_last.get("_rtl_full") and "_right" in first and not has_columns
                     and len(prev_text.split()) >= 10 and ARABIC.match(first["text"])
                     and sum(abs(line["bbox"][2] - first["_right"]) < body_size * .2 for line in matching_body) >= 3)
                 if ((first["text"][:1].islower() or capital_continuation or rtl_continuation or chronology_wrap
-                     or (not columns and year_continuation(prev_text, first["text"])))
+                     or (not has_columns and year_continuation(prev_text, first["text"])))
                     and not re.search(r"[.!?:;؟؛۔][\"'”’»)]?\d{0,3}$", prev_text)
                     and first.get("_top", 9999) < info["height"] * .28 and previous_page_last.get("_near_bottom")
                     and abs(first.get("_size", body_size) - previous_page_last.get("_size", body_size))

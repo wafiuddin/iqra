@@ -15,6 +15,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `62492c8` |
 | 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `git log -1 -- docs/ROADMAP-10.md` |
 | 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `git log -1 -- docs/ROADMAP-11.md` |
+| 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `git log -1 -- docs/ROADMAP-12.md` |
 
 ## Iteration 1
 
@@ -212,3 +213,9 @@ Two of three [contents destinations](../tests/browser/shared-destination.spec.cj
 ### Detect a marker on the wrong paragraph
 
 Moving one marker to a note shifted the destination from screen 2 to 9 in EPUB and 3 to 10 in KEPUB. Both passed EPUBCheck without warnings. The new [source comparison](EXPORT_CHECKS.md) rejects them. All 66 checks passed, including the 16 cases that failed before the change. Printed labels may share a destination only when the saved spans support it. Fixed sheets and split halves retain separate handling.
+
+### Read three columns independently
+
+Ten of twelve initial cases failed. All 13 [three-column checks](COLUMNS.md#three-parallel-articles) now pass, including a simulated duplicated row replacing a missing one. Four clear layouts kept their 27 paragraphs in order with emphasis. Uncertain cases preserved the sheet. Nine integrated browser checks passed. The 18 sample exports retained all 640 screens and 320 source link positions.
+
+The next independent mixed-language fixture retained the right words but misplaced closing punctuation on the opposite side of an Arabic sentence. Another clean page combining six Latin and Arabic-script paragraphs lost all editable text in automatic mode.

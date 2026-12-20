@@ -16,6 +16,13 @@ pdf, rows = edge_pdf(), expected_order()
 `);
 });
 
+test('three asymmetric articles read down each column from start to end', async ({page, request}, testInfo) => {
+  await checkColumns(page, request, testInfo, 'three', ['A00', 'A08', 'B00', 'B08', 'C00', 'C08'], `
+from test_three_columns import three_pdf, triples, EMPHASIS
+pdf, rows = three_pdf(), triples()
+`);
+});
+
 async function checkColumns(page, request, testInfo, key, targets, fixture) {
   const root = path.resolve(__dirname, '../..');
   const {encoded, order, emphasis} = JSON.parse(execFileSync(path.join(root, '.venv/bin/python'), ['-c', `

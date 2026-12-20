@@ -8,9 +8,11 @@ The existing centered-column check runs first. If it finds no columns, [the seco
 
 A heading across the top comes first. A heading confined to the left column stays with that column. If a second heading separates two complete pairs of columns, the upper pair comes first. The second heading then introduces the lower pair. Each region can have its own margins.
 
+Splitting the page into two regions requires one large heading with clear space above and below. Its lettering must reach into both columns in both regions. Each pair must independently pass the prose and spacing checks. Iqra checks that every line in each region appears once and that formatting keeps the text in order. The divider becomes a subheading within the chapter.
+
 Some articles share a full-width introduction or conclusion. Iqra measures the two columns separately from those wide lines. The introduction must end above **both** articles and the conclusion must start below **both**. A short local heading inside an article stays a subheading. An explicit chapter label such as *Chapter 2* can still open a chapter.
 
-This requires one large heading with clear space above and below. Its lettering must reach into both columns in both regions. Each pair must independently pass the prose and spacing checks. Iqra checks that every line in each region appears once and that formatting keeps the text in order. The divider becomes a subheading within the chapter.
+Three articles can also look like two columns when the margins are uneven. Iqra checks for three parallel groups before using a two-column reading order. It reads down each verified group from left to right. If the third group looks like a sidebar, amounts or a partial article, automatic mode keeps the original sheet.
 
 Automatic mode preserves the sheet when a likely divider has too little space, an uncertain margin, a sidebar, another crossing line, artwork, an active link or a change of direction. A preserved image keeps the appearance of a link without making it clickable. The original PDF remains available.
 
@@ -21,7 +23,7 @@ Scanned text, right-to-left text, drawings, pictures and unresolved rotations do
 Run these tests from the repository root and use the [isolated browser setup](AI_CONTEXT.md#browser-tests-in-a-separate-library) for the [single pair](../tests/browser/uneven-columns.spec.cjs) and [divided page](../tests/browser/column-sections.spec.cjs).
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py tests/test_column_edges.py
+.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py tests/test_column_edges.py tests/test_three_columns.py
 ```
 
 The [fixture](../tests/test_uneven_columns.py) draws the rows in shuffled order on a 612-point sheet. The second column starts at 267, 325 or 372 points. Five of seven cases failed before the fix. All seven now pass.
@@ -51,3 +53,11 @@ The [cycle 11 examples](../tests/test_column_edges.py) place a full-width introd
 The first run reproduced 16 failures in 17 cases. The revised check looks for wide lines occupying at least 55% of the sheet. It measures a gutter in the remaining text, requires the wide lines to extend into both columns and leaves at least one body font size of vertical space between each edge and the nearest article. A line touching either article or a sentence inside the columns makes the order uncertain.
 
 The tests require the correct order and emphasis in the saved book, EPUB and KEPUB at all three widths. They also check a genuine chapter label. Five uncertain cases exercise an interruption, insufficient space, a sidebar, an uneven start and a link. The [browser comparison](../tests/browser/column-sections.spec.cjs) visits the introduction, each article, the local heading and the conclusion with **Find in book** at two sizes.
+
+## Three parallel articles
+
+In cycle 12, two asymmetric [three-column sheets](../tests/test_three_columns.py) interleaved one pair of articles. The centered sheet and one with staggered starts became images. Ten of the first twelve tests failed.
+
+Each of three groups now needs five substantial body lines, at least four starts in their common vertical span and a clear margin. Both gutters must stay empty for the full height of the articles. An optional wide title must sit above the body. Each article is checked separately. The complete set of sections also has to account for every original line exactly once.
+
+The four clear sheets keep all 27 paragraphs and the three italic passages in the saved book and both formats. The browser check follows the first and last line of each article at desktop and phone widths. The remaining tests check uncertain layouts, links and a simulated error that repeats a line from another column in place of an omitted one. Each fallback must keep the original sheet in both formats.
