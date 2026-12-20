@@ -113,6 +113,17 @@ def inline(block, note_ids=()):
     return _passage_text(block.get("text", ""))
 
 
+# A reading notebook pairs each excerpt with the reader's own text. Keep
+# the distinction visible in monochrome and under user-selected colors.
+_NOTEBOOK_CSS = """
+h1 { margin: .85em 0 .55em; font-size: 1.55em; }
+h2 { border-top: 1px solid; padding-top: .6em; margin: 1.5em 0 .8em; font-size: .95em; font-weight: bold; }
+blockquote { margin: .7em 0; }
+blockquote p { border-left: .16em solid; padding: 0 .85em; }
+blockquote p[dir="rtl"] { border-left: 0; border-right: .16em solid; }
+"""
+
+
 def book_css(settings, language="en", *, mixed=False):
     rtl = is_rtl_language(language)
     spacing = settings.get("paragraph_spacing", "indented")
@@ -246,6 +257,8 @@ def build_epub(book, directory: Path, output: Path):
     mixed = not fixed and not rtl and any(text_direction(s, "ltr") == "rtl" for s in _reading_text(chapters))
     files = {"EPUB/styles.css": PAGE_CSS if fixed else book_css(book["settings"], language, mixed=mixed)}
     manifest = [('css', 'styles.css', 'text/css', '')]
+    if book.get("publication_type") == "notebook":
+        files["EPUB/styles.css"] += _NOTEBOOK_CSS
     # Font coverage is independent of a paragraph's first strong letter.
     if not fixed and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
         public = Path(__file__).resolve().parents[1] / "frontend/public"

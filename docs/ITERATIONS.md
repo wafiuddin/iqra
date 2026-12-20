@@ -43,6 +43,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `git log -1 -- docs/ROADMAP-37.md` |
 | 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `git log -1 -- docs/ROADMAP-38.md` |
 | 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `git log -1 -- docs/ROADMAP-39.md` |
+| 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `git log -1 -- docs/ROADMAP-40.md` |
 
 ## Iteration 1
 
@@ -488,3 +489,11 @@ All 30 plain-note tests passed, including four PDF regressions and six nearby ne
 A [single-page example](PLAIN_NOTES.md#when-the-notes-outweigh-the-main-text) had three spurious headings and a paragraph containing two notes. It now has three regular paragraphs, a separate numbered caption and two linked notes. Classification uses the larger type only on a confirmed page.
 
 All 200 targeted tests passed, including 45 plain-note cases. The browser showed the PDF beside the restored prose and followed both links and returns. The same paths worked in both downloads at two sizes. A separate review of the notebook example showed a repeated source title on the first screen.
+
+## Iteration 40
+
+### Distinguish quotations from personal writing
+
+In the separate [reading notebook](NOTEBOOK.md), a chapter that already names the book needs no duplicate credit line for its title. The source author still appears. A dark rule on the starting side of each quotation distinguishes the original words from the reader’s comment in grayscale.
+
+Both versions of the duplicate-title test failed on the earlier exporter. The group of 100 checks passed after the change. Opening the English and Jawi notebook showed a single title and quotation rules on the left and right respectively. The rules apply only to notebooks.

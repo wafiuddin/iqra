@@ -38,7 +38,8 @@ def _chapter(book, rows, index):
         # Keep the attribution on the opening selected page. A standalone
         # frontispiece would take that page's navigation anchor.
         source = book["metadata"]["title"]
-        add(first, "paragraph", source, runs=[dict(text=source, italic=True)])
+        if source.split() != first["chapter_title"].split():
+            add(first, "paragraph", source, runs=[dict(text=source, italic=True)])
         if credit := _source_credit(book):
             add(first, "paragraph", credit)
     for row in rows:
@@ -72,6 +73,7 @@ def export_bytes(book: dict, entries: list[dict], format_: str) -> bytes:
     settings = book.get("settings") or {}
     notebook = {
         "id": uuid4().hex,
+        "publication_type": "notebook",
         "metadata": {"title": "Reading notes · " + metadata["title"], "author": "",
                      "language": metadata.get("language") or "en"},
         "settings": {"cover_page": None, "paragraph_spacing": "spaced", "alignment": "left",

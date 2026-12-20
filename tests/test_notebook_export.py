@@ -160,3 +160,21 @@ def test_full_notebook_keeps_the_first_and_last_passage_and_source_binding():
             entry["quote"] for entry in reversed(entries)]
         notes = [_text(p) for p in chapter.findall(".//{*}p") if _text(p) == entries[0]["note"]]
         assert len(notes) == 300
+
+
+@pytest.mark.parametrize("format_", ["epub", pytest.param("kepub", marks=pytest.mark.skipif(
+    not storage.tool_path("kepubify"), reason="Install kepubify to compare the KEPUB notebook"))])
+def test_notebook_with_book_title_as_chapter_prints_one_title_and_distinct_quotes(format_):
+    book = _book()
+    entry = _entry("first", 1, "First light.", "Compare this with the final page.")
+    entry["chapter_title"] = book["metadata"]["title"]
+    data = notebook_export.export_bytes(book, [entry], format_)
+    with ZipFile(BytesIO(data)) as archive:
+        chapter = ET.fromstring(archive.read("EPUB/chapter-1.xhtml"))
+        body = chapter.find("{*}body")
+        assert _text(body).count(entry["chapter_title"]) == 1
+        assert _text(body).count("Mira Tan · Editor") == 1
+        assert [_text(p) for p in chapter.findall(".//{*}blockquote/{*}p")] == [entry["quote"]]
+        css = archive.read("EPUB/styles.css").decode()
+        assert "border-left:" in css and "border-right:" in css
+    assert "border-left:" not in epub.book_css({})

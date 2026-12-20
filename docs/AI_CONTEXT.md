@@ -424,3 +424,7 @@ Treat a bare number as a [hanging continuation](PLAIN_NOTES.md#dates-and-measure
 ## Note-heavy pages
 
 Keep the [local type-size recovery](PLAIN_NOTES.md#when-the-notes-outweigh-the-main-text) after ordinary note detection. Require a single short dividing rule, a detached band and three aligned regular prose lines, two with distinct matching references and one without. Recheck the whole band in order. Do not retune the rest of the document, use OCR glyphs as native evidence or absorb a nearby numbered caption. Keep [negative cases](../tests/test_plain_notes.py) and [browser return paths](../tests/browser/printed-lines.spec.cjs) with changes to page roles.
+
+## Reading notebook typography
+
+Set the notebook publication type only on the temporary export. In [the first selected chapter](../backend/notebook_export.py) print the title once if it already matches the heading after normalizing spaces. Keep the author, translator or editor credit. Preserve structured quotation markup and set its rule by the direction of each paragraph. Check [both formats](../tests/test_notebook_export.py) and keep this CSS out of ordinary books.
