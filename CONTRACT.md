@@ -142,3 +142,7 @@ A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads 
 - `GET /api/library/usage` returns `{books:[{id,source,current,undo,total}],total}` measured in bytes on demand. Totals can change during conversion.
 - `POST /api/library/download` accepts `{ids,format}` with 1–200 IDs and `epub` or `kepub`. One ZIP contains current validated ready files. Duplicate IDs collapse. Busy or incomplete editions are omitted. An empty result returns 409.
 - `GET /api/books/{id}/backup` creates an unencrypted Iqra ZIP with the PDF, saved edition and available undo point. `POST /api/restore` takes one multipart `file` up to 512 MiB and returns a new book with status code 201 after regenerating exports. See [the backup format](docs/PORTABLE.md).
+
+## Verified content
+
+New export reports can include `validation.content` keyed by checked format. Each result contains integer `blocks` and `images` counts as defined in [the content check](docs/EXPORT_CHECKS.md). Older results have no such guarantee. An absent or stale download cannot inherit a match. On failed direct KEPUB conversion the already checked EPUB can stay available. The overall report is failed.

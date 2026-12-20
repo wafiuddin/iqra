@@ -86,6 +86,7 @@ def export(book_id, format_):
 def prepare_exports(book, directory, format_, progress=None):
     """Build into the provided edition directory without publishing it."""
     from backend.epub import build_epub, build_kepub, validate_epub
+    from backend import fidelity
 
     def report():
         if progress:
@@ -106,6 +107,13 @@ def prepare_exports(book, directory, format_, progress=None):
     report()
     if validation["status"] != "passed":
         raise ValueError("The ebook did not pass validation. Review the validation report before exporting again.")
+    try:
+        validation["content"] = {"epub": fidelity.verify(book, directory, epub)}
+    except fidelity.Mismatch as exc:
+        validation["status"] = "failed"
+        validation["messages"].append(str(exc))
+        report()
+        raise ValueError("EPUB content check failed. " + str(exc)) from exc
     book.setdefault("exports", {})["epub"] = f"/api/books/{book_id}/download/epub"
     report()
     if format_ in ("kepub", "both"):
@@ -113,13 +121,17 @@ def prepare_exports(book, directory, format_, progress=None):
         report()
         kobo_report = {}
         try:
-            build_kepub(epub, destination / "book.kepub.epub", report=kobo_report)
+            kepub = destination / "book.kepub.epub"
+            build_kepub(epub, kepub, report=kobo_report)
+            validation["content"]["kepub"] = fidelity.verify(book, directory, kepub)
         except ValueError as exc:
-            book["validation"] = {"status": "failed", "engine": kobo_report.get("engine", "KEPUB checks"),
+            if isinstance(exc, fidelity.Mismatch):
+                kobo_report.setdefault("messages", []).append(str(exc))
+            book["validation"] = {"status": "failed", "content": validation["content"], "engine": kobo_report.get("engine", "KEPUB checks"),
                                   "messages": ["EPUB passed. KEPUB export needs attention."] + kobo_report.get("messages", [str(exc)])}
             report()
             raise
-        book["validation"] = {"status": "passed", "engine": validation["engine"],
+        book["validation"] = {"status": "passed", "engine": validation["engine"], "content": validation["content"],
                               "messages": ["EPUB:"] + validation["messages"] + ["KEPUB:"] + kobo_report["messages"]}
         book["exports"]["kepub"] = f"/api/books/{book_id}/download/kepub"
     book.update(status="ready", stage="Your ebook is ready", progress=100, error=None)

@@ -252,3 +252,7 @@ Keep [word joins](WORD_WRAPS.md) separate from layout detection. Only consume a 
 ## Interior art used as a cover
 
 Deduplicate a PDF cover only when the first reading block matches its page and full-sheet image and has no caption. Remove that occurrence alone. Preserve interior copies, alternate covers and single-page books. See [the map regression](COVER_CONTENT.md). Test the actual source destination and image in both downloads. An EPUBCheck pass alone missed this failure.
+
+## Check downloads against saved content
+
+Call [the content comparison](EXPORT_CHECKS.md) after format validation and before adding each export URL. Match blocks independently in spine order, including repeated art and printed labels. Do not verify against the same generated XHTML used to write the book. Keep image reads bounded. Never include private phrases or paths in mismatch messages. Preserve a verified EPUB on direct KEPUB failure, and the whole prior edition on a failed staged replacement. See `test_fidelity.py`, `test_export_checks.py` and `test_editions.py`.

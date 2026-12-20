@@ -181,6 +181,18 @@ def page_document(title, language, image, path, alt, page=None):
     return document(title, body, language, viewport)
 
 
+def needs_heading(blocks, title):
+    image_only = bool(blocks) and all(b["type"] == "image" for b in blocks)
+    normalized_title = " ".join(title.split()).casefold()
+    has_opening_heading = (bool(blocks) and blocks[0]["type"] == "heading") or any(
+        block["type"] == "heading" and " ".join(block.get("text", "").split()).casefold() == normalized_title
+        for block in blocks[:4])
+    if (len(blocks) >= 2 and blocks[0].get("image_role") == "chapter-mark"
+            and blocks[1]["type"] == "heading"):
+        has_opening_heading = True
+    return not has_opening_heading and not image_only
+
+
 def build_epub(book, directory: Path, output: Path):
     metadata = book["metadata"]
     language = metadata.get("language", "en")
@@ -313,16 +325,8 @@ def build_epub(book, directory: Path, output: Path):
         blocks = chapter.get("blocks", [])
         note_ids = linked_notes(blocks)
         # A standalone facsimile page should not gain an invented heading above it.
-        image_only = bool(blocks) and all(b["type"] == "image" for b in blocks)
         body = [f'<section epub:type="chapter" id="chapter-{index + 1}">']
-        normalized_title = " ".join(title.split()).casefold()
-        has_opening_heading = (bool(blocks) and blocks[0]["type"] == "heading") or any(
-            block["type"] == "heading" and " ".join(block.get("text", "").split()).casefold() == normalized_title
-            for block in blocks[:4])
-        if (len(blocks) >= 2 and blocks[0].get("image_role") == "chapter-mark"
-                and blocks[1]["type"] == "heading"):
-            has_opening_heading = True
-        if not has_opening_heading and not image_only:
+        if needs_heading(blocks, title):
             body.append(f"<h1{text_dir(title)}>{xml_text(title)}</h1>")
         in_list = None
         for block in blocks:

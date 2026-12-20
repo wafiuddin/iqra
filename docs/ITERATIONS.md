@@ -82,3 +82,9 @@ The [four-page map](COVER_CONTENT.md) had four saved chapters. In both outputs t
 Testing the map revealed six focus stops for three printed links, last row first. File preview now groups touching fragments of one link and orders the rows. Eight backend and three browser cases passed. Both file formats opened the dark map from the first Tab stop and **Return** led back to contents. Previewing a saved file left the book unchanged. See [the map test](COVER_CONTENT.md). The next cycle extends this kind of content check to every export.
 
 ## Iteration 5
+
+### Saved content check
+
+The [new comparison](EXPORT_CHECKS.md) reads the validated EPUB and KEPUB separately before exposing each download. Eleven structurally valid damaged editions were rejected. Six of those also passed EPUBCheck in independent trials. Clean covers, RTL spreads, linked notes, inline edits, generated headings and repeated images passed. All 16 verifier and publication tests passed. The expanded 63-case integration run covered recovery, older editions, portable projects, semantic exports, maps and tables.
+
+The existing rollback test previously injected a stale EPUB to reach a simulated KEPUB failure. It now builds a fresh EPUB from the replacement asset so the intended KEPUB failure remains reachable. Separate tests deliberately inject stale content in each format and check all progress updates.

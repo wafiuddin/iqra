@@ -273,7 +273,7 @@ def test_rebuild_export_failure_preserves_existing_files_and_settings(monkeypatc
     monkeypatch.setattr(worker, "_extract_candidate", extract)
     monkeypatch.setattr(worker, "tool_path", lambda _: "kepubify")
     if failed_format == "kepub":
-        monkeypatch.setattr(epub, "build_epub", lambda book, path, dest: dest.write_bytes(published))
+        # Build from the replacement asset. A stale EPUB now fails before the KEPUB test.
         monkeypatch.setattr(epub, "epubcheck_paths", lambda: None)
         monkeypatch.setattr(epub, "build_kepub", reject_kepub)
     else:

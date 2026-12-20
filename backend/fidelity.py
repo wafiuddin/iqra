@@ -1,0 +1,150 @@
+"""Compare a newly validated reading spine to the editor's saved content."""
+from __future__ import annotations
+
+import re
+from html import unescape
+from itertools import zip_longest
+from xml.etree import ElementTree as ET
+from zipfile import BadZipFile, ZipFile
+
+from . import epub, spreads
+
+
+class Mismatch(ValueError):
+    """Report positions only. Book text and working paths stay out of the report."""
+
+
+def _normalized(text):
+    return " ".join(text.split())
+
+
+def _saved(text):
+    # Use the exporter's XML character policy, never its generated HTML.
+    return _normalized(unescape(epub.xml_text(text)))
+
+
+def _documents(book, directory):
+    """Expected content in reading order. Account for the cover without discarding art."""
+    settings = book["settings"]
+    direction = settings.get("page_direction", "auto")
+    if direction == "auto":
+        rtl = epub.is_rtl_language(book["metadata"].get("language", "en"))
+        direction = book.get("page_progression") or ("rtl" if rtl else "ltr")
+    chapters = spreads.ordered(book["chapters"], direction)
+    fixed = epub.page_edition(chapters)
+    cover_page = settings.get("cover_page")
+    external = book.get("cover", {}).get("source") in ("upload", "google", "openlibrary")
+    first = next(b for c in chapters for b in c["blocks"])
+    opening = (not external and first["type"] == "image" and not first.get("text")
+               and first["source_page"] == cover_page and first.get("src") == f"page-{cover_page}.jpg")
+    has_cover = external or (cover_page is not None and (directory / "assets/cover.jpg").is_file())
+    other_content = sum(len(c["blocks"]) for c in chapters) > 1
+    consume = opening and has_cover and other_content
+    if has_cover and (not opening or other_content):
+        yield [dict(type="image", src="cover.jpg", alt=book["metadata"]["title"] + " cover")], None
+    for chapter in chapters:
+        blocks = chapter["blocks"]
+        if consume and blocks:
+            blocks = blocks[1:]
+            consume = False
+            if not blocks:
+                continue
+        if fixed:
+            for block in blocks:
+                yield [block], None
+        else:
+            yield blocks, chapter["title"] if epub.needs_heading(blocks, chapter["title"]) else None
+
+
+def _expected(blocks, heading):
+    if heading is not None:
+        yield "heading", _saved(heading)
+    for block in blocks:
+        kind = block["type"]
+        value = _saved(block.get("text", ""))
+        if kind == "image":
+            yield "image", "images/" + block["src"]
+            yield "description", _saved(block.get("alt") or "")
+            if value:
+                yield "caption", value
+        elif kind == "toc-entry":
+            yield "contents", (value, _saved(block.get("page_label") or ""))
+        elif kind in ("heading", "list-item", "index-entry"):
+            yield kind, value
+        else:
+            yield "text", value
+
+
+def _text(element):
+    return _normalized("".join(element.itertext())) if element is not None else ""
+
+
+def _actual(root):
+    # Read leaf blocks once. Inline styling and KEPUB position spans are
+    # transparent, but joining across two paragraphs must still fail.
+    for element in root.find("{*}body").iter():
+        tag = element.tag.rsplit("}", 1)[-1]
+        if tag == "img":
+            yield "image", element.get("src", "")
+            yield "description", _normalized(element.get("alt", ""))
+        elif tag == "figcaption" and _text(element):
+            yield "caption", _text(element)
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            yield "heading", _text(element)
+        elif tag == "li" and element.get("class") == "toc-entry":
+            title = element.find('.//{*}span[@class="toc-title"]')
+            label = element.find('.//{*}span[@class="toc-page"]')
+            yield "contents", (_text(title), _text(label))
+        elif tag == "li":
+            yield "list-item", _text(element)
+        elif tag == "p":
+            value = _text(element)
+            # Unnumbered notes receive a generated backlink. Numeric labels
+            # are part of the saved text and must remain in the comparison.
+            link = element.find('.//{*}a[@aria-label="Back to reference ↩"]')
+            if link is not None and _text(link) == "↩":
+                value = value.removeprefix("↩").lstrip()
+            yield "index-entry" if element.get("class") == "index-entry" else "text", value
+
+
+def _same_image(archive, directory, name):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)", name):
+        return False
+    with archive.open("EPUB/images/" + name) as saved, (directory / "assets" / name).open("rb") as asset:
+        while True:
+            chunk = asset.read(256 * 1024)
+            if saved.read(256 * 1024) != chunk:
+                return False
+            if not chunk:
+                return True
+
+
+def verify(book, directory, archive_path):
+    """Read one spine document at a time. Fail closed on lost, repeated or changed content."""
+    checked = set()
+    try:
+        with ZipFile(archive_path) as archive:
+            package = ET.fromstring(archive.read("EPUB/package.opf"))
+            manifest = {el.attrib["id"]: el.attrib["href"] for el in package.find("{*}manifest")}
+            order = [manifest[ref.attrib["idref"]] for ref in package.find("{*}spine")]
+            if order and order[0] == "kepubify-titlepage-dummy.xhtml":
+                order.pop(0)
+            for pos, (name, expected) in enumerate(zip_longest(order, _documents(book, directory)), 1):
+                if name is None or expected is None:
+                    raise Mismatch(f"The reading order changed at section {pos}.")
+                root = ET.fromstring(archive.read("EPUB/" + name))
+                for index, (wanted, actual) in enumerate(zip_longest(_expected(*expected), _actual(root)), 1):
+                    if wanted == ("description", "") and actual and actual[0] == "description":
+                        # A generated fallback is allowed when no description was supplied.
+                        continue
+                    if actual != wanted:
+                        raise Mismatch(f"Content differs in section {pos} at item {index}.")
+                    kind, value = actual
+                    if kind == "image" and value not in checked:
+                        if not _same_image(archive, directory, value.removeprefix("images/")):
+                            raise Mismatch(f"Illustration differs in section {pos} at item {index}.")
+                        checked.add(value)
+    except (BadZipFile, KeyError, OSError, ET.ParseError, AttributeError) as exc:
+        raise Mismatch("Could not compare the saved book with the download.") from exc
+    return {"blocks": sum(len(c["blocks"]) for c in book["chapters"]),
+            "images": sum(b["type"] == "image" for c in book["chapters"] for b in c["blocks"])}
