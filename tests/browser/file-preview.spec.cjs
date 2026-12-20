@@ -140,3 +140,53 @@ test('after following a note, compare layouts at the same end of the saved chapt
     expect(await read()).toEqual(saved);
   }finally{await request.delete(endpoint);}
 });
+
+test('return from a note through its chapter to printed contents in both saved files',async({page,request})=>{
+  const created=await (await request.post('/api/demo?sample=moon')).json();
+  const url='/api/books/'+created.id;
+  const read=async()=>(await request.get(url)).json();
+  try{
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const chapters=[
+      {id:'map',title:'Contents',source_page:2,blocks:[
+        {id:'crossing',type:'toc-entry',text:'Crossing',source_page:2,target_page:3,page_label:'12'}]},
+      {id:'cross',title:'Crossing',source_page:3,blocks:[
+        {id:'light',type:'paragraph',source_page:3,text:'Beacon1',
+          runs:[{text:'Beacon'},{text:'1',superscript:true,note_id:'note-3-1'}]},
+        ...Array.from({length:10},(_,i)=>({id:'t-'+i,type:'paragraph',source_page:3,
+          text:'The moon lit the vessel. '.repeat(8).trim()})),
+        {id:'note-3-1',type:'footnote',source_page:3,text:'1 Near the old port.'},
+      ]}];
+    expect((await request.put(url,{data:{chapters}})).ok()).toBe(true);
+    expect((await request.post(url+'/export',{data:{format:'both'}})).ok()).toBe(true);
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const saved=await read();
+    await page.goto('/#'+created.id);
+    await page.getByRole('button',{name:'File preview'}).click();
+    const d=page.getByRole('dialog');
+    const frame=d.locator('.file-frame img');
+    const link=d.getByRole('button',{name:/Link to screen/}).first();
+    const back=d.getByRole('button',{name:'Return'});
+    for(const format of ['EPUB','KEPUB']){
+      if(format==='KEPUB') await d.getByLabel('Preview format').selectOption('kepub');
+      await expect(frame).toHaveAccessibleName(new RegExp('^'+format+' screen '));
+      const start=await frame.getAttribute('alt');
+      const jump=async()=>{
+        const dest=format+' screen '+(await link.getAttribute('aria-label')).split(' ').pop();
+        await link.click();
+        await expect(frame).toHaveAttribute('alt',dest);
+        return dest;
+      };
+      const chapter=await jump();
+      const note=await jump();
+      expect(new Set([start,chapter,note]).size).toBe(3);
+      if(format==='EPUB') await back.click();
+      else expect(await jump()).toBe(chapter);
+      await expect(frame).toHaveAttribute('alt',chapter);
+      await back.click();
+      await expect(frame).toHaveAttribute('alt',start);
+      await expect(back).toHaveCount(0);
+    }
+    expect(await read()).toEqual(saved);
+  }finally{await request.delete(url);}
+});

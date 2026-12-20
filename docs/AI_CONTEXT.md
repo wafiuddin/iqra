@@ -380,3 +380,7 @@ Use [review positions](CHANGED_BLOCKS.md) only to show the parts worth checking.
 ## Partial page replacements
 
 Use the [paragraph eligibility rules](KEEP_PARAGRAPHS.md) on both proposal and apply. Never infer consent from the focus filter or submit edited text from the comparison dialog. Recompute eligibility from the staged file, saved book and warnings. Preserve IDs and verified styles on kept rows, fail closed on uncertain or repeated rows, and verify both new downloads and exact undo. Run test_keep_paragraphs.py and preview-changes.spec.cjs.
+
+## Given names and nested jumps
+
+Protect explicit roles when a person's name begins with Oleh. Retain the ambiguous unmarked Malay and Indonesian examples in test_credit_ambiguity.py. For [nested navigation](FILE_PREVIEW.md#returning-through-linked-screens), pop a link that leads straight back, keep the prior jump and clear stale history after a layout change. Exercise both file-preview.spec.cjs return paths.

@@ -35,3 +35,7 @@ At 360 pixels wide, check that each action sends one render request, both note l
 Printed titles and adjoining folios that share one target take one Tab stop. Enter opens the destination. The overlay sorts rows vertically, using the first strong letter on the screen to order links within a row. Mixed-direction lines can still need visual review. See [the cover and map check](COVER_CONTENT.md).
 
 Use Left and Right to turn in the book’s reading direction. For right-to-left books, Left goes forward. Page Down always advances and Page Up always goes back. When a selector or input has focus its normal keys stay available. Closing the dialog leaves the main reader where it was.
+
+### Returning through linked screens
+
+Follow a title on a printed contents page, then a note. **Return** goes back to the chapter and a second **Return** goes back to contents. Choosing the note’s own return link also removes that jump from the history. Links on the same screen add nothing. The dialog remembers up to 32 previous link screens until it closes or you change the layout. Page turns do not add a jump.

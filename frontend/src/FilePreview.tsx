@@ -20,7 +20,8 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
   const [enlarged, setEnlarged] = useState(false);
   const [screen, setScreen] = useState<number>();
   const [position, setPosition] = useState<Frame['position']>();
-  const [back, setBack] = useState<number>();
+  const [history, setHistory] = useState<number[]>([]);
+  const back = history.at(-1);
   const [frame, setFrame] = useState<Frame>();
   const [error, setError] = useState('');
   const busy = !frame && !error;
@@ -67,8 +68,16 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
     // When a reflow collapses an entire chapter to one screen, keep the
     // original fraction until the reader turns a page again.
     if (screen !== undefined && frame) setPosition(frame.position);
-    setBack(undefined);
+    setHistory([]);
     setScreen(undefined);
+  }
+  function follow(target: number) {
+    if (!frame || target === frame.screen) return;
+    // A note's own backlink should unwind one jump, without trapping
+    // the reader in a permanent note / reference loop.
+    setHistory(stack => stack.at(-1) === target ? stack.slice(0, -1)
+      : [...stack.slice(-31), frame.screen]);
+    setScreen(target);
   }
   return <div className="file-view">
     <div className="file-options">
@@ -92,7 +101,7 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
         <img src={frame.image} alt={format.toUpperCase() + ' screen ' + frame.screen}/>
         {frame.links.map((link, i) => <button key={i} aria-label={'Link to screen ' + link.screen}
           style={{ left: link.x * 100 + '%', top: link.y * 100 + '%', width: link.width * 100 + '%', height: link.height * 100 + '%' }}
-          onClick={() => { setBack(frame.screen); setScreen(link.screen); }}/>)}
+          onClick={() => follow(link.screen)}/>)}
       </div>}
     </div>
     <div className="file-controls" dir={rtl ? 'rtl' : 'ltr'}>
@@ -101,7 +110,8 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
       <span role="status" dir="ltr">{frame && 'Screen ' + frame.screen + ' of ' + frame.total}</span>
       <button className="icon-button" aria-label="Next file screen" disabled={!frame || frame.screen >= frame.total}
         onClick={() => frame && setScreen(frame.screen + 1)}>{rtl ? <ChevronLeft size={18}/> : <ChevronRight size={18}/>}</button>
-      {back && <button className="text-button" disabled={busy} onClick={() => { setScreen(back); setBack(undefined); }}>Return</button>}
+      {back && <button className="text-button" disabled={!frame}
+        onClick={() => { setScreen(back); setHistory(stack => stack.slice(0, -1)); }}>Return</button>}
     </div>
     <p>Grayscale simulation of the saved file. Your device may paginate differently.</p>
   </div>;

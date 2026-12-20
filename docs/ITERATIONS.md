@@ -32,6 +32,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `git log -1 -- docs/ROADMAP-26.md` |
 | 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `git log -1 -- docs/ROADMAP-27.md` |
 | 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `git log -1 -- docs/ROADMAP-28.md` |
+| 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `git log -1 -- docs/ROADMAP-29.md` |
 
 ## Iteration 1
 
@@ -381,3 +382,9 @@ The release review found two remaining losses of context. A name such as *By Ole
 ### Protect a given name
 
 An independent regression review found that *By Oleh Koval* could retain the word *By* or lose the given name. Twelve of the initial 24 cases failed. The final metadata run passed 257 checks across eight suites, including 25 new cases. Both downloads passed EPUBCheck without warnings and the browser kept the full print line and the correct name in Book details. [An untagged bare name](MULTILINGUAL_CREDITS.md) remains ambiguous. To preserve single-name Malay and Indonesian credits, *Oleh Koval* with no other evidence suggests *Koval*.
+
+### Return through multiple reading links
+
+The [file dialog](FILE_PREVIEW.md#returning-through-linked-screens) now keeps the last 32 screen jumps. A real exported contents → chapter → note fixture returned twice in EPUB and used the publication’s own backlink before returning to contents in KEPUB. Both paths ended with an empty history and unchanged saved edition. The type check, build and 66 contrast checks passed.
+
+The next cycle checks all the changes together and supplies the difficult examples for inspection without requiring a personal PDF.
