@@ -2,7 +2,7 @@
 
 Each row links the plan that started the cycle to the results below. The [current roadmap](ROADMAP.md) is always the next work to tackle.
 
-| Cycle | Roadmap | Evidence | Milestone commits |
+| Cycle | Roadmap | Evidence | Commits or lookup |
 | --- | --- | --- | --- |
 | 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) | `3b0c38f` through `9039cc3` |
 | 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) | `2d5f206` through `ed147f9` |
@@ -13,10 +13,11 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) | `d06f2a4` through `db7e1d4` |
 | 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) | `ac20a08` through `f2b024a` |
 | 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `62492c8` |
+| 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `git log -1 -- docs/ROADMAP-10.md` |
 
 ## Iteration 1
 
-The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use each set of results to choose the next roadmap. The series now covers nine cycles and ends with a plan for cycle 10.
+The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use each set of results to choose the next roadmap. The first nine cycles led to a preview for edited projects. Later entries continue the same process.
 
 ### Device kit and capacity baseline
 
@@ -157,8 +158,6 @@ The regenerated [device kit](DEVICE_CHECKS.md) contains the nine original PDFs, 
 
 The next priority is a safe way to try improved extraction on previously edited books. Today, use **Retry page** for a local correction. Back up edited work before a whole-book rebuild. Re-exporting saved chapters updates the download checks without running new extraction.
 
-[Next roadmap](ROADMAP.md) · Preview conversion changes and refine uncertain pages
-
 ## Iteration 10
 
 ### Search from OCR review
@@ -176,3 +175,9 @@ Arabic line review recovered 21 of 30 previously missed final hamzas and 20 of 2
 ### Compare before replacing saved work
 
 [Preview changes](PREVIEW_CHANGES.md) compares up to eight selected pages. Browser tests covered an unsaved draft, cancelling a comparison and rejecting a stale preview after an edit in a second session. Selecting page 50 retained 99 unrelated review decisions on a 360-pixel screen. Undo restored the anchor. The 100-page backend trial kept its custom cover and a linked note. The 23 backend checks included timeout and rollback. Preview took 0.52–0.74 seconds and apply took 4.15–4.29 seconds in two measured trials. The first sampled peaks were 280,133 and 1,460,322 bytes of temporary files respectively. Selected groups replace whole pages, including their edits.
+
+### Verify the edition
+
+One phone comparison highlighted the correct word, then scrolled back to the search button when the dialog closed. The reader now waits until the dialog returns focus before locating the match. All nine targeted Chrome tests then passed, including the stronger focus assertion, and all 66 color checks passed. The 18 downloads matched the cycle 9 kit across 640 screens and 320 reflowable source links. No physical reader was mounted.
+
+Four additional newspaper probes interleaved their articles around a full-width introduction or closing sentence. Independent checks also exposed misleading OCR alternatives and valid links to the wrong destination. These findings drive the next plan.

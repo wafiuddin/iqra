@@ -284,3 +284,7 @@ Reflow [separate pairs of columns](COLUMNS.md) only with clear space above and b
 ## Comparing a range of pages
 
 [Preview changes](PREVIEW_CHANGES.md) must use saved settings on a temporary copy. Compare ordered blocks, styles, image bytes and note links, and close the affected range over both old and new joins. Keep changes unchecked and reject stale tokens. Validate both downloads before publishing. Test expiry, cancellation, an interrupted apply, the 100-page edit and undo, 99 retained reviews and a changed draft with `test_preview_changes.py` and `browser/preview-changes.spec.cjs`.
+
+## Reader focus after a jump
+
+Run the Find jump after the modal has restored focus. A highlight alone does not prove that the reader is visible. Check keyboard focus and viewport visibility at a phone width in `browser/uneven-columns.spec.cjs`.

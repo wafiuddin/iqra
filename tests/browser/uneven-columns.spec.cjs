@@ -42,6 +42,7 @@ sys.stdout.buffer.write(newspaper_pdf())
       await search.press('Enter');
       await expect.poll(() => page.evaluate(() =>
         Array.from(CSS.highlights.get('iqra-passage') || [])[0]?.toString())).toBe('R01');
+      await expect(page.locator('.ereader-viewport')).toBeFocused();
       await expect(rows.nth(12)).toBeInViewport();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     }

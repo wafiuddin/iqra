@@ -209,7 +209,9 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
       || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
     if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
   }, [sourceTarget?.request]);
-  useLayoutEffect(() => {
+  // Modal cleanup returns focus to the search button. Wait for that cleanup
+  // before scrolling a chosen passage into view on a stacked phone layout.
+  useEffect(() => {
     if (!findTarget || findTarget.chapterId !== chapter?.id) return;
     const element = contentRef.current?.querySelector<HTMLElement>(
       `[data-block-id="${CSS.escape(findTarget.blockId)}"]`);
