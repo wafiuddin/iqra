@@ -187,3 +187,7 @@ Four additional newspaper probes interleaved their articles around a full-width 
 ### Check a short OCR word
 
 All three [word-filter checks](../tests/browser/word-matches.spec.cjs) first failed. An Indonesian fixture gave 220 substrings instead of 44 words. All eight browser and search checks passed after filtering before pagination. The 320-pixel case selected exactly the chosen word after changing both filters. The query stayed local.
+
+### Reading links in the actual downloads
+
+Fourteen deliberately redirected or broken links across EPUB and KEPUB passed the earlier content comparison. The new [link checks](EXPORT_CHECKS.md) compare the printed destination and both directions of each uniquely paired note, including accessible labels. Twenty-four link checks and 31 related cases passed. Orphan notes and intentionally unlinked rows remain readable. A source marker can still be moved to a later paragraph while keeping a valid target. That needs an independent check.

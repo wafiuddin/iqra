@@ -10,6 +10,16 @@ The comparison checks text and block order, printed labels, punctuation, accents
 
 A match verifies the saved reading content in that file. It cannot identify an OCR error already in the saved text, judge the original reading order, verify each style or predict a device's pagination. Compare scans against the PDF. Follow key links in [File preview](FILE_PREVIEW.md).
 
+## Printed contents and notes
+
+A link can point to an existing chapter and still take the reader to the wrong passage. The content check builds a map from saved source pages to their reading sections independently of the printed links in the archive.
+
+- Each linked contents row must lead to the saved PDF page. A page entirely contained in a paragraph that began on an earlier sheet shares the earlier destination. A block starting on that page takes priority. Rows without a confirmed destination or pointing outside the selected range stay plain.
+- A footnote needs one matching superscript reference in the same chapter. Iqra checks the reference and its destination, the note ID, the return destination and the accessible return label. It accepts a generated return arrow for an unnumbered note.
+- An orphaned note, a duplicate reference, an edited paragraph with stale formatting or a reference separated from its note by a chapter split must not gain a link.
+
+These checks cover links in the printed reading content. Check where a target opens on the rendered screen separately. A valid destination can still have a misplaced page marker.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -21,3 +31,5 @@ Older editions have no content counts. Generate the files again from the saved b
 The [mutation tests](../tests/test_fidelity.py) include punctuation, a reordered spine, a missing chapter, repeated or exchanged paragraphs, an omitted image occurrence, replaced PNG bytes, a missing description, a changed caption and a changed printed label. All 11 changed files passed structural checks. The new comparison rejected all 11. Separate [publication tests](../tests/test_export_checks.py) check that an unconfirmed file is never advertised, including in progress updates.
 
 The [browser scenarios](../tests/browser/export-check.spec.cjs) cover old results, a failed pair, stale drafts and a 320 px dialog. The [studio check](../tests/browser/studio.spec.cjs) edits a real PDF and compares both displayed counts with the newly saved chapters before downloading the files.
+
+The [reading-link cases](../tests/test_reading_links.py) independently alter seven details in EPUB and again in KEPUB. All 14 damaged files passed structural validation and the earlier content check. The new check rejects each one, including a return redirected to a different valid superscript. Eight more cases compare unchanged downloads against edited destination choices. The two valid controls include shared page labels, excluded destinations and unlinked notes.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from html import unescape
 from itertools import zip_longest
 from xml.etree import ElementTree as ET
@@ -56,7 +57,38 @@ def _documents(book, directory):
             yield blocks, chapter["title"] if epub.needs_heading(blocks, chapter["title"]) else None
 
 
-def _expected(blocks, heading):
+def _page_targets(order, documents):
+    """Match each saved source page to its first reading document, excluding the cover."""
+    targets = {}
+    continuations = []
+    for name, (blocks, _) in zip(order, documents):
+        for block in blocks:
+            page = block.get("source_page")
+            if page:
+                targets.setdefault(page, f"{name}#page-{page}")
+                if block.get("source_end_page", page) > page:
+                    continuations.append((page, block["source_end_page"]))
+    # A continuation aliases the original block only when no block starts
+    # on that page. A destination excluded by a page range stays unlinked.
+    for start, end in continuations:
+        for page in range(start + 1, end + 1):
+            targets.setdefault(page, targets[start])
+    return targets
+
+
+def _references(block):
+    """Only intact runs in supported reading blocks can own a footnote."""
+    if block["type"] in ("heading", "paragraph", "quote", "list-item"):
+        runs = block.get("runs") or []
+        if runs and "".join(r["text"] for r in runs) == block["text"]:
+            for run in runs:
+                if run.get("superscript") and run.get("note_id"):
+                    yield run["note_id"], _saved(run["text"])
+
+
+def _expected(blocks, heading, targets):
+    counts = Counter(key for b in blocks for key, _ in _references(b))
+    paired = {b["id"] for b in blocks if b["type"] == "footnote" and counts[b["id"]] == 1}
     if heading is not None:
         yield "heading", _saved(heading)
     for block in blocks:
@@ -68,11 +100,18 @@ def _expected(blocks, heading):
             if value:
                 yield "caption", value
         elif kind == "toc-entry":
-            yield "contents", (value, _saved(block.get("page_label") or ""))
+            href = targets.get(block.get("target_page"))
+            yield "contents", (value, _saved(block.get("page_label") or ""), [href] if href else [])
         elif kind in ("heading", "list-item", "index-entry"):
             yield kind, value
         else:
+            if kind == "footnote":
+                key = block["id"]
+                yield "return", (key, [f"#ref-{key}"]) if key in paired else (None, [])
             yield "text", value
+        for key, marker in _references(block):
+            if key in paired:
+                yield "reference", (f"ref-{key}", f"#{key}", "noteref", marker)
 
 
 def _text(element):
@@ -82,6 +121,8 @@ def _text(element):
 def _actual(root):
     # Read leaf blocks once. Inline styling and KEPUB position spans are
     # transparent, but joining across two paragraphs must still fail.
+    handled = set()
+    role = "{" + epub.EPUB + "}type"
     for element in root.find("{*}body").iter():
         tag = element.tag.rsplit("}", 1)[-1]
         if tag == "img":
@@ -94,9 +135,21 @@ def _actual(root):
         elif tag == "li" and element.get("class") == "toc-entry":
             title = element.find('.//{*}span[@class="toc-title"]')
             label = element.find('.//{*}span[@class="toc-page"]')
-            yield "contents", (_text(title), _text(label))
+            links = element.findall(".//{*}a")
+            handled.update(links)
+            yield "contents", (_text(title), _text(label), [a.get("href") for a in links])
         elif tag == "li":
             yield "list-item", _text(element)
+        elif tag == "aside":
+            links = element.findall(".//{*}a")
+            handled.update(links)
+            if links and (element.get(role) != "footnote" or any(
+                not _text(a) or a.get("aria-label") != "Back to reference " + _text(a) for a in links
+            )):
+                raise Mismatch("The footnote return label changed.")
+            yield "return", (element.get("id"), [a.get("href") for a in links])
+        elif tag == "a" and element not in handled:
+            yield "reference", (element.get("id"), element.get("href"), element.get(role), _text(element))
         elif tag == "p":
             value = _text(element)
             # Unnumbered notes receive a generated backlink. Numeric labels
@@ -129,11 +182,13 @@ def verify(book, directory, archive_path):
             order = [manifest[ref.attrib["idref"]] for ref in package.find("{*}spine")]
             if order and order[0] == "kepubify-titlepage-dummy.xhtml":
                 order.pop(0)
-            for pos, (name, expected) in enumerate(zip_longest(order, _documents(book, directory)), 1):
+            documents = list(_documents(book, directory))
+            targets = _page_targets(order, documents)
+            for pos, (name, expected) in enumerate(zip_longest(order, documents), 1):
                 if name is None or expected is None:
                     raise Mismatch(f"The reading order changed at section {pos}.")
                 root = ET.fromstring(archive.read("EPUB/" + name))
-                for index, (wanted, actual) in enumerate(zip_longest(_expected(*expected), _actual(root)), 1):
+                for index, (wanted, actual) in enumerate(zip_longest(_expected(*expected, targets), _actual(root)), 1):
                     if wanted == ("description", "") and actual and actual[0] == "description":
                         # A generated fallback is allowed when no description was supplied.
                         continue

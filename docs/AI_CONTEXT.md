@@ -292,3 +292,7 @@ Run the Find jump after the modal has restored focus. A highlight alone does not
 ## Word boundaries
 
 Keep Whole words and Match case optional in [Find](FIND.md#narrow-the-results). Filter before counting and paging. Preserve raw UTF-16 selections after normalization. Check Arabic marks, distinctive Jawi letters, Malay reduplication, compound apostrophes and Indonesian capitals with `browser/word-matches.spec.cjs`.
+
+## Link integrity
+
+Check both actual archives after packaging. Resolve a printed row from the saved page, including joined-page aliases and omitted ranges. Compare each unique reference and its return against the saved note, including accessible labels. Keep unmatched or repeated references unlinked. See [export checks](EXPORT_CHECKS.md) and `test_reading_links.py`.
