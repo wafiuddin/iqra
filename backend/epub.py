@@ -129,14 +129,14 @@ h1 {{ margin: 2em 0 1.5em; font-size: 1.8em; }}
 h2 {{ margin: 1.4em 0 0.7em; font-size: 1.35em; }}
 h3, h4, h5, h6 {{ margin: 1.2em 0 0.5em; font-size: 1.1em; }}
 h1 + p, h2 + p, h3 + p, figure + p, blockquote + p {{ text-indent: 0; }}
-figure {{ margin: 1.2em 0; text-align: center; page-break-inside: avoid; }}
+figure {{ display: block; margin: 1.2em 0; text-align: center; page-break-inside: avoid; }}
 img {{ max-width: 100%; max-height: 95vh; width: auto; height: auto; object-fit: contain; }}
-figcaption {{ font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
+figcaption {{ display: block; font-size: 0.85em; text-align: center; margin-top: 0.4em; }}
 .plate img {{ max-height: 60vh; }}
 .chapter-mark {{ margin: .6em auto; page-break-after: avoid; break-after: avoid; }}
 .chapter-mark img {{ max-height: 5em; max-width: 40%; }}
 .chapter-mark + h1 {{ margin-top: .3em; }}
-.footnote {{ margin-top: 1em; font-size: .9em; }}
+.footnote {{ display: block; margin-top: 1em; font-size: .9em; }}
 .footnote p {{ text-indent: 0; text-align: start; }}
 .publisher-mark {{ display: block; float: none; clear: both; margin-top: 1.4em; margin-bottom: 1.4em; }}
 .publisher-mark img {{ width: 60%; max-width: 12em; height: auto; }}
@@ -145,7 +145,6 @@ blockquote p {{ text-indent: 0; }}
 ul {{ {reset_padding}padding-{start_side}: 1.4em; }}
 li {{ margin-bottom: 0.35em; }}
 sup {{ font-size: 0.75em; line-height: 0; vertical-align: super; }}
-.pagebreak {{ display: none; }}
 nav ol {{ list-style-type: none; {reset_padding}padding-{start_side}: 1em; }}
 nav li {{ margin: 0.6em 0; }}
 a {{ color: inherit; }}
@@ -332,15 +331,17 @@ def build_epub(book, directory: Path, output: Path):
             kind = block["type"]
             page = block["source_page"]
             block_direction = text_dir(block.get("text", ""))
-            # Page markers must stay outside ul (only li children are allowed).
+            # A hidden anchor has no layout position. Attach the empty semantic
+            # marker to the first line of the actual target, including inside li.
             list_tag = "ul" if kind == "list-item" else "ol" if kind == "toc-entry" else None
             if in_list and (list_tag != in_list or page not in marked_pages):
                 body.append(f"</{in_list}>")
                 in_list = None
+            page_mark = ""
             if page not in marked_pages:
                 anchor = f"page-{page}"
                 marked_pages.add(page)
-                body.append(f'<span id="{anchor}" class="pagebreak" epub:type="pagebreak" role="doc-pagebreak" aria-label="{page}"/>')
+                page_mark = f'<span id="{anchor}" class="pagebreak" epub:type="pagebreak" role="doc-pagebreak" aria-label="{page}"/>'
             if list_tag and not in_list:
                 body.append('<ol class="print-contents">' if list_tag == "ol" else "<ul>")
                 in_list = list_tag
@@ -353,7 +354,7 @@ def build_epub(book, directory: Path, output: Path):
                 if block.get("text"):
                     style = ' class="plate"'
                     caption = f'<figcaption{block_direction}>{inline(block)}</figcaption>'
-                body.append(f'<figure{style}><img src="{source}" alt="{xml_text(alt)}"/>{caption}</figure>')
+                body.append(f'<figure{style}>{page_mark}<img src="{source}" alt="{xml_text(alt)}"/>{caption}</figure>')
             elif kind == "footnote":
                 text = inline(block)
                 target = xml_text(block["id"])
@@ -362,16 +363,16 @@ def build_epub(book, directory: Path, output: Path):
                     label = marker[0] if marker else "↩"
                     rest = text[marker.end():] if marker else " " + text
                     text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{label}</a>{rest}'
-                    body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p{block_direction}>{text}</p></aside>')
+                    body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p{block_direction}>{page_mark}{text}</p></aside>')
                 else:
-                    body.append(f'<aside class="footnote"><p{block_direction}>{text}</p></aside>')
+                    body.append(f'<aside class="footnote"><p{block_direction}>{page_mark}{text}</p></aside>')
             elif kind == "heading":
                 level = max(1, min(6, block.get("level") or 2))
-                body.append(f"<h{level}{block_direction}>{inline(block, note_ids)}</h{level}>")
+                body.append(f"<h{level}{block_direction}>{page_mark}{inline(block, note_ids)}</h{level}>")
             elif kind == "quote":
-                body.append(f"<blockquote><p{block_direction}>{inline(block, note_ids)}</p></blockquote>")
+                body.append(f"<blockquote><p{block_direction}>{page_mark}{inline(block, note_ids)}</p></blockquote>")
             elif kind == "list-item":
-                body.append(f"<li{block_direction}>{inline(block, note_ids)}</li>")
+                body.append(f"<li{block_direction}>{page_mark}{inline(block, note_ids)}</li>")
             elif kind == "toc-entry":
                 level = max(1, min(6, block.get("level") or 1))
                 label = (f'<span class="toc-page"{text_dir(block["page_label"])}>&#160;&#160;{xml_text(block["page_label"])}</span>'
@@ -380,13 +381,13 @@ def build_epub(book, directory: Path, output: Path):
                 target = pages.get(block.get("target_page"))
                 row = (f'<a class="toc-row" href="{target}">{row}</a>' if target
                        else f'<span class="toc-row">{row}</span>')
-                body.append(f'<li class="toc-entry" style="margin-{start_side}: {(level - 1)}em">{row}</li>')
+                body.append(f'<li class="toc-entry" style="margin-{start_side}: {(level - 1)}em">{page_mark}{row}</li>')
             elif kind == "index-entry":
                 level = max(1, min(6, block.get("level") or 1))
                 content = f'<span{block_direction}>{inline(block)}</span>' if rtl else inline(block)
-                body.append(f'<p class="index-entry" style="margin-{start_side}: {(level - 1)}em">{content}</p>')
+                body.append(f'<p class="index-entry" style="margin-{start_side}: {(level - 1)}em">{page_mark}{content}</p>')
             else:
-                body.append(f"<p{block_direction}>{inline(block, note_ids)}</p>")
+                body.append(f"<p{block_direction}>{page_mark}{inline(block, note_ids)}</p>")
         if in_list:
             body.append(f"</{in_list}>")
         body.append("</section>")

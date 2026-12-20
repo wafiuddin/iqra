@@ -238,3 +238,7 @@ Report which tests ran, which validator ran on each file and any remaining revie
 ## Repository handoff
 
 Keep diffs focused and preserve unrelated work. Check `git status --short` and `git diff --check`. When asked to commit, use a concise subject such as `fix(reader): restore the reading position after a footnote`. Omit Jira IDs and `[NOJIRA]` in Iqra. Push only when requested and verify the remote commit.
+
+## Download destinations
+
+Keep visible-layout, empty page markers as the first child of the target text block, list item or figure. A marker outside the block or hidden with CSS can pass EPUBCheck and open the wrong screen. Set explicit block display on footnotes, figures and captions. In `test_destination_screens.py`, check the actual words and image on the resolved page. Run `scripts/check_samples.py` for the eight render sizes and use `--save-to` for the extra linked-note book.

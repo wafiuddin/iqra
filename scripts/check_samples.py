@@ -115,9 +115,22 @@ def check_archive(key, pdf, book, data, kepub):
 def check_displays(key, data):
     """Return grayscale screen digests for direct EPUB to KEPUB comparison."""
     screens = []
+    with ZipFile(BytesIO(data)) as archive:
+        nav = ET.fromstring(archive.read('EPUB/nav.xhtml'))
+        links = nav.findall(".//{*}nav[@{http://www.idpf.org/2007/ops}type='page-list']//{*}a")
+        targets = ['EPUB/' + a.get('href') for a in links]
+        assert targets, 'missing source page list'
     with pymupdf.open(stream=data, filetype='epub') as reader:
         for width, height in SIZES:
             reader.layout(width=width, height=height, fontsize=16)
+            for target in targets:
+                # Fixed sheets use their unique spine document. Some engines
+                # resolve a fragment on a full-screen image to the next sheet.
+                href = target.partition('#')[0] if key in GRAPHICS else target
+                number = reader.resolve_link(href)[0]
+                assert 0 <= number < len(reader), (key, width, height, href)
+                if key in GRAPHICS:
+                    assert number == int(target.rsplit('-', 1)[1]) - 1, (key, href)
             if key in GRAPHICS:
                 assert len(reader) == 4, 'illustrated screen count'
             for index, page in enumerate(reader):
@@ -206,6 +219,7 @@ def save_note_example(client, directory):
             xml = ET.fromstring(archive.read('EPUB/chapter-1.xhtml'))
             links = {a.get('href') for a in xml.findall('.//{*}a')}
             assert {'#note-2-1', '#ref-note-2-1'} <= links, 'footnote or return link missing'
+        check_displays('note', data)
         (directory / f'note.{suffix}').write_bytes(data)
     print('Additional footnote fixture validated in both formats.')
 

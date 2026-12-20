@@ -1,8 +1,15 @@
 # Iqra development log
 
+Each row links the plan that started the cycle to the results below. The [current roadmap](ROADMAP.md) is always the next work to tackle.
+
+| Cycle | Roadmap | Evidence |
+| --- | --- | --- |
+| 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1--first-edition-and-safe-corrections) |
+| 2 | [Screen destinations](ROADMAP.md) | [Results](#iteration-2) |
+
 ## Iteration 1 · First edition and safe corrections
 
-The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use the outcomes to choose the next three iterations, then publish a fresh plan.
+The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use each set of results to choose the next roadmap. The series now covers nine cycles and ends with a plan for cycle 10.
 
 ### Device kit and capacity baseline
 
@@ -34,3 +41,11 @@ The default book keeps every sheet whole. The optional divider can move from 1% 
 - [Library tools](LIBRARY_TOOLS.md) measure usage, download checked editions and [restore an independent copy](PORTABLE.md). Tests exercise damaged backups, a restored Jawi edit with a custom cover and undo, and a 320 px shelf.
 
 Hardware verification remains open. Keep the 100 MiB source limit and the single conversion worker. Source-page links that pass structural validation can still open the wrong screen. Investigate this next.
+
+## Iteration 2
+
+### Reach the right passage in both downloads
+
+The eight original stories and one note example contain 20 source targets in reflowable files. Across both formats and eight simulated sizes, 0 of 320 targets resolved before the change. All 320 resolved after moving semantic markers inside the first block. The fixed sheets use the spine document. The [sample check](../scripts/check_samples.py) now resolves every destination as well as checking printed text.
+
+A new [eight-block test](../tests/test_destination_screens.py) exposed a second problem. MuPDF moved an illustration on the last source page to the start of the chapter. Explicit block layout keeps figures, captions and notes in order. Of 640 grayscale screens compared before and after, 594 matched exactly. The 30 changed Moonlight screens now show the picture in its correct place in the story. The 16 changed note screens reflect the new note layout. No screens were added or removed. EPUB and KEPUB matched on all 304 screen pairs from the eight original stories. No paragraph breaks were lost or added. The targeted export suite passed 47 tests.
