@@ -231,6 +231,8 @@ Stop the temporary server with Ctrl+C when finished. For palette changes, run `n
 
 ### Check the actual ebook
 
+Keep an independent copy of the nine generated sample books before changing conversion code. [Compare both releases](VALIDATION.md#compare-two-releases) with `python -m scripts.compare_samples`. Investigate screen and link differences against the PDF even when the new EPUB and KEPUB agree with each other. Never use a reader's library or personal books as the reference kit.
+
 For conversion changes, compare representative source pages with saved blocks, the preview and the XHTML in both archives. Check reading order, missing or duplicated lines, note pairs, captions and the chosen cover. Compare normalized text separately from punctuation, spacing and paragraph boundaries. Exercise contents and note jumps in both directions. Test narrow screens and large text.
 
 Report which tests ran, which validator ran on each file and any remaining review notes. Structural checks inspect files, XML and internal links. EPUBCheck adds standards validation when installed. KEPUB also needs reading-position spans. Only claim device testing if someone actually opened the file on a physical e-reader.

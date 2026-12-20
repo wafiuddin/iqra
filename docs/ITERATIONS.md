@@ -140,3 +140,9 @@ The focused run passed 91 tests, including ten checks on when to apply the new r
 ### Show the current app
 
 The four [README](../README.md) screenshots now show the current sample shelf, short stories, paginated PDF comparison and right-to-left manga. All were taken with original sample books in an isolated library. The captures include **Manage library**, **Find in book**, **File preview** and **Retry page** where available.
+
+### Compare the final downloads with earlier releases
+
+All 18 files passed EPUBCheck without warnings and matched the saved content. The eight built-in stories kept their expected paragraph boundaries. Their EPUB and KEPUB renders matched across 304 pairs at eight sizes. The linked note and its return passed separately. The eight conversions took 47.2 seconds including generation and validation during concurrent tests. The peak child process used 415.8 MiB. These figures exclude screen rendering and do not measure human review.
+
+The [repeatable comparison](VALIDATION.md#compare-two-releases) detected the same 46 changed screens as in cycle 2 when comparing cycles 1 and 9. Thirty were from *The Moonlight Post Office* and 16 from the footnote fixture. Comparing cycles 2 and 9 gave 640 identical screens across the nine titles and both formats, including unchanged positions for the 320 reflowable link checks. The command returned a failure status for the known differences and success for the unchanged set. Seven new tests exercise shifted and unresolved links, nested KEPUB labels and altered or missing screens.

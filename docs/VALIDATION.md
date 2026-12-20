@@ -9,12 +9,28 @@ The checks cover the exported files, the extracted content, and the browser prev
 After [setup](../README.md#quick-start), run these commands from the repository root.
 
 ```sh
-env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs tests
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -rs tests
 npm --prefix frontend run build
 node frontend/scripts/audit-palette.mjs
 ```
 
 Follow [Browser tests in a separate library](AI_CONTEXT.md#browser-tests-in-a-separate-library) to isolate test projects. Playwright uses the macOS installation of Google Chrome when available or its own Chromium build. Missing OCR data, kepubify, or EPUBCheck can cause the corresponding Python tests to skip. Check the test summary.
+
+### Compare two releases
+
+Keep the [sample kit](DEVICE_CHECKS.md) generated before changing conversion code. Make a second kit after the change. Run from the repository root with the same Python environment for both renders.
+
+```sh
+checks="$(mktemp -d)"
+.venv/bin/python scripts/check_samples.py --save-to "$checks/before"
+# After making the change, in the same shell
+.venv/bin/python scripts/check_samples.py --save-to "$checks/after"
+.venv/bin/python -m scripts.compare_samples "$checks/before" "$checks/after"
+```
+
+The [comparison](../scripts/compare_samples.py) renders both sets of 18 books at eight sizes. A shared error in EPUB and KEPUB can escape a comparison between formats. This check compares each file with its previous version. It reports changed, added or missing grayscale screens and any difference in the source labels or their destinations. Screen numbers start at one. Zero means a link did not resolve. Graphic books use the destination sheet. The summary counts reflowable links separately.
+
+The command exits with a nonzero status on differences or unresolved destinations. Inspect each change against the PDF before accepting a new reference kit. MuPDF versions and fonts can affect the pixels. Identical screens cannot establish OCR accuracy or how a specific e-reader will display the book.
 
 ## Built-in sample books
 
