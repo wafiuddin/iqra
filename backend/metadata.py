@@ -26,8 +26,13 @@ CHAPTER = re.compile(r"^(?:chapter|part|section|volume|book)\s+(?:[ivxlcdm]+|\d+
 _BYLINE_MARKS = r"[\u0640\u064b-\u065f\u0670\u06d6-\u06ed]*"
 _RTL_AUTHOR_LABEL = "(?:" + "|".join(
     "".join(re.escape(char) + _BYLINE_MARKS for char in label)
-    for label in ("تأليف", "تاليف", "بقلم", "المؤلف", "المؤلفة", "اوليه")
+    for label in ("تأليف", "تاليف", "بقلم", "المؤلف", "المؤلفة",
+                  "من تأليف", "من تاليف", "للمؤلف", "للمؤلفة",
+                  "اوليه", "دتوليس اوليه", "ديتوليس اوليه", "ڤنوليس", "ڤڠارڠ")
 ) + ")"
+_RTL_BYLINE = re.compile(r"^" + _RTL_AUTHOR_LABEL + r"(?:\s|:|$)")
+_RTL_OTHER = {"ترجمة", "الترجمة", "تحقيق", "تقديم", "إعداد", "اعداد", "رسوم", "مراجعة",
+              "الناشر", "النشر", "ترجمهن", "ڤنربيت", "ڤڽونتيڠ"}
 BYLINE = re.compile(r"^(?:by\s+|written\s+by\s+|author\s*:\s*|"
                     + _RTL_AUTHOR_LABEL + r"(?:\s*:\s*|\s+))(.+)$", re.I)
 BYLINE_LABEL = re.compile(r"^(?:by|written by|author\s*:?|"
@@ -104,6 +109,11 @@ def _looks_title(line):
             and line["bbox"][1] < line["height"] * .72 and line["bbox"][1] > line["height"] * .04)
 
 
+def _unmarked(value):
+    return "".join(c for c in value if not unicodedata.category(c).startswith("M")
+                   and c not in "\u0640\u061c\u200e\u200f")
+
+
 def _looks_author(value, explicit=False):
     value = _clean(value)
     if not value or len(value) > 150 or GENERIC.fullmatch(value) or DETAILS.search(value) or TOOLS.search(value):
@@ -124,17 +134,22 @@ def _looks_author(value, explicit=False):
         # supplies authorship evidence; a bare RTL sentence is never a name.
         if not explicit:
             return False
-        plain = "".join(c for c in value if not unicodedata.category(c).startswith("M")
-                        and c not in "\u0640\u061c\u200e\u200f")
+        plain = _unmarked(value)
         if any(not (c.isalpha() or c.isspace() or c in "-'’") for c in plain):
             return False
         name_words = plain.split()
+        # A second role in the same row can introduce another person's name.
+        # Arabic can join the conjunction waw directly to the role.
+        if any(word in _RTL_OTHER or word.removeprefix("و") in _RTL_OTHER for word in name_words):
+            return False
         # A label can occur at the start of prose ("the author explains ...",
         # or Jawi "oleh sebab ..."). These are not contributor credits.
-        if not name_words or name_words[0] in {
+        if not name_words or _RTL_BYLINE.match(plain) or name_words[0] in {
             "هذا", "هذه", "ذلك", "تلك", "هو", "هي", "هم", "نحن", "الذي", "التي",
             "يشرح", "يتحدث", "يقول", "يكتب", "قال", "في", "من", "عن", "على", "مع", "ثم",
-            "سبب", "سباب", "کران", "كران", "ايت",
+            "كتب", "كتاب", "الكتاب", "مؤلفات", "أيضا", "ايضا", "الحق", "حقوق", "دار", "قسم",
+            "أعمال", "اعمال", "عدة", "إصدارات", "اصدارات",
+            "سبب", "سباب", "کران", "كران", "ايت", "بوکو", "يڠ", "اداله", "اين", "ايني", "دان",
         }:
             return False
         return True
@@ -180,10 +195,11 @@ def _ms_id_name(value):
     return True
 
 
-def _adjacent_credit(previous, line):
+def _adjacent_credit(previous, line, *, rtl=False):
     gap = line["bbox"][1] - previous["bbox"][3]
+    edge = 2 if rtl else 0
     aligned = ((previous["centered"] and line["centered"])
-               or abs(line["bbox"][0] - previous["bbox"][0]) < 20)
+               or abs(line["bbox"][edge] - previous["bbox"][edge]) < 20)
     return aligned and -previous["size"] * .35 <= gap < max(35, previous["size"] * 2)
 
 
@@ -237,6 +253,10 @@ def _title_groups(lines, body_size):
     candidates = []
     for index, line in enumerate(lines):
         if not _looks_title(line) or _ms_id_label_above(lines, index):
+            continue
+        if (index and _RTL_BYLINE.match(lines[index - 1]["text"])
+                and BYLINE_LABEL.fullmatch(lines[index - 1]["text"])
+                and _adjacent_credit(lines[index - 1], line, rtl=True)):
             continue
         # At least a clear display-sized heading or a size contrast with body
         # text is needed. Plain prose on the first page is not a book title.
@@ -380,6 +400,11 @@ def _credit(lines, group=None):
         if local:
             candidates.append(local)
             continue
+        rtl = _RTL_BYLINE.match(text)
+        if (rtl and index and _unmarked(lines[index - 1]["text"]).rstrip(": ") in _RTL_OTHER
+                and _adjacent_credit(lines[index - 1], line, rtl=True)):
+            # A separate translation or foreword label owns the byline below.
+            continue
         match = BYLINE.match(text)
         editor = inline_editor.match(text)
         compiler = inline_compiler.match(text)
@@ -389,6 +414,8 @@ def _credit(lines, group=None):
         evidence = text
         if not value and (BYLINE_LABEL.fullmatch(text) or editor_label.fullmatch(text) or compiler_label.fullmatch(text)) and index + 1 < len(lines):
             following = lines[index + 1]
+            if rtl and not _adjacent_credit(line, following, rtl=True):
+                continue
             if following["bbox"][1] - line["bbox"][3] < max(35, line["size"] * 2):
                 value = _clean(following["text"])
                 evidence += " " + value

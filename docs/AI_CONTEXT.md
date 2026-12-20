@@ -360,3 +360,7 @@ Preserve [file positions](FILE_PREVIEW.md#reading-positions) after a saved-file 
 ## Confirm entire compounds
 
 Keep [line-wrap evidence](WORD_WRAPS.md) local to the publication. A smaller hyphenated fragment cannot authorize a longer word. Preserve run boundaries and source spans. Run test_long_compounds.py, test_word_wraps.py, test_wrap_boundaries.py and the printed-lines browser cases.
+
+## Arabic and Jawi credits
+
+Preserve [printed byline evidence](RTL_CREDITS.md), distinguish translator or other works from the author, require a usable Unicode map and keep labels in the book. Rerun test_rtl_credits.py, test_multilingual_credits.py and the four multilingual-credits browser cases.

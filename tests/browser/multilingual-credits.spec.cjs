@@ -5,11 +5,15 @@ const path = require('node:path');
 for (const [language,title,author] of [
   ['ms','Kisah Laut Biru','Aisyah binti Musa'],
   ['id','Langit di Atas Kota','Dewi Lestari'],
-]) test('find the full title page behind a publisher credit · ' + language, async ({page,request},info) => {
+  ['ar','نور القمر','عمر بن علي'],
+  ['ms-Arab','ڤراهو کچيل ميرا','محمد بن عبدالله'],
+]) test('find the full title page behind a half-title · ' + language, async ({page,request},info) => {
   const cwd = path.resolve(__dirname,'../..');
+  const rtl = language === 'ar' || language === 'ms-Arab';
+  const moduleName = rtl ? 'test_rtl_credits' : 'test_multilingual_credits';
   const buffer = execFileSync(path.join(cwd,'.venv/bin/python'), ['-c',
-    "import sys;sys.path.insert(0,'tests');from test_multilingual_credits import credit_pdf;sys.stdout.buffer.write(credit_pdf(sys.argv[1]))",
-    language], {cwd});
+    "import sys;sys.path.insert(0,'tests');from "+moduleName+" import credit_pdf;sys.stdout.buffer.write(credit_pdf(sys.argv[1]))",
+    language], {cwd,maxBuffer:8*1024*1024});
   const upload = await request.post('/api/books', {multipart:{
     file:{name:'stories.pdf',mimeType:'application/pdf',buffer},
     settings: JSON.stringify({ocr:'off'}),
@@ -30,6 +34,7 @@ for (const [language,title,author] of [
     await page.getByLabel('Source page',{exact:true}).fill('3');
     await page.locator('.source-image img').evaluate(img=>img.decode());
     await expect(page.locator('.ereader-content')).toContainText(author);
+    await expect(page.locator('.iqra-reader')).toHaveAttribute('data-reading-direction',rtl?'rtl':'ltr');
     await page.locator('.reader-stage').screenshot({path:info.outputPath(language+'.png')});
     await page.setViewportSize({width:360,height:780});
     await page.getByRole('tab',{name:'Book details'}).click();

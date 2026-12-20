@@ -136,6 +136,8 @@ New imports look for the title, subtitle and author in the PDF metadata and prin
 
 On [Malay and Indonesian title pages](docs/MULTILINGUAL_CREDITS.md), Iqra looks for *Oleh*, *Ditulis oleh*, *Pengarang* and *Penulis*. A publisher on an opening half-title can be followed by a full title page with the author’s name. Check the suggested credit against its source when more than one person is listed.
 
+On [Arabic and Jawi pages](docs/RTL_CREDITS.md), Iqra checks printed author labels such as *من تأليف* or *ڤنوليس* and a nearby name. Check the suggested spelling, especially on a scan.
+
 For books already in your library, **Detect from PDF** starts a local background search of the original source. Book details shows the current stage and number of pages checked; you can leave the tab and return while it continues. The result reports how far the search reached and whether it found both fields, reached the end, or stopped early. It does not replace your saved title, author, text, or chapters. Apply the suggestions you want, then save your book details. Reprocessing preserves metadata you have edited.
 
 Very slow scans can stop at a time limit, and OCR can miss unusual lettering or damaged pages. The reported page count makes an incomplete search visible. If the app stops during a search, reopen it and select **Detect from PDF** to try again. You can edit book details while the search runs; rebuilding, exporting, and deleting wait until it finishes.

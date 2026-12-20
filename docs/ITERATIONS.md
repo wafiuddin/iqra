@@ -27,6 +27,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 21 | [Turn simulated screens in the book’s reading direction](ROADMAP-21.md) | [Results](#iteration-21) | `git log -1 -- docs/ROADMAP-21.md` |
 | 22 | [Keep your place while comparing downloads](ROADMAP-22.md) | [Results](#iteration-22) | `git log -1 -- docs/ROADMAP-22.md` |
 | 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `git log -1 -- docs/ROADMAP-23.md` |
+| 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `git log -1 -- docs/ROADMAP-24.md` |
 
 ## Iteration 1
 
@@ -330,3 +331,11 @@ The reader previously reset to the original PDF page on every setting change. A 
 Nine of 13 initial cases failed. The [word-wrap tests](WORD_WRAPS.md) now preserve all three possible breaks in *state-of-the-art* when the complete spelling appears in native print. A shorter fragment cannot authorize a longer word. The 153 structural regressions passed and the full 15 focused cases passed again with EPUBCheck. All six representative downloads passed without warnings. The printed-lines browser scenario found both occurrences and the italic ending across pages 1–2. Recovery is limited to two to six alphabetic pieces with one split.
 
 The Arabic credit *من تأليف* on a verified title page still left the author empty. A Jawi credit split across two rows had the same problem.
+
+## Iteration 24
+
+### Identify bylines in Arabic script
+
+The [Arabic and Jawi tests](RTL_CREDITS.md) improved from 42 passes out of 72 to all 72. The final metadata set passed 242 checks. Both four-page examples credited the correct name on page 3, left the full printed byline in the text and retained right-to-left page turns. The four files passed EPUBCheck with no warnings. All four language cases passed the reader and narrow Book details checks. The Arabic-script fixtures use selectable mapped text. Scanned bylines still need review.
+
+In a six-page story with alternating folios, every footer leaked into the saved text. Even a sentence continuing across the first page turn picked up the running title and page number.
