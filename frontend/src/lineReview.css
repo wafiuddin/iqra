@@ -18,3 +18,11 @@
   .line-pair > div { padding: 9px; }
   .line-actions button:last-child { margin-left: 0; }
 }
+.line-pair mark {
+  background: var(--accent-soft);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  border-radius: 3px;
+  font: inherit;
+}

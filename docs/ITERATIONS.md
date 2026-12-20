@@ -9,7 +9,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) |
 | 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) |
 | 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) |
-| 6 | [Arabic scan review and changed words](ROADMAP.md) | [Results](#iteration-6) |
+| 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) |
+| 7 | [Find a passage in the draft](ROADMAP.md) | [Results](#iteration-7) |
 
 ## Iteration 1
 
@@ -95,3 +96,15 @@ The existing rollback test previously injected a stale EPUB to reach a simulated
 The export dialog now shows counts for each checked file. Nine mocked browser tests and one real PDF edit and export passed. A 320 px dialog kept the labels visible. Unsaved edits hide stale downloads. The eight stories plus the linked note passed both format and count checks. The 304 screen pairs still matched. An export match cannot catch a recognition error already present in the saved book. Cycle 6 investigates one such Arabic error.
 
 ## Iteration 6
+
+### Highlight changed words
+
+Whole words that differ in the two readings are now underlined and highlighted. Matching words stay in place, including surrounding right-to-left text. Highlighting preserves combining marks and never edits the text field. A real English check still corrected a disputed number and saved adjacent paragraphs unchanged. All 66 palette checks passed.
+
+### Check a disputed final hamza
+
+A 12-line cap bounds the additional Arabic trial during review. On the five-sheet test, the third reading recovered the missed final letter in الشاطئ. Across 126 additional line renderings, the extra trial suggested 11 of 30 missing final hamzas and made no suggestions on the 76 correct matching lines. The other 19 misses remain. See [the controls and timing](OCR_REVIEW.md#arabic-controls). Automatic import remains unchanged.
+
+The English and Arabic browser cases passed. At 360 px the Arabic fixture showed the differing word on both sides. Cancelling did not touch the saved text. Accepting and saving affected only the intended line in both new downloads. Next, help readers find other occurrences without searching one chapter at a time.
+
+## Iteration 7

@@ -1,17 +1,17 @@
-# Iqra roadmap · Iteration 6
+# Iqra roadmap · Iteration 7
 
-[Previous plan](ROADMAP-05.md) · [Results and decision log](ITERATIONS.md#iteration-5)
+[Previous plan](ROADMAP-06.md) · [Results and decision log](ITERATIONS.md#iteration-6)
 
-## 1. Check an Arabic line when two readings agree
+## 1. Find a passage without uploading it
 
-The independent Arabic scan has a missing final hamza despite two high-confidence readings. Reproduce it across additional text and scales. Use a bounded third local trial only for eligible lines during **Check OCR lines**. Treat a differing result as a suggestion. Preserve every character in the book and downloads until explicit review and save. Check names, numbers, marks, unrelated words, clean Arabic and Jawi.
+Search across all draft chapters, including captions, lists, notes, indexes and printed contents. Keep the query in memory. Offer snippets with chapter and PDF page. Match case-insensitively, ignore optional Arabic vowel marks and tatweel in a search copy and keep distinct Jawi letters. Handle repeated results, long books and cancellation with bounded batches.
 
-## 2. Point out the difference
+## 2. Jump to the exact occurrence
 
-Make it easy to see which words differ between the saved line and the proposal. Keep Arabic letter joining and combining marks intact. Test the new passage in the browser at phone width. Check a one-character edit, cancellation, save, re-export and an unchanged neighboring line.
+Move the reader to the selected text offset across styled runs, even with two chapters on one PDF page. Preserve the position through type changes and reload. In the editor, select the exact text for a manual correction. Keep edits and downloads unchanged on search or cancellation. Verify keyboard use, narrow layout, right-to-left results, notes, repeated text and draft-only edits.
 
 ## Next decision
 
-Line review can identify one discrepancy. Explore how a reader can locate other occurrences in a long draft, including an Arabic phrase queried without vowel marks.
+One new comparison found a page that looked upright in the PDF but read in reverse paragraph order. Reproduce the interaction between content orientation, crop boxes and PDF rotation settings.
 
 Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.

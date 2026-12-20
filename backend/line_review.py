@@ -14,8 +14,12 @@ import pymupdf as fitz
 from PIL import Image, ImageOps
 from pydantic import Field
 
+from backend import rtl_ocr
 from backend.models import StrictModel
 from backend.storage import ROOT, book_dir, ocr_directory, resolve_ocr_language
+
+FINAL_MAQSURA = re.compile(r"(?<=[ء-غف-ي])ى(?=$|[\s.,:;!?؛،؟…»”)\]])")
+MAX_HAMZA_CHECKS = 12
 
 
 class LineReviewRequest(StrictModel):
@@ -41,7 +45,8 @@ def review(book, request):
     if not language:
         raise ValueError("Install the recognition language for this book first.")
     # Never share a PyMuPDF document or the Jawi worker between requests.
-    task = dict(page=page, blocks=blocks, language=language, renewed=renewed)
+    jawi = book.get("metadata", {}).get("language", "").lower().startswith("ms-arab")
+    task = dict(page=page, blocks=blocks, language=language, renewed=renewed, check_hamza=not jawi)
     process = subprocess.run(
         [sys.executable, "-m", "backend.line_review", str(book_dir(book["id"]) / "source.pdf")],
         cwd=ROOT, input=json.dumps(task), capture_output=True, check=True, text=True, timeout=150,
@@ -76,7 +81,7 @@ def _read(page, language, renewed):
 
     def capture(target, *args):
         nonlocal last
-        lines = _ocr_lines(target, *args)
+        lines = _ocr_lines(target, *args, retain_arabic=True)
         if target is not page:
             last = (lines, _image(target))
         return lines
@@ -167,7 +172,18 @@ def _crop(image, row):
     return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
 
 
-def compare(page, blocks, language, renewed=False):
+def _check_hamza(candidates):
+    """Require one word-final ى → ئ and byte-for-byte agreement elsewhere."""
+    readings = rtl_ocr.review_crops([crop for _, crop in candidates], ocr_directory())
+    for (line, _), (retry, confidence) in zip(candidates, readings):
+        text = line["text"]
+        if .80 <= confidence <= 1 and any(
+            retry == text[:match.start()] + "ئ" + text[match.end():] for match in FINAL_MAQSURA.finditer(text)
+        ):
+            line.update(retry=retry, reason="Check the final hamza")
+
+
+def compare(page, blocks, language, renewed=False, check_hamza=True):
     rows, image, alternatives = _read(page, language, renewed)
     counts = Counter(row["text"].strip() for row in rows)
     candidates = []
@@ -178,6 +194,11 @@ def compare(page, blocks, language, renewed=False):
             if target:
                 candidates.append((number, row, target))
     lines = []
+    hamza = []
+    # The RTL worker selects one language for the entire page. Never use
+    # an Arabic probe on a Jawi reading, even when the two strings coincide.
+    arabic = (check_hamza and "ara" in language.split("+")
+              and all(r.get("_rtl_model") == "ara" for r in alternatives))
     for number, row, (block, start, end) in candidates:
         text = row["text"].strip()
         if any(i != number and key == block and a < end and b > start
@@ -188,6 +209,12 @@ def compare(page, blocks, language, renewed=False):
         if crop:
             lines.append(dict(number=number, block=block, text=text, retry=retry, image=crop,
                               reason=_reason(text, retry)))
+            if (arabic and len(hamza) < MAX_HAMZA_CHECKS and retry == text
+                    and row.get("_rtl_model") == "ara" and row.get("_logical") and row.get("_review_crop")
+                    and FINAL_MAQSURA.search(text) and all("ء" <= c <= "ي" for c in text if c.isalpha())):
+                hamza.append((lines[-1], row["_review_crop"]))
+    if hamza:
+        _check_hamza(hamza)
     lines.sort(key=lambda line: not line["reason"])
     return {"lines": lines[:80], "skipped": len(rows) - min(len(lines), 80)}
 
@@ -195,5 +222,6 @@ def compare(page, blocks, language, renewed=False):
 if __name__ == "__main__":
     task = json.load(sys.stdin)
     with fitz.open(sys.argv[1]) as doc:
-        result = compare(doc[task["page"] - 1], task["blocks"], task["language"], task["renewed"])
+        result = compare(doc[task["page"] - 1], task["blocks"], task["language"], task["renewed"],
+                         check_hamza=task["check_hamza"])
     print(json.dumps(result))

@@ -256,3 +256,9 @@ Deduplicate a PDF cover only when the first reading block matches its page and f
 ## Check downloads against saved content
 
 Call [the content comparison](EXPORT_CHECKS.md) after format validation and before adding each export URL. Match blocks independently in spine order, including repeated art and printed labels. Do not verify against the same generated XHTML used to write the book. Keep image reads bounded. Never include private phrases or paths in mismatch messages. Preserve a verified EPUB on direct KEPUB failure, and the whole prior edition on a failed staged replacement. See `test_fidelity.py`, `test_export_checks.py` and `test_editions.py`.
+
+## OCR differences
+
+Highlight complete differing words in the two readings so Arabic joining and vowel marks stay intact. Keep display markup out of corrections. Apply only explicit choices to the current draft. Verify cancellation, the unchanged PDF, the remaining paragraphs and both files after a one-word change at phone width. See `browser/line-review.spec.cjs`.
+
+Keep the optional Arabic final hamza comparison out of automatic extraction. Require matching aligned readings, a trusted Arabic crop, exactly one supported final-letter substitution and no changes elsewhere. Leave Jawi, unrelated numbers and names intact. See [the Arabic controls](OCR_REVIEW.md#arabic-controls) and `test_line_review_hamza.py`.

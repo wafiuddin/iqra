@@ -131,18 +131,32 @@ def read_page(image, readers):
     return {'code': code, 'lines': output, 'uncertain': uncertain, 'low_confidence': low_confidence}
 
 
+def review_crops(image, boxes, read):
+    """Resample only the selected Arabic lines, with a wider white border."""
+    results = []
+    for box in boxes:
+        crop = image.crop(box)
+        size = tuple(max(1, round(dim * .4)) for dim in crop.size)
+        crop = crop.resize(size, Image.Resampling.LANCZOS)
+        results.append(read(ImageOps.expand(crop, max(2, crop.height // 4), 255)))
+    return {'lines': results}
+
+
 def main():
     directory = Path(sys.argv[1])
     readers = {}
     for header in sys.stdin.buffer:
-        languages, length = json.loads(header)
+        languages, length, *review = json.loads(header)
         data = sys.stdin.buffer.read(length)
         try:
             for code in languages:
                 if code not in readers:
                     readers[code] = jawi_reader(directory / 'jawi.mlmodel') if code == 'jawi' else arabic_reader(directory)
             with Image.open(io.BytesIO(data)) as image:
-                result = read_page(image.convert('L'), {code: readers[code] for code in languages})
+                if review:
+                    result = review_crops(image.convert('L'), review[0], readers['ara'])
+                else:
+                    result = read_page(image.convert('L'), {code: readers[code] for code in languages})
         except Exception:
             result = None
         print(json.dumps(result), flush=True)

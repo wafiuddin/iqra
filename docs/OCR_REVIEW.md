@@ -4,6 +4,14 @@ In **Reading preview → Compare PDF**, choose a scanned page and select **Check
 
 Iqra puts likely differences first. It calls out disputed numbers, capitals, possible names, similar letters, Arabic or Jawi dots and vowel marks. Two readings can agree on a wrong word. A warning means the line warrants a closer look. The text stays as saved unless you choose a correction.
 
+### Check the final hamza
+
+The Arabic reader sometimes reads `ئ` as `ى` at the end of a word. For example, two readings of one sample both returned `الشاطى` where the printed word was `الشاطئ`. If you see **Check the final hamza**, compare the marked word with the scan. Many words, including `على`, correctly end in `ى`.
+
+- Only an explicit line review can request a third reading. The first two Arabic readings must agree on a uniquely matched saved line. Jawi projects tagged `ms-Arab`, Jawi readings and lines containing letters outside the ordinary Arabic range skip this check.
+- Iqra reuses the first upright scan in memory for this review. The isolated OCR worker reads up to 12 eligible line crops in one batch. Each tight crop is resized to 40% using Lanczos resampling, then padded with white by a quarter of its new height. A missing or timed-out reading leaves the comparison as it was.
+- The third reading must score at least 80 out of 100 for the line. It must change exactly one word-final `ى` to `ئ`. Every other character, number, space and mark must agree. There is no spelling substitution during import, save or export.
+
 ## What the checks protect
 
 - A request runs on one local page and checks the saved revision. It leaves the PDF, chapters, downloads and undo point intact. Save existing edits before starting.
@@ -17,7 +25,7 @@ Iqra puts likely differences first. It calls out disputed numbers, capitals, pos
 Run from the repository root with all five local recognition models. Run the browser fixture with an [isolated library](AI_CONTEXT.md#browser-tests-in-a-separate-library).
 
 ```sh
-env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup.py tests/test_line_review.py tests/test_line_review_matrix.py
+env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR IQRA_SCAN_MATRIX=1 .venv/bin/python -m pytest -q -s tests/test_scan_cleanup.py tests/test_line_review*.py
 IQRA_TEST_URL=http://127.0.0.1:5173 npm --prefix frontend run test:browser -- tests/browser/line-review.spec.cjs
 ```
 
@@ -33,8 +41,27 @@ Each independent fixture has four original paragraphs rasterized at 192 dpi. Aut
 | Arabic | 1 / 120 | 0 / 0 | 0 | 5.47 s | 0.60 s |
 | Malay Jawi | 0 / 115 | 0 / 0 | 0 | 0.31 s | 0.58 s |
 
-All 20 printed lines aligned with saved passages. EPUB and KEPUB contained the saved paragraphs in order for all five examples. Three character errors remained in the 757 characters. The retry recovered a missing English space. The Indonesian I/l ambiguity was flagged even though both readings agreed. An Arabic final letter was wrong in both readings and required visual inspection.
+All 20 printed lines aligned with saved passages. EPUB and KEPUB contained the saved paragraphs in order for all five examples. Three character errors remained after import in the 757 characters. The retry recovered a missing English space. The Indonesian I/l ambiguity was flagged even though both readings agreed. The third reading offered the correct final hamza on Arabic line 3. No other line in the five examples received a hamza suggestion.
+
+### Arabic controls
+
+The independent check in `test_line_review_hamza.py` uses 32 other original sentences at 18 and 24 points in the default typeface and 23 points in Noto Naskh Arabic. It also uses 30 lines from the earlier rotated, skewed and faded fixtures. These are 126 line renderings with repeated text across conditions. Tests compare the exact same two initial readings with the extra check disabled and enabled.
+
+| First two readings | Lines | Extra suggestions |
+| --- | ---: | ---: |
+| Already correct and in agreement | 76 | 0 |
+| In agreement with one missing final hamza | 30 | 11 correct |
+| In agreement with a different error | 1 | 0 |
+| Different or unmatched | 19 | 0 |
+
+The check missed 19 of the 30 final hamza errors. The measured 80 crops took 705 ms across 29 batches with the Arabic reader already loaded. Both initial readings of the original sample rated the wrong word 92 out of 100. A generic line threshold of 92 or below would also have flagged 69 of the 76 correct agreements. These figures describe the tested models and synthetic scans. Other fonts, print quality and reader versions can change the results.
 
 ### Earlier difficult pages
 
 The original 25-page matrix kept all 125 expected paragraph boundaries, including the previously merged pair on the skewed Jawi sheet. The 16 character errors in 6,135 characters remained after automatic extraction. No page unnecessarily became an image. A separate local review of the affected pages offered the correct readings for all ten character differences on the skewed English page, including the disputed number. On the Indonesian pages a retry corrected one character. Five instances of lowercase l in place of uppercase I persisted in both readings and were flagged for manual comparison. This is evidence from synthetic pages with known originals. It does not predict accuracy or editorial effort on other PDFs.
+
+### Read the difference
+
+Highlighted, underlined words differ between the two readings. The highlight covers an entire word to preserve connected Arabic letters and combining marks. Numbers, punctuation and spelling can change. Check the scan. The correction field starts with the saved version. Using **Keep saved text** removes that line from the pending edits.
+
+At 360 px the [browser checks](../tests/browser/line-review.spec.cjs) compared a number and a final hamza. They cancelled the Arabic suggestion, reopened it, accepted it, saved the draft and inspected both new archives. All neighboring paragraphs and the original source bytes stayed unchanged.

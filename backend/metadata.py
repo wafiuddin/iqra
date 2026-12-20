@@ -251,12 +251,12 @@ def _merge_ocr_band(lines, mapped, bottom):
     return unique
 
 
-def _ocr_lines(page, flags, language, tessdata):
+def _ocr_lines(page, flags, language, tessdata, *, retain_arabic=False):
     from . import rtl_ocr
     codes = language.split("+")
     rtl = [code for code in codes if code in {"ara", "jawi"}]
     if rtl and len(codes) == len(rtl) and rtl_ocr.RTL_PYTHON.is_file():
-        return rtl_ocr.recognize(page, rtl, tessdata)
+        return rtl_ocr.recognize(page, rtl, tessdata, retain_arabic=retain_arabic)
     # Jawi has its own recognition model. A Tesseract probe with Arabic
     # identifies the script on multilingual scans without loading Kraken for
     # ordinary Latin pages.
@@ -268,7 +268,7 @@ def _ocr_lines(page, flags, language, tessdata):
     lines = _page_lines(page, page.get_text("dict", flags=flags, textpage=tp))
     can_read_rtl = rtl and rtl_ocr.RTL_PYTHON.is_file()
     if can_read_rtl and rtl_ocr.predominantly_arabic_script(lines):
-        return rtl_ocr.recognize(page, rtl, tessdata, lines)
+        return rtl_ocr.recognize(page, rtl, tessdata, lines, retain_arabic=retain_arabic)
     # Full-page segmentation can omit a large condensed display title. A second
     # OCR pass over the upper band gives it independent layout context. Coordinates
     # are restored to the source page; the source PDF is never changed.
@@ -290,7 +290,7 @@ def _ocr_lines(page, flags, language, tessdata):
         lines = _merge_ocr_band(lines, mapped, clip.y1)
         # A sparse title page may show its first script evidence only here.
         if can_read_rtl and rtl_ocr.predominantly_arabic_script(lines):
-            return rtl_ocr.recognize(page, rtl, tessdata, lines)
+            return rtl_ocr.recognize(page, rtl, tessdata, lines, retain_arabic=retain_arabic)
     return lines
 
 

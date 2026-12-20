@@ -3,6 +3,7 @@ import { ScanText } from 'lucide-react';
 import { api } from './api';
 import { editInline } from './inlineEdits';
 import Modal from './Modal';
+import ReadingPair from './ReadingPair';
 import type { Book } from './types';
 import './lineReview.css';
 
@@ -93,10 +94,7 @@ export default function LineReview({ book, page, disabled, dirty, updateDraft }:
             dir={/[\u0600-\u06ff]/u.test(line.text) ? 'rtl' : 'ltr'}>
             <img src={line.image} alt={'Scan of line ' + line.number}/>
           </div>
-          <div className="line-pair">
-            <div><strong>Saved text</strong><p dir="auto">{line.text}</p></div>
-            <div><strong>New reading</strong><p dir="auto">{line.retry || 'No clear second reading.'}</p></div>
-          </div>
+          <ReadingPair saved={line.text} retry={line.retry}/>
           <label className="field"><span>Correction</span>
             <textarea aria-label="Correction" dir="auto" rows={2} value={edits[line.number] ?? line.text}
               onChange={e => edit(e.target.value)}/>

@@ -48,16 +48,22 @@ PASSAGES = {
 }
 
 
-def printed_page(directory, code):
+def printed_page(directory, code, *, sentences=None, size=24, naskh=False):
     source = directory / (code + ".pdf")
     with fitz.open() as original, fitz.open() as scan:
         page = original.new_page(width=620, height=402)
-        for i, sentence in enumerate(PASSAGES[code]):
+        for i, sentence in enumerate(sentences or PASSAGES[code]):
             y = 56 + i * 70
             if code in ("ara", "jawi"):
-                page.insert_htmlbox(fitz.Rect(42, y, 575, y+62),
-                                    f'<div dir="rtl">{sentence}</div>',
-                                    css="body,div {font-size:24pt;text-align:right}")
+                css = f"body,div {{font-size:{size}pt;text-align:right}}"
+                archive = None
+                if naskh:
+                    archive = fitz.Archive(str(storage.ROOT / "frontend/public/fonts"))
+                    css += ("@font-face {font-family:Naskh;src:url(NotoNaskhArabic-Regular.otf)}"
+                            "body,div {font-family:Naskh;line-height:1.45}")
+                _, scale = page.insert_htmlbox(fitz.Rect(42, y, 575, y+62),
+                                               f'<div dir="rtl">{sentence}</div>', css=css, archive=archive)
+                assert scale == 1
             else:
                 page.insert_text((52, y+28), sentence, fontsize=19)
         scan.new_page(width=620, height=402).insert_image(
@@ -96,7 +102,12 @@ def test_review_matrix(tmp_path, code):
           f"review {reviewed-converted:.2f}s aligned {len(report['lines'])}")
     assert not images and edits <= len(" ".join(expected)) * .06
     assert saved == printed
-    assert [l["text"] for l in sorted(report["lines"], key=lambda x: x["number"])] == observed
+    reviewed_lines = sorted(report["lines"], key=lambda x: x["number"])
+    assert [line["text"] for line in reviewed_lines] == observed
+    hamza = [line["number"] for line in reviewed_lines if line["reason"] == "Check the final hamza"]
+    assert hamza == ([3] if code == "ara" and expected[2] != observed[2] else [])
+    if code == "ara":
+        assert [line["retry"] or line["text"] for line in reviewed_lines] == expected
     assert source.read_bytes() == original
     result.update(id="6" * 32, metadata=known, settings=settings)
     standard = tmp_path / "test.epub"

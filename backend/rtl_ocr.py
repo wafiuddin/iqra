@@ -40,7 +40,7 @@ def _close():
 atexit.register(_close)
 
 
-def _read(pixels, codes, directory):
+def _read(pixels, codes, directory, *, boxes=None):
     # Extraction and metadata searches each run in their own single-book
     # process. Load models once and exchange only image bytes over local pipes.
     global _process, _directory
@@ -52,10 +52,13 @@ def _read(pixels, codes, directory):
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         )
     try:
-        _process.stdin.write((json.dumps([codes, len(pixels)]) + '\n').encode())
+        header = [codes, len(pixels)]
+        if boxes:
+            header.append(boxes)
+        _process.stdin.write((json.dumps(header) + '\n').encode())
         _process.stdin.write(pixels)
         _process.stdin.flush()
-        if not select.select([_process.stdout], [], [], 120)[0]:
+        if not select.select([_process.stdout], [], [], 10 if boxes else 120)[0]:
             raise TimeoutError('Arabic-script recognition timed out')
         result = json.loads(_process.stdout.readline())
     except (ValueError, OSError):
@@ -66,11 +69,26 @@ def _read(pixels, codes, directory):
     return result
 
 
-def recognize(page, codes, directory, probe=()):
+def review_crops(crops, directory):
+    """Read selected boxes on the exact upright raster used by the first pass."""
+    if not crops:
+        return []
+    pixels = crops[0][0]
+    if not all(image is pixels for image, _ in crops):
+        return []
+    try:
+        result = _read(pixels, ['ara'], directory, boxes=[box for _, box in crops])
+    except (OSError, ValueError, RuntimeError):
+        return []
+    return result['lines'] if len(result['lines']) == len(crops) else []
+
+
+def recognize(page, codes, directory, probe=(), *, retain_arabic=False):
     width, height = page.rect.width, page.rect.height
     scale = min(220 / 72, 3600 / max(width, height))
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False)
-    result = _read(pix.tobytes('png'), codes, directory)
+    pixels = pix.tobytes('png')
+    result = _read(pixels, codes, directory)
     lines = []
     low_confidence = set(result.get('low_confidence', ()))
     for index, (box, text) in enumerate(result['lines']):
@@ -79,6 +97,8 @@ def recognize(page, codes, directory, probe=()):
                       'centered': abs((x0 + x1 - width) / 2) < width * .15,
                       'width': width, 'height': height, 'dir': (1, 0),
                       '_rtl_model': result['code'], '_logical': not result['uncertain'] and index not in low_confidence})
+        if retain_arabic and result['code'] == 'ara' and lines[-1]['_logical']:
+            lines[-1]['_review_crop'] = (pixels, box)
     # A separate line of Latin prose or a missed line in mixed-mode OCR
     # needs review. Do not silently replace it with a guess in Arabic.
     for original in probe:
