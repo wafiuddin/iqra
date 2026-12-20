@@ -11,6 +11,15 @@
 .change-panel small { color: var(--primary); font: 600 12px/1.5 system-ui,sans-serif; }
 .change-panel .retry-excerpt p + p { margin-top: 8px; }
 .change-panel .retry-excerpt > div + div { margin-top: 8px; }
+.change-panel .retry-panes > section { display: flex; flex-direction: column; min-width: 0; }
+.change-panel .retry-panes h3 { margin: 0; }
+.change-panel .retry-panes > section > h3,
+.change-heading { min-height: 36px; margin-bottom: 8px; display: flex; align-items: center; }
+.change-heading { justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.change-nav { display: flex; gap: 8px; align-items: center; }
+.change-nav small { font-variant-numeric: tabular-nums; }
+.change-nav .icon-button { color: var(--primary); background: var(--brand-tint); width: 36px; height: 36px; }
+.change-panel .retry-excerpt:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
 .change-panel .change-mark {
   padding: 8px 10px;
@@ -19,6 +28,7 @@
   background: var(--accent-tint);
 }
 .change-panel .change-mark > small { display: block; color: var(--accent); margin-bottom: 4px; }
+.change-panel .change-mark[aria-current] { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .change-panel .change-mark label { margin-top: 8px; font: 600 12px/1.5 system-ui, sans-serif; }
 

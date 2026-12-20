@@ -67,3 +67,70 @@ test('an English credit keeps Oleh as a given name in the book and details',asyn
     expect(await read()).toEqual(saved);
   }finally{await request.delete(url);}
 });
+
+test('review an ambiguous byline without overwriting a manual credit, then save both downloads', async ({page, request}, info) => {
+  const cwd = path.resolve(__dirname, '../..');
+  const python = path.join(cwd, '.venv/bin/python');
+  const source = execFileSync(python, ['-c',
+    "import sys;sys.path.insert(0,'tests');from test_credit_ambiguity import name_pdf;sys.stdout.buffer.write(name_pdf(['Oleh Koval'], None))"], {cwd});
+  const upload = await request.post('/api/books', {multipart: {
+    file: {name:'journey.pdf', mimeType:'application/pdf', buffer:source},
+    settings: JSON.stringify({ocr:'off', cover_page:null}),
+  }});
+  expect(upload.status()).toBe(202);
+  const {id} = await upload.json();
+  const url = '/api/books/' + id;
+  const read = async () => (await request.get(url)).json();
+  const ready = () => expect.poll(async () => (await read()).status, {timeout:60000}).toBe('ready');
+  try {
+    await ready();
+    expect((await read()).metadata.author).toBe('Koval');
+    await page.goto('/#' + id);
+    await expect(page.locator('.ereader-content')).toContainText('Oleh Koval');
+    await page.setViewportSize({width:320, height:780});
+    await page.getByRole('tab', {name:'Book details'}).click();
+    const panel = page.getByRole('region', {name:'PDF title and author detection'});
+    const choices = panel.getByRole('group', {name:'Choose author'});
+    const author = page.getByLabel('Author', {exact:true});
+    const shorter = choices.getByRole('button', {name:'Koval', exact:true});
+    const full = choices.getByRole('button', {name:'Oleh Koval', exact:true});
+    await expect(panel).toContainText('Printed text · page 1 · high confidence in the byline');
+    await expect(shorter).toHaveAttribute('aria-pressed', 'true');
+    await expect(full).toHaveAttribute('aria-pressed', 'false');
+    await author.fill('My own credit');
+    await panel.getByRole('button', {name:'Detect from PDF'}).click();
+    await expect(choices.getByRole('button', {pressed:false})).toHaveCount(2);
+    await expect(author).toHaveValue('My own credit');
+    await expect(panel).toContainText('Title found. Check the author name.');
+    await full.press('Enter');
+    await expect(full).toBeFocused();
+    await expect(full).toHaveAttribute('aria-pressed', 'true');
+    await expect(author).toHaveValue('Oleh Koval');
+    await shorter.click();
+    await expect(author).toHaveValue('Koval');
+    await full.click();
+    expect((await read()).metadata.author).toBe('Koval');
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    await panel.screenshot({path:info.outputPath('byline-choices.png')});
+    await page.getByRole('button', {name:'Save book details'}).click();
+    await expect.poll(async () => (await read()).metadata.author).toBe('Oleh Koval');
+    const books = await (await request.get('/api/books')).json();
+    expect(books.find(book => book.id === id).metadata.author).toBe('Oleh Koval');
+    expect((await request.post(url + '/export', {data:{format:'both'}})).status()).toBe(202);
+    await ready();
+    const book = await read();
+    expect(book.validation.status).toBe('passed');
+    for (const format of ['epub', 'kepub']) {
+      const input = await (await request.get(book.exports[format])).body();
+      const creator = execFileSync(python, ['-c', `
+import io, sys, zipfile
+from xml.etree import ElementTree as ET
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+    package = ET.fromstring(z.read('EPUB/package.opf'))
+    print(package.find('.//{*}creator').text)
+`], {input, encoding:'utf8'}).trim();
+      expect(creator).toBe('Oleh Koval');
+    }
+    expect((await (await request.get(url + '/source')).body()).equals(source)).toBe(true);
+  } finally { await request.delete(url); }
+});

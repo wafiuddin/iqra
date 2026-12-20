@@ -375,7 +375,7 @@ Match viewport width and height to the actual image header on every page, even w
 
 ## Focused comparison
 
-Use [review positions](CHANGED_BLOCKS.md) only to show the parts worth checking. Never post those hints as instructions. Retain strict equal-length comparisons and trim matching ends only when lengths differ. Include byte changes, generated IDs and large repeated inputs in test_change_ranges.py. Keep selection off when changing the display filter.
+Use [review positions](CHANGED_BLOCKS.md) only to show the parts worth checking. Never post those hints as instructions. Retain strict equal-length comparisons. For split or joined passages, trim matching ends and suppress only unique interior pairs with identical content, source, styles and bytes, crossed by no other shared text. Count both sides independently. Preserve selection while stepping between changes. Include byte changes, generated IDs and large repeated inputs in test_change_ranges.py. Keep selection off when changing the display filter.
 
 ## Partial page replacements
 
@@ -383,7 +383,7 @@ Use the [paragraph eligibility rules](KEEP_PARAGRAPHS.md) on both proposal and a
 
 ## Given names and nested jumps
 
-Protect explicit roles when a person's name begins with Oleh. Retain the ambiguous unmarked Malay and Indonesian examples in test_credit_ambiguity.py. For [nested navigation](FILE_PREVIEW.md#returning-through-linked-screens), pop a link that leads straight back, keep the prior jump and clear stale history after a layout change. Exercise both file-preview.spec.cjs return paths.
+Protect explicit roles when a person's name begins with Oleh. Retain the ambiguous unmarked Malay and Indonesian examples in test_credit_ambiguity.py. Offer [both readings](BYLINE_CHOICES.md) only for ambiguous credits and keep an explicit author label, editor or compiler intact. Verify user choices in the library, portable copy and both creator records. For [nested navigation](FILE_PREVIEW.md#returning-through-linked-screens), pop a link that leads straight back, keep the prior jump and clear stale history after a layout change. Exercise both file-preview.spec.cjs return paths.
 
 ## Older draft corrections in comparison panes
 

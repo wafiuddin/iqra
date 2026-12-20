@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import time
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from pydantic import Field, StrictBool, StrictInt, model_validator
@@ -52,6 +53,37 @@ def _same(before, after, original, proposed):
     return not src or filecmp.cmp(original / src, proposed / src, shallow=False)
 
 
+def _stable_middle(saved, fresh, start, end, original, proposed):
+    """Yield exact, unique pairs that no other shared passage crosses."""
+    def key(block):
+        # A lookup hint only. Styling, links, source spans and pixels still
+        # need to agree before we can leave a passage out of the review.
+        return block.get("text"), block.get("src")
+
+    counts = Counter(map(key, saved))
+    first, last = {}, {}
+    for j, block in enumerate(fresh):
+        value = key(block)
+        first.setdefault(value, j)
+        last[value] = j
+
+    # In a swap neither side can serve as an anchor. Bound the destination
+    # by every later and earlier match, including all copies of repeated text.
+    later = [len(fresh)] * len(saved)
+    for i in range(len(saved) - 2, -1, -1):
+        later[i] = min(later[i + 1], first.get(key(saved[i + 1]), len(fresh)))
+    earlier = -1
+    for i in range(end):
+        value = key(saved[i])
+        if value not in first:
+            continue
+        j = first[value]
+        if (i >= start and counts[value] == 1 and j == last[value] and earlier < j < later[i]
+                and _same(saved[i], fresh[j], original, proposed)):
+            yield i, j
+        earlier = max(earlier, last[value])
+
+
 def _changes(saved, fresh, original, proposed):
     """Locate review positions within one group without guessing paragraph matches."""
     def same(index):
@@ -61,16 +93,22 @@ def _changes(saved, fresh, original, proposed):
         indices = [i for i in range(len(saved)) if not same(i)]
         return {"saved": indices, "replacement": indices.copy()}
 
-    # A split or join shifts the rest of the group. Only trim unchanged ends,
-    # stopping before either side of a repeated passage could be used twice.
+    # A split or join shifts the rest of the group. Trim the unchanged ends
+    # first, stopping before either side of a repeated passage is used twice.
     limit = min(len(saved), len(fresh))
     start = tail = 0
     while start < limit and same(start):
         start += 1
     while start + tail < limit and same(-1 - tail):
         tail += 1
-    return {"saved": list(range(start, len(saved) - tail)),
-            "replacement": list(range(start, len(fresh) - tail))}
+    left, right = len(saved) - tail, len(fresh) - tail
+    matched_saved, matched_fresh = set(), set()
+    if start < min(left, right):
+        for i, j in _stable_middle(saved, fresh, start, left, original, proposed):
+            matched_saved.add(i)
+            matched_fresh.add(j)
+    return {"saved": [i for i in range(start, left) if i not in matched_saved],
+            "replacement": [j for j in range(start, right) if j not in matched_fresh]}
 
 
 def _proposal(book, pages, chapter, old, fresh, warnings, uncertain, source, proposed):

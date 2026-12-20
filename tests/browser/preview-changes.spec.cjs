@@ -78,6 +78,12 @@ test('check only the selected changes on a narrow screen and preserve the other 
   expect(writes).toEqual([]);
   const d=await preview();
   await d.getByLabel('Replace saved content on page 50').check();
+  await button(d,'Previous difference in Saved edition').press('Enter');
+  await expect(d.locator('.change-mark[aria-current=true]')).toContainText('Two boats by a jetty.');
+  await button(d,'Previous difference in New version').press('Enter');
+  await expect(d.locator('.change-mark[aria-current=true] .change-description')).toHaveText([
+    'Image description · Two boats by a jetty.', 'Image description · None']);
+  await expect(d.getByLabel('Replace saved content on page 50')).toBeChecked();
   await expect(button(page,'Apply selected changes')).toBeDisabled();
   await d.getByLabel('I checked the paragraph and note boundaries.').check();
   await page.screenshot({path:info.outputPath('phone-preview.png')});
@@ -95,6 +101,94 @@ test('check only the selected changes on a narrow screen and preserve the other 
   await expect(button(page,'Preview changes')).toBeDisabled();
   await page.getByRole('tab',{name:'Edit chapters'}).click();
   await expect(page.locator('[data-edit-id="b50"]')).toHaveValue('My unsaved change.');
+});
+
+test('navigate a split and swap on a phone without selecting or losing a page',async({page,request},info)=>{
+  const buffer=execFileSync(root+'/.venv/bin/python',['-c',`
+import pymupdf,sys
+with pymupdf.open() as pdf:
+    for n in range(1,4):
+        p=pdf.new_page()
+        lines=["The rain had stopped by the time we reached the bridge.",
+               "Only the tops of the earliest houses were visible.",
+               "A red lantern lit the bend in the river.",
+               "The green door creaked open.",
+               "My sister came out with a smile."] if n==2 else [
+               f"Day {n} began beneath the wide night sky.",
+               f"The guide marked stop {n} on the map."]
+        for i,line in enumerate(lines):
+            p.insert_text((50,150+100*i),line)
+    sys.stdout.buffer.write(pdf.tobytes())
+`],{cwd:root});
+  const upload=await request.post('/api/books',{multipart:{file:{name:'rain.pdf',mimeType:'application/pdf',buffer},
+    settings:JSON.stringify({cover_page:null})}});
+  expect(upload.status()).toBe(202);
+  const endpoint='/api/books/'+(await upload.json()).id;
+  const read=async()=>(await request.get(endpoint)).json();
+  const ready=()=>expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+  const rows=book=>book.chapters.flatMap(c=>c.blocks).filter(b=>b.source_page===2);
+  const downloads=async book=>Promise.all(['epub','kepub'].map(async fmt=>(await request.get(book.exports[fmt])).body()));
+  try {
+    await ready();
+    const draft=await read(), printed=rows(draft).map(b=>b.text);
+    expect(printed).toHaveLength(5);
+    const [first,second,,door,sister]=rows(draft);
+    first.text+=' '+second.text;
+    [door.text,sister.text]=[sister.text,door.text];
+    for(const chapter of draft.chapters) chapter.blocks=chapter.blocks.filter(b=>b!==second);
+    expect((await request.put(endpoint,{data:{chapters:draft.chapters}})).ok()).toBe(true);
+    expect((await request.post(endpoint+'/export',{data:{format:'both'}})).ok()).toBe(true);
+    await ready();
+    const saved=await read(), previous=await downloads(saved);
+    await page.setViewportSize({width:320,height:740});
+    await page.goto('/#'+draft.id);
+    await settings(page);
+    await open(page);
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('From page').fill('2');
+    await dialog.getByLabel('Through page').fill('2');
+    await button(page,'Compare pages').click();
+    const choice=dialog.getByLabel('Replace saved content on page 2');
+    await expect(choice).not.toBeChecked({timeout:30000});
+    await expect(dialog.locator('.change-nav small')).toHaveText(['3 changes','4 changes']);
+    await expect(dialog.getByText(printed[2])).toHaveCount(2);
+    const old=dialog.getByRole('region',{name:'Saved edition'});
+    const proposed=dialog.getByRole('region',{name:'New version'});
+    const source=dialog.getByRole('link',{name:'Original page 2'});
+    const next=button(dialog,'Next difference in New version');
+    const current=proposed.locator('[aria-current=true]');
+    for (const i of [0,1,3,4,0]) {
+      await next.press('Enter');
+      await expect(next).toBeFocused();
+      await expect(current).toContainText(printed[i]);
+      await expect(current.locator('small').first()).toBeInViewport();
+    }
+    await expect(choice).not.toBeChecked();
+    await expect(old.locator('[aria-current=true]')).toHaveCount(0);
+    await expect(source).toHaveAttribute('href',endpoint+'/source#page=2');
+    await choice.check();
+    await expect(dialog.getByLabel(/Keep saved paragraph/)).toHaveCount(0);
+    await dialog.getByLabel('Show only passages to review').check();
+    await expect(dialog.getByText(printed[2])).toHaveCount(0);
+    await button(dialog,'Previous difference in Saved edition').press('Space');
+    await expect(old.locator('[aria-current=true]')).toContainText(printed[3]);
+    await expect(choice).toBeChecked();
+    expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+    await page.screenshot({path:info.outputPath('split-phone.png')});
+    await button(page,'Apply selected changes').click();
+    await expect(button(page,'Undo rebuild')).toBeVisible({timeout:60000});
+    const updated=await read();
+    expect(rows(updated).map(b=>b.text)).toEqual(printed);
+    expect(updated.validation.status).toBe('passed');
+    expect(updated.validation.content.epub).toEqual(updated.validation.content.kepub);
+    page.once('dialog',d=>d.accept());
+    await button(page,'Undo rebuild').click();
+    await expect(button(page,'Undo rebuild')).toHaveCount(0,{timeout:30000});
+    const restored=await read(), files=await downloads(restored);
+    expect(restored.chapters).toEqual(saved.chapters);
+    for(let i=0;i<2;i++) expect(files[i].equals(previous[i])).toBe(true);
+    expect(await (await request.get(endpoint+'/source')).body()).toEqual(buffer);
+  } finally { await request.delete(endpoint); }
 });
 
 test('fresh comparison of a real PDF can reject a stale proposal and apply only the chosen page',async({page,request},info)=>{

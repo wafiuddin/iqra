@@ -5,7 +5,7 @@ export interface Settings {
   paragraph_spacing: 'indented' | 'spaced'; font_family: 'serif' | 'sans-serif'; alignment: 'left' | 'justify'; line_height: number;
 }
 export interface Metadata { title: string; author: string; language: string; description: string; }
-export interface DetectedField { value: string; source: 'pdf_metadata' | 'page_text' | 'ocr' | 'filename' | 'none'; confidence: 'high' | 'medium' | 'low'; page?: number; evidence?: string; role?: 'editor' | 'compiler'; }
+export interface DetectedField { value: string; source: 'pdf_metadata' | 'page_text' | 'ocr' | 'filename' | 'none'; confidence: 'high' | 'medium' | 'low'; page?: number; evidence?: string; role?: 'editor' | 'compiler'; ambiguous_name?: true; }
 export interface MetadataSearch { pages_scanned: number; total_pages: number; complete: boolean; stop_reason: 'found' | 'end' | 'budget'; message?: string; }
 export interface MetadataDetection { title: DetectedField; author: DetectedField; search?: MetadataSearch; }
 export interface MetadataScan { status: 'idle' | 'queued' | 'processing' | 'ready' | 'error'; stage: string; progress: number; pages_scanned: number; total_pages: number; result?: MetadataDetection; error?: string; }

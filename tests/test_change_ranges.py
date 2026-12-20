@@ -60,6 +60,14 @@ def paragraph(value, **options):
     ('ABCX', 'ABC', [3], []),
     ('AAA', 'AA', [2], []),
     ('ABCBA', 'AXCBYA', [1, 2, 3], [1, 2, 3, 4]),
+    ('ABCD', 'AXCYD', [1], [1, 3]),
+    ('ABCDEF', 'AXYCZEF', [1, 3], [1, 2, 4]),
+    ('AXYCZEF', 'ABCDEF', [1, 2, 4], [1, 3]),
+    ('ABCD', 'XCBAD', [0, 1, 2], [0, 1, 2, 3]),
+    ('ACBCD', 'ACXCYD', [2, 3], [2, 3, 4]),
+    ('ABCDEF', 'ACBXDEYF', [1, 2], [1, 2, 3, 6]),
+    ('AB', 'AABA', [1], [1, 2, 3]),
+    ('BA', 'ABAA', [0], [0, 1, 2]),
     ('XYZ', 'AB', [0, 1, 2], [0, 1]),
     ('AB', '', [0, 1], []),
     ('', 'AB', [], [0, 1]),
@@ -69,6 +77,17 @@ def test_changed_positions_are_sorted_and_disjoint_from_stable_edges(before, aft
     old = [paragraph(c) for c in before]
     fresh = [dict(paragraph(c), id='new') for c in after]
     assert change_preview._changes(old, fresh, None, None) == {'saved': saved, 'replacement': replacement}
+
+
+def test_split_around_a_bilingual_quote_keeps_marks_and_style_significant():
+    quote = dict(paragraph('قَالَ «Read»', runs=[{'text': 'قَالَ '}, {'text': '«Read»', 'italic': True}]), type='quote')
+    saved = [paragraph('First. Second.'), quote, paragraph('Saved ending.')]
+    fresh = [paragraph('First.'), paragraph('Second.'), dict(deepcopy(quote), id='new'), paragraph('New ending.')]
+    assert change_preview._changes(saved, fresh, None, None) == {'saved': [0, 2], 'replacement': [0, 1, 3]}
+    for different in (dict(quote, text='قال «Read»'), dict(quote, runs=[]), dict(quote, source_page=3)):
+        fresh[2] = different
+        assert change_preview._changes(saved, fresh, None, None) == {
+            'saved': [0, 1, 2], 'replacement': [0, 1, 2, 3]}
 
 
 def test_text_styles_structure_spans_and_note_links_are_significant():
@@ -112,6 +131,11 @@ def test_identical_image_metadata_cannot_hide_changed_bytes(tmp_path):
     assert change_preview._changes(saved, fresh, old, new) == {'saved': [1], 'replacement': [1]}
     fresh.insert(1, paragraph('Inserted'))
     assert change_preview._changes(saved, fresh, old, new) == {'saved': [1], 'replacement': [1, 2]}
+    # Inside the changed range an exact filename and label still need matching bytes.
+    fresh.insert(0, paragraph('Another insert'))
+    assert change_preview._changes(saved, fresh, old, new) == {'saved': [1], 'replacement': [0, 2, 3]}
+    fresh[1]['alt'] = 'New description'
+    assert change_preview._changes(saved, fresh, old, new) == {'saved': [0, 1], 'replacement': [0, 1, 2, 3]}
 
 
 def test_repeated_content_never_triggers_a_pairwise_search(monkeypatch):
@@ -128,4 +152,12 @@ def test_repeated_content_never_triggers_a_pairwise_search(monkeypatch):
 
     monkeypatch.setattr(change_preview, '_same', counted)
     assert change_preview._changes(saved, fresh, None, None) == {'saved': [], 'replacement': [5000]}
+    assert 0 < comparisons <= len(saved) + 2
+    # Different ends force a scan of the entire interior. Repeated rows
+    # stay visible and incur no pairwise comparisons.
+    comparisons = 0
+    fresh[0] = paragraph('New start')
+    fresh[-1] = paragraph('New ending')
+    assert change_preview._changes(saved, fresh, None, None) == {
+        'saved': list(range(10000)), 'replacement': list(range(10001))}
     assert 0 < comparisons <= len(saved) + 2

@@ -34,6 +34,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `d944793` |
 | 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `1560ed3` through `88a2a5b` |
 | 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `git log -1 -- docs/ROADMAP-30.md` |
+| 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `git log -1 -- docs/ROADMAP-31.md` |
 
 ## Iteration 1
 
@@ -405,3 +406,13 @@ The [reading gallery](READING_PROOFS.md) recreates nine synthetic PDFs from the 
 The [release checks](VALIDATION.md#iteration-30-checks) passed 1,334 Python tests and 101 browser tests. Across the original kit and the new gallery, 36 EPUB and KEPUB downloads passed EPUBCheck without errors or warnings. Compared with iteration 9, all 640 original screen renders matched, all 320 source destinations resolved and the paragraph breaks were unchanged. The local app served the verified production files. Testing used separate libraries.
 
 The [next roadmap](ROADMAP.md) starts with an ambiguous byline and changes that split a paragraph in two. These are cases where a reader still has to interpret the source. The [76 hardware checks](DEVICE_CHECKS.md) remain open.
+
+## Iteration 31
+
+### Review names and changes
+
+A bare *Oleh Koval* now offers [both interpretations](BYLINE_CHOICES.md) in Book details. We also reproduced a lost given name after explicit inline and stacked author labels. The focused Python run passed 298 tests. Six multilingual browser checks passed, including a manual credit, an opt-in change, library save and both creator records. A backup kept the evidence.
+
+[Change review](CHANGED_BLOCKS.md) now skips only provably unchanged passages inside a split and counts each side separately. An exhaustive check of 132,496 small sequence pairs caught a repeated passage crossing a trimmed edge. The revised comparison agreed on every pair. All 76 focused Python tests passed. The browser checks caught decorative arrows appearing as extra images. Hiding them from assistive technology kept the labels on the controls. All four checks passed on rerun, including 320 px keyboard navigation and restoration of both previous files.
+
+No physical e-reader was available. The device worksheet remains open. An independent reading test exposed a numbered footnote that was lost even though both downloads passed validation. This leads to iteration 32.

@@ -100,7 +100,7 @@ def _looks_title(line):
     text = line["text"]
     local = _MS_ID_BYLINE.match(text)
     # A display title can itself start with "Penulis" or "Oleh".
-    if local and (not local[1] or _ms_id_name(local[1])):
+    if local and (not local[1] or _ms_id_name(local[1]) or _oleh_name(local[1])):
         return False
     return (2 <= len(text) <= 180 and 1 <= len(text.split()) <= 18
             and not GENERIC.fullmatch(text) and not DETAILS.search(text)
@@ -213,18 +213,24 @@ def _ms_id_label_above(lines, index, *, nearby=True):
     return None
 
 
-def _ms_id_credit(lines, index):
+def _ms_id_credit(lines, index, *, name_context=False):
     """Return a printed Malay or Indonesian credit and its original evidence."""
     text = lines[index]["text"]
     inline = _MS_ID_BYLINE.match(text)
-    if inline:
+    above = _ms_id_label_above(lines, index)
+    if above and above.re is _MS_ID_BYLINE and _oleh_name(text):
+        # A preceding author label already establishes the role.
+        start, value = index - 1, text
+    elif inline:
+        if name_context and len(text.split()) == 2 and _oleh_name(text):
+            # Apply the bare-name layout checks in _credit instead.
+            return None
         start, value = index, inline[1]
     else:
-        above = _ms_id_label_above(lines, index)
         if not above or above.re is not _MS_ID_BYLINE:
             return None
         start, value = index - 1, text
-    if not _ms_id_name(value):
+    if not (_ms_id_name(value) or _oleh_name(value)):
         return None
     # "Terjemahan / Oleh / Mira" credits a translator, even across rows.
     prefix = _ms_id_label_above(lines, start)
@@ -387,7 +393,7 @@ def _ocr_lines(page, flags, language, tessdata, *, retain_arabic=False):
 
 
 def _oleh_name(value):
-    """An explicit English credit can start with the given name Oleh."""
+    """A person's name can start with Oleh, even after an explicit credit."""
     first, _, rest = value.partition(" ")
     return first in {"Oleh", "OLEH"} and len(value) <= 150 and _ms_id_name(rest)
 
@@ -406,11 +412,7 @@ def _credit(lines, group=None, *, name_context=False):
         text = _clean(line["text"])
         if index == claimed or line["bbox"][1] > line["height"] * .85:
             continue
-        if bare_oleh(text):
-            # A two-word name still needs the ordinary bare-name layout
-            # checks below. It does not establish a byline on its own.
-            continue
-        local = _ms_id_credit(lines, index)
+        local = _ms_id_credit(lines, index, name_context=name_context)
         if local:
             candidates.append(local)
             continue
@@ -619,9 +621,10 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
     # The UI's default English setting is not evidence about the source.
     try:
         kind, tag = doc.xref_get_key(doc.pdf_catalog(), "Lang")
-        name_context = kind == "string" and tag.lower().split("-")[0] in {"en", "eng", "uk", "ukr"}
+        source_language = tag.strip().lower().split("-")[0] if kind == "string" else ""
     except (RuntimeError, ValueError):
-        name_context = False
+        source_language = ""
+    name_context = source_language in {"en", "eng", "uk", "ukr"}
     language = resolve_ocr_language(settings.get("ocr_language", "auto"))
     tessdata = ocr_directory()
     fallback = None
@@ -679,6 +682,12 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
                 result["author"] = _record(value, source, "medium" if source == "ocr" and confidence == "high" else confidence, scanned, evidence)
                 if role != "author":
                     result["author"]["role"] = role
+                elif (source_language in {"", "und", "mul"} and len(evidence.split()) == 2
+                      and _oleh_name(evidence) and evidence.endswith(" " + value)
+                      and any(line["text"] == evidence for line in lines)):
+                    # A single unlabelled line can also be a full name. A
+                    # stacked label and name have identical joined evidence.
+                    result["author"]["ambiguous_name"] = True
             reason = "found"
             break
         if reason == "found":

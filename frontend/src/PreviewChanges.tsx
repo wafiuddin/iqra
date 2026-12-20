@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Columns2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Columns2 } from 'lucide-react';
 import { api } from './api';
 import { carryReviews } from './ReviewQueue';
 import type { Block, Book } from './types';
@@ -21,15 +21,50 @@ type Props = {
   onApplied: (book: Book, pages: number[]) => void;
 };
 
-function Side({ rows, url, changes, focus, retained = [], keepable, onKeep }: {
-  rows: Block[]; url: (name: string) => string; changes?: number[]; focus?: boolean;
+function Side({ title, rows, url, changes, focus, retained = [], keepable, onKeep }: {
+  title?: string; rows: Block[]; url: (name: string) => string; changes?: number[]; focus?: boolean;
   retained?: number[]; keepable?: number[]; onKeep?: (index: number, keep: boolean) => void;
 }) {
   const review = changes && new Set(changes);
-  return <div className="retry-excerpt" tabIndex={0}>
+  const excerpt = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const [cursor, setCursor] = useState(-1);
+  const current = changes?.[cursor];
+
+  function jump(direction: 1 | -1) {
+    if (!changes?.length || !excerpt.current) return;
+    const next = (cursor < 0 ? direction === 1 ? 0 : changes.length - 1 :
+      (cursor + direction + changes.length) % changes.length);
+    const pane = excerpt.current;
+    const target = pane.querySelector<HTMLElement>(`[data-index="${changes[next]}"]`);
+    if (!target) return;
+    // Scroll only this side. A split or join has no reliable counterpart.
+    pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+    pane.parentElement?.scrollIntoView({block:'nearest'});
+    setCursor(next);
+  }
+
+  return <>
+    {title && <div className="change-heading">
+      <h3>{title}</h3>
+      {changes && <div className="change-nav">
+        <small aria-live="polite" aria-atomic="true">
+          {current === undefined ? `${changes.length} ${changes.length === 1 ? 'change' : 'changes'}` :
+            <>{cursor + 1} of {changes.length}<span className="visually-hidden">
+              {' · '}{title} · {rows[current].type.replace('-', ' ')} {current + 1} · PDF page {rows[current].source_page}
+            </span></>}
+        </small>
+        {changes.length > 1 && <button className="icon-button" type="button" onClick={()=>jump(-1)}
+          aria-controls={id} aria-label={'Previous difference in ' + title} title="Previous difference"><ChevronUp size={18} aria-hidden/></button>}
+        {!!changes.length && <button className="icon-button" type="button" onClick={()=>jump(1)}
+          aria-controls={id} aria-label={'Next difference in ' + title} title="Next difference"><ChevronDown size={18} aria-hidden/></button>}
+      </div>}
+    </div>}
+    <div id={id} ref={excerpt} className="retry-excerpt" tabIndex={0} role={title ? 'region' : undefined} aria-label={title}>
     {focus && review?.size === 0 && <p>No passages on this side.</p>}
     {rows.map((row, index) => focus && review && !review.has(index) ? null :
-      <div key={index} className={review?.has(index) ? 'change-mark' : undefined}>
+      <div key={index} data-index={index} aria-current={index === current || undefined}
+        className={review?.has(index) ? 'change-mark' : undefined}>
       {review?.has(index) && <small>
         {retained.includes(index) ? (onKeep ? 'Keeping' : 'Skipping') : 'Review'} · {row.type.replace('-', ' ')} {index + 1}
       </small>}
@@ -50,7 +85,8 @@ function Side({ rows, url, changes, focus, retained = [], keepable, onKeep }: {
           onChange={e => onKeep(index, e.target.checked)}/>Keep saved paragraph {index + 1}
       </label>}
     </div>)}
-  </div>;
+    </div>
+  </>;
 }
 
 export default function PreviewChanges({book, page, disabled, hint, onApplied}: Props) {
@@ -188,14 +224,14 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
                   {group.pages.map(p => <a key={p} href={'/api/books/' + book.id + '/source#page=' + p} target="_blank" rel="noreferrer">
                     <img src={asset('source-' + p + '.jpg')} alt={'Original page ' + p}/></a>)}
                 </div></section>
-                <section><h3>Saved edition</h3><Side key={String(focus)} rows={group.saved}
+                <section><Side title="Saved edition" key={String(focus)} rows={group.saved}
                   changes={group.changes?.saved} focus={focus} url={asset}
                   keepable={busy ? undefined : group.keepable} retained={retained}
                   onKeep={retaining ? (i, checked) => {
                     setKept({...kept,[key]:checked ? [...retained,i] : retained.filter(n=>n!==i)});
                     setConfirmed(false);
                   } : undefined}/></section>
-                <section><h3>New version</h3><Side key={String(focus)} rows={group.replacement}
+                <section><Side title="New version" key={String(focus)} rows={group.replacement}
                   changes={group.changes?.replacement} focus={focus} retained={retained} url={name => group.images[name]}/></section>
               </div>
               {group.warnings.filter(w=>w.severity === 'warning').map((w,i)=><p key={i}>{w.message}</p>)}

@@ -94,7 +94,7 @@ For a side-by-side check, the [offline comparison gallery](docs/READING_PROOFS.m
 
 The default **Intelligent balance** setting checks every new import. Iqra compares paragraphs with the lines it extracted. If formatting drops or repeats text, it tries simpler paragraphs and then individual lines. If a page is still missing, Iqra restores its image. Blank pages and removed print marks are listed in **Conversion notes**.
 
-On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Use **Show only passages to review** to focus on differences. Select a group to replace its saved edits. On eligible pages, [**Keep saved paragraph**](docs/KEEP_PARAGRAPHS.md) lets you protect a correction before applying the rest. Leave other groups unchecked. **Undo rebuild** restores the previous edition once.
+On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Use **Show only passages to review** and [step through each side](docs/CHANGED_BLOCKS.md) to check split or joined paragraphs. Select a group to replace its saved edits. On eligible pages, [**Keep saved paragraph**](docs/KEEP_PARAGRAPHS.md) lets you protect a correction before applying the rest. Leave other groups unchecked. **Undo rebuild** restores the previous edition once.
 
 For an older book, choose **Conversion → Rebuild book** to run the latest checks. Rebuilding replaces chapter and text edits and keeps one undo. Your PDF, saved book details and custom cover stay intact.
 
@@ -136,7 +136,7 @@ Check your e-reader's supported formats and transfer instructions before sending
 
 New imports look for the title, subtitle and author in the PDF metadata and printed pages. Iqra starts with the opening pages and keeps searching when details are missing. It can use local OCR for scanned or outlined text when the selected language data is installed. Each suggestion includes its source, confidence and source page when available. Iqra labels explicit editor and compiler credits and preserves those roles in the ebook metadata when you keep the suggested name. The author field stays empty if Iqra finds no convincing credit.
 
-On [Malay and Indonesian title pages](docs/MULTILINGUAL_CREDITS.md), Iqra looks for *Oleh*, *Ditulis oleh*, *Pengarang* and *Penulis*. A publisher on an opening half-title can be followed by a full title page with the author’s name. Check the suggested credit against its source when more than one person is listed.
+On [Malay and Indonesian title pages](docs/MULTILINGUAL_CREDITS.md), Iqra looks for *Oleh*, *Ditulis oleh*, *Pengarang* and *Penulis*. A publisher on an opening half-title can be followed by a full title page with the author’s name. Check the suggested credit against its source when more than one person is listed. If *Oleh* could be a first name, [choose the shorter or full credit](docs/BYLINE_CHOICES.md) in **Book details**.
 
 On [Arabic and Jawi pages](docs/RTL_CREDITS.md), Iqra checks printed author labels such as *من تأليف* or *ڤنوليس* and a nearby name. Check the suggested spelling, especially on a scan.
 

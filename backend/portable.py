@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from PIL import Image
-from pydantic import Field
+from pydantic import Field, model_serializer
 
 from backend import spreads, storage, worker
 from backend.models import BookUpdate, StrictModel
@@ -62,6 +62,15 @@ class _Detection(StrictModel):
     page: Optional[int] = Field(default=None, ge=1, le=1500)
     evidence: Optional[str] = Field(default=None, max_length=500)
     role: Optional[Literal["editor", "compiler"]] = None
+    ambiguous_name: Optional[Literal[True]] = None
+
+    @model_serializer(mode="wrap")
+    def _optional_evidence(self, serialize):
+        # Older readers of version 1 reject unknown keys, even when null.
+        data = serialize(self)
+        if self.ambiguous_name is None:
+            data.pop("ambiguous_name", None)
+        return data
 
 
 class _Suggestions(StrictModel):
