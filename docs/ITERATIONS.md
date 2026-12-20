@@ -40,6 +40,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `git log -1 -- docs/ROADMAP-34.md` |
 | 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `git log -1 -- docs/ROADMAP-35.md` |
 | 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `git log -1 -- docs/ROADMAP-36.md` |
+| 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `git log -1 -- docs/ROADMAP-37.md` |
 
 ## Iteration 1
 
@@ -461,3 +462,11 @@ All ten API tests passed, including concurrent windows and a rebuild followed by
 [Download notes](NOTEBOOK.md#take-your-notebook-with-you) builds a separate publication in a temporary directory. It preserves source credits, chapter navigation, exact quotations, personal writing, PDF references and spread halves. Regular downloads remain unchanged.
 
 The 22 notebook API and packaging tests passed, including a full 300-entry example and an interrupted export. Two browser tests passed. From the browser we downloaded both formats, checked the stored XHTML, verified a Jawi note and the font, and opened the books at 320 × 460 points with 19 point type. Both showed the quotation and comment. The original downloads and source PDF matched the earlier bytes. Reading on a small screen also showed how much of the window is occupied by the studio.
+
+## Iteration 37
+
+### Keep the same reader open
+
+[Focus mode](FOCUS.md) uses the current reader and its chapter, passage, appearance and return history. A 320 px illustration check uncovered a pre-existing mismatch between a 30 px footer row and a minimum height of 38 px. The row now reserves 38 px in both views.
+
+Both focused browser cases passed after the correction. They check the exact selected words, the original reader element, keyboard isolation, night theme, larger type, portrait and landscape, image zoom and a nested notebook. The production build and 66 palette checks passed. A separate comparison with the earlier conversion identified an indented date mistakenly read as a new note.

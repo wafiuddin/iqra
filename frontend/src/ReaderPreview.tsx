@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Minus, Plus, RotateCcw, Sett
 import type { Block, Book } from './types';
 import type { BookMatch } from './bookSearch';
 import './reader.css';
+import FocusReading from './FocusReading';
 import Notebook, { type Place } from './Notebook';
 import IqraLogo from './IqraLogo';
 
@@ -327,7 +328,9 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
           return { chapterId: chapter.id, blockId: (current || chapter.blocks[0])?.id ?? '',
             start: current && here ? here.offset : 0 };
         }}/>
-      <button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
+      <button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button>
+      <FocusReading closeLayer={() => { setSettingsOpen(false); return settingsOpen; }}/>
+    </div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
       <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont, '--reading-rtl-font': rtlFont } as CSSProperties}>
@@ -455,6 +458,7 @@ function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTar
       <button className="reader-settings-button" onClick={() => { setZoomed(!zoomed); viewport.current?.focus({ preventScroll: true }); }}>
         {zoomed ? <ZoomOut size={16}/> : <ZoomIn size={16}/>}{zoomLabel}
       </button>
+      <FocusReading closeLayer={() => { setZoomed(false); return zoomed; }}/>
     </div>
     <div className="ereader-shell">
       <div className="ereader-display">

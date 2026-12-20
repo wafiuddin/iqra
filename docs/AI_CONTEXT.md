@@ -412,3 +412,7 @@ Keep the [notebook](NOTEBOOK.md) in a separate per-project file across rebuild a
 ## Reading notebook files
 
 Keep notebook files separate from ordinary exports. Snapshot the saved entries with both versions under the lock. Release the lock before calling the standard export pipeline in a temporary directory. Preserve source attribution without crediting the source author for private notes. Check ebook contents, chapter navigation, mixed-script font, page ranges and cleanup on failure in test_notebook_export.py, test_notebook.py and the real browser downloads.
+
+## Focus mode and footer clearance
+
+Keep the [reader](FOCUS.md) mounted across focus changes. Isolate the studio without locking its notebook dialog. Escape should dismiss only the top layer. Preserve exact character offsets and spread identity. Check the visible footer within the display as well as the browser viewport. A 30 px grid track once cropped 8 px from illustrated footers. See focus-reading.spec.cjs.
