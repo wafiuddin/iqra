@@ -37,6 +37,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `git log -1 -- docs/ROADMAP-31.md` |
 | 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `git log -1 -- docs/ROADMAP-32.md` |
 | 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `git log -1 -- docs/ROADMAP-33.md` |
+| 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `git log -1 -- docs/ROADMAP-34.md` |
 
 ## Iteration 1
 
@@ -434,3 +435,11 @@ All 154 focused Python checks and five browser checks for notes and printed line
 [Review corrections](CORRECTIONS.md) keeps broad search available while requiring an exact spelling for edits. A comparison with 10,000 style runs revealed repeated scans of every preceding run. The new cursor visits them once. We also found an overlapping phrase after a rejected hit and kept emoji and attached marks intact at snippet edges.
 
 All six correction tests passed. On a 320 px screen we selected two of three occurrences, undid the batch, preserved a pending chapter title, applied three corrections and checked the saved text, preview, original PDF bytes and italic markup in both downloads. The build and 66 palette checks passed. Review of mixed-script output found a Latin-first sentence that relied on the computer's Arabic font.
+
+## Iteration 34
+
+### Include the font for a short phrase
+
+The renderer's installed fallback concealed missing Arabic glyph coverage in a Latin-first sentence. Restricting a font using only CSS also changed Latin digits in one renderer. Iqra now scopes the font to [inline Arabic and Jawi](MIXED_SCRIPTS.md) in ebooks and uses a script range in Chrome. The original direction, style and text remain intact.
+
+The extended Python run passed 175 tests. Four serif and sans-serif downloads passed EPUBCheck without warnings. The mixed and right-to-left browser cases passed in a 20-test run. Chrome reported the bundled face for Arabic and Jawi and the chosen Latin face for adjacent text. The next cycle lets a reader save a passage without editing it.

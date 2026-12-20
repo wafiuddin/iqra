@@ -1,6 +1,48 @@
 const {test,expect}=require('../../frontend/node_modules/@playwright/test');
 const text='هنا يفوز «عمرو» و(زيد).';
 const passage='ڤراهو کچيل ميرا.';
+test('a Latin-first sentence uses the bundled font only for Arabic and Jawi',async({page})=>{
+  const runs=[{text:'A4 (2026) '},{text:'ڤراهو',bold:true},{text:' or '},{text:'زَيْد',italic:true},{text:'.'}];
+  const sentence=runs.map(r=>r.text).join('');
+  const book={id:'story',status:'ready',updated_at:'abc',filename:'Coast.pdf',
+    metadata:{title:'Coastal towns',language:'ms-Latn'},settings:{mode:'auto',ocr:'off',start_page:1,alignment:'left'},
+    stats:{pages:1,chapters:1,words:5},warnings:[],exports:{},validation:{status:'not_run'},
+    chapters:[{id:'c',title:'Field guide',source_page:1,blocks:[
+      {id:'inline',type:'paragraph',source_page:1,text:sentence,runs},
+    ]}]};
+  await page.route('**/api/**',r=>r.fulfill({json:r.request().url().endsWith('/story')?book:[]}));
+  await page.goto('/#story');
+  const row=page.locator('p[data-block-id=inline]');
+  await expect(row).toHaveText(sentence);
+  await expect(row).toHaveCSS('direction','ltr');
+  // A machine's fallback font can hide a missing webfont. Ask Chrome which
+  // face actually painted each span after both settings changes.
+  const client=await page.context().newCDPSession(page);
+  await client.send('DOM.enable');
+  await client.send('CSS.enable');
+  const {root}=await client.send('DOM.getDocument');
+  async function fonts(index){
+    const {nodeId}=await client.send('DOM.querySelector',{
+      nodeId:root.nodeId,selector:'p[data-block-id=inline] span:nth-child('+index+')',
+    });
+    return (await client.send('CSS.getPlatformFontsForNode',{nodeId})).fonts;
+  }
+  await page.locator('[aria-controls="reading-preferences"]').click();
+  for(const family of ['sans-serif','serif']){
+    await page.getByLabel('Typeface').selectOption(family);
+    await expect(row).toHaveCSS('font-family',family==='serif'?/Georgia/:/Arial/);
+    await page.evaluate(()=>document.fonts.ready);
+    const latin=await fonts(1);
+    expect(latin.length).toBeGreaterThan(0);
+    expect(latin.every(f=>!f.isCustomFont)).toBe(true);
+    for(const i of [2,4]){
+      const faces=await fonts(i);
+      expect(faces.some(f=>f.isCustomFont&&/Naskh/.test(f.familyName)&&f.glyphCount>0)).toBe(true);
+    }
+  }
+  await client.detach();
+});
+
 test('Arabic punctuation and Jawi flow right to left within a left-to-right book',async({page},info)=>{
   const block=(id,text,type='paragraph')=>({id,text,type,source_page:1});
   const book={id:'story',status:'ready',updated_at:'abc',filename:'Bilingual.pdf',

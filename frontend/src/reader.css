@@ -76,6 +76,20 @@
   src: url("/fonts/NotoNaskhArabic-Regular.otf") format("opentype");
   font-display: swap;
 }
+/* Keep a Latin-first paragraph in its chosen face, including its digits.
+   The browser selects Naskh only for the embedded Arabic-script glyphs. */
+@font-face {
+  font-family: "Iqra Naskh Inline";
+  src: url("/fonts/NotoNaskhArabic-Regular.otf") format("opentype");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
+  font-display: swap;
+}
+.ereader-content [dir=ltr]:where(:not(.chapter-label)) {
+  font-family: "Iqra Naskh Inline", var(--reading-font);
+}
+.ereader-running-head[dir=ltr] {
+  font-family: "Iqra Naskh Inline", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
 .book-heading h1:dir(rtl), .chapter bdi:dir(rtl), .chapter-title-input:dir(rtl) {
   font-family: "Iqra Naskh", serif;
   letter-spacing: normal;

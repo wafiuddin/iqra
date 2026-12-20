@@ -23,7 +23,8 @@ from backend import spreads
 XHTML = "http://www.w3.org/1999/xhtml"
 EPUB = "http://www.idpf.org/2007/ops"
 OPF = "http://www.idpf.org/2007/opf"
-ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u0870-\u08ff\ufb50-\ufdff\ufe70-\ufefc]")
+_ARABIC = r"\u0600-\u06ff\u0750-\u077f\u0870-\u08ff\ufb50-\ufdff\ufe70-\ufefc"
+ARABIC_SCRIPT = re.compile(rf"[{_ARABIC}][{_ARABIC}\u200c\u200d]*")
 
 
 def is_rtl_language(language):
@@ -81,12 +82,23 @@ def linked_notes(blocks):
     return {key for key, count in counts.items() if count == 1}
 
 
+def _passage_text(value, *, direction=None):
+    """Choose a face for embedded script without changing the bidi context."""
+    escaped = xml_text(value)
+    if (direction or text_direction(value, "ltr")) == "rtl":
+        return escaped  # The whole passage already uses Naskh.
+    # Some ebook engines ignore unicode-range. Limit the face explicitly so
+    # Latin letters, digits and punctuation keep the chosen book typeface.
+    return ARABIC_SCRIPT.sub(r'<span class="naskh">\g<0></span>', escaped)
+
+
 def inline(block, note_ids=()):
     runs = block.get("runs")
     if runs and "".join(r.get("text", "") for r in runs) == block.get("text", ""):
         result = []
+        direction = text_direction(block.get("text", ""), "ltr")
         for run in runs:
-            text = xml_text(run.get("text", ""))
+            text = _passage_text(run.get("text", ""), direction=direction)
             if run.get("italic"):
                 text = f"<em>{text}</em>"
             if run.get("bold"):
@@ -98,7 +110,7 @@ def inline(block, note_ids=()):
                     text = f'<a epub:type="noteref" id="ref-{target}" href="#{target}">{text}</a>'
             result.append(text)
         return "".join(result)
-    return xml_text(block.get("text", ""))
+    return _passage_text(block.get("text", ""))
 
 
 def book_css(settings, language="en", *, mixed=False):
@@ -204,6 +216,8 @@ def _reading_text(chapters):
         yield chapter["title"]
         for block in chapter["blocks"]:
             yield block.get("text", "")
+            if block.get("page_label"):
+                yield block["page_label"]
 
 
 def build_epub(book, directory: Path, output: Path):
@@ -232,7 +246,8 @@ def build_epub(book, directory: Path, output: Path):
     mixed = not fixed and not rtl and any(text_direction(s, "ltr") == "rtl" for s in _reading_text(chapters))
     files = {"EPUB/styles.css": PAGE_CSS if fixed else book_css(book["settings"], language, mixed=mixed)}
     manifest = [('css', 'styles.css', 'text/css', '')]
-    if not fixed and (rtl or mixed) and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
+    # Font coverage is independent of a paragraph's first strong letter.
+    if not fixed and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
         public = Path(__file__).resolve().parents[1] / "frontend/public"
         font = "fonts/NotoNaskhArabic-Regular.otf"
         files["EPUB/" + font] = public / font
@@ -242,7 +257,7 @@ def build_epub(book, directory: Path, output: Path):
         files["EPUB/styles.css"] += (
             f'\n/* {license_text} */\n'
             f'@font-face {{ font-family: "Iqra Naskh"; src: url("{font}") format("opentype"); }}\n'
-            f'[dir="rtl"] {{ font-family: "Iqra Naskh", {fallback}; letter-spacing: normal; hyphens: none; }}\n'
+            f'[dir="rtl"], .naskh {{ font-family: "Iqra Naskh", {fallback}; letter-spacing: normal; hyphens: none; }}\n'
             f'[dir="ltr"] {{ font-family: {fallback}; }}\n')
     spine = []
     pages = {}
@@ -340,7 +355,7 @@ def build_epub(book, directory: Path, output: Path):
         # A standalone facsimile page should not gain an invented heading above it.
         body = [f'<section epub:type="chapter" id="chapter-{index + 1}">']
         if needs_heading(blocks, title):
-            body.append(f"<h1{text_dir(title)}>{xml_text(title)}</h1>")
+            body.append(f"<h1{text_dir(title)}>{_passage_text(title)}</h1>")
         in_list = None
         for block in blocks:
             kind = block["type"]
@@ -382,10 +397,13 @@ def build_epub(book, directory: Path, output: Path):
                 text = inline(block)
                 target = xml_text(block["id"])
                 if block["id"] in note_ids:
-                    marker = re.match(r"^\d+\b", text)
-                    label = marker[0] if marker else "↩"
+                    # Preserve the printed number as the return link, including
+                    # an Arabic-Indic number given its own font span.
+                    marker = re.match(r'^(?:(\d+)\b|<span class="naskh">(\d+)</span>)', text)
+                    label = (marker[1] or marker[2]) if marker else "↩"
+                    visible = marker[0] if marker else "↩"
                     rest = text[marker.end():] if marker else " " + text
-                    text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{label}</a>{rest}'
+                    text = f'<a href="#ref-{target}" aria-label="Back to reference {label}">{visible}</a>{rest}'
                     body.append(f'<aside class="footnote" epub:type="footnote" id="{target}"><p{block_direction}>{page_mark}{text}</p></aside>')
                 else:
                     body.append(f'<aside class="footnote"><p{block_direction}>{page_mark}{text}</p></aside>')
@@ -397,7 +415,7 @@ def build_epub(book, directory: Path, output: Path):
             elif kind == "list-item":
                 body.append(f"<li{block_direction}>{page_mark}{inline(block, note_ids)}</li>")
             elif kind == "toc-entry":
-                label = (f'<span class="toc-page"{text_dir(block["page_label"], row_rtl)}>&#160;&#160;{xml_text(block["page_label"])}</span>'
+                label = (f'<span class="toc-page"{text_dir(block["page_label"], row_rtl)}>&#160;&#160;{_passage_text(block["page_label"])}</span>'
                          if block.get("page_label") else "")
                 row = f'<span class="toc-title"{block_direction}>{inline(block)}</span>{label}'
                 target = pages.get(block.get("target_page"))
@@ -416,7 +434,8 @@ def build_epub(book, directory: Path, output: Path):
         manifest.append((f"chapter-{index + 1}", filename, "application/xhtml+xml", ""))
         spine.append(f"chapter-{index + 1}")
 
-    toc = ''.join(f'<li><a href="{url}"{text_dir(title)}>{xml_text(title)}</a></li>' for title, url in nav_items)
+    nav_text = xml_text if fixed else _passage_text
+    toc = ''.join(f'<li><a href="{url}"{text_dir(title)}>{nav_text(title)}</a></li>' for title, url in nav_items)
     page_list = ''.join(f'<li><a href="{url}">{page}</a></li>' for page, url in sorted(pages.items()))
     nav_ui = ' lang="en" xml:lang="en" dir="ltr"' if rtl else ''
     landmarks = ((f'<li><a epub:type="cover" href="cover.xhtml"{nav_ui}>Cover</a></li>') if has_cover else '')

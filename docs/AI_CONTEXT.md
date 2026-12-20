@@ -400,3 +400,7 @@ For [plain markers](PLAIN_NOTES.md), require an aligned, detached band of smalle
 ## Repeated corrections
 
 Keep [corrections](CORRECTIONS.md) separate from normalized search. Never edit by a folded search offset. Require literal whole phrases inside one safe run, render the proposed replacement and use only checked hits on the visible results page. A changed replacement clears the selection. Refuse stale ranges and oversized edits. Keep undo scoped to the current draft. Run corrections.spec.cjs, find-in-book.spec.cjs, find-ocr.spec.cjs and word-matches.spec.cjs.
+
+## Short phrases in a different script
+
+Detect Arabic script anywhere in reflowable text. Keep Latin-first paragraphs left to right. Scope the Naskh face to inline Arabic and Jawi without swallowing Latin punctuation, linked numbers or emphasis. A local font can mask missing packaging. Check the archived font and stylesheet in test_inline_naskh.py and the actual painted faces in mixed-reader.spec.cjs. Recompare the original screen kit.

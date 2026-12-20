@@ -1,11 +1,11 @@
-# Iqra roadmap · Iteration 34
+# Iqra roadmap · Iteration 35
 
-[Previous plan](ROADMAP-33.md) · [Results](ITERATIONS.md#iteration-33)
+[Previous plan](ROADMAP-34.md) · [Results](ITERATIONS.md#iteration-34)
 
-## Read a short Arabic or Jawi phrase inside a Latin sentence
+## Keep a private reading notebook
 
-Verify a Latin-first paragraph that contains Arabic or Jawi, with no separate right-to-left block. Check which font is actually drawn on screen, and which font can be used offline in each export. A local system font can conceal a missing book font.
+Save a short passage and a personal note without editing the book. Let a reader bookmark an illustrated page or a precise spread half. Use one control in the preview. Keep the phone layout clear, support keyboard navigation, and explain what happens when the project is deleted.
 
-Preserve Latin type and punctuation, emphasis, page direction, reference markers and exact Unicode text. Test both reader typefaces and both exported formats. Keep the ordinary Latin, full Arabic and Jawi examples in the comparison.
+Keep entries through save, rebuild and undo. An exact passage can link back after an edit only if its source and location are still trustworthy. Preserve a quotation when its position is lost. Reject conflicting writes from two windows. Verify the source and both original downloads are unchanged, including after a rebuild followed by undo. Check notes in Arabic and Jawi and a phone-width manga page.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
