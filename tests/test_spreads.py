@@ -1,5 +1,6 @@
 """Optional double-page splits must retain every pixel and every other sheet."""
 import base64
+import json
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -52,11 +53,17 @@ def check_download(data, direction, expected, assets):
 
 
 @pytest.mark.parametrize("direction,rotation", [("ltr", 0), ("rtl", 90)])
-def test_split_preview_order_and_undo_in_both_formats(client, direction, rotation):
+@pytest.mark.parametrize("quality", ["original", "balanced"])
+def test_split_preview_order_and_undo_in_both_formats(client, direction, rotation, quality):
     source = spread_pdf(direction, rotation)
-    upload = client.post("/api/books", files={"file": ("panels.pdf", source, "application/pdf")})
+    upload = client.post("/api/books", files={"file": ("panels.pdf", source, "application/pdf")},
+                         data={"settings": json.dumps({"export_quality": quality})})
     book = wait_book(client, upload.raise_for_status().json()["id"])
     url = "/api/books/" + book["id"]
+    # A split may only change the chosen sheet. Keep the same JPEG bytes
+    # as before in each preset, including any approved Balanced encoding.
+    with ZipFile(BytesIO(client.get(book["exports"]["epub"]).content)) as before:
+        last_page = before.read("EPUB/images/page-3.jpg")
     retry = url + "/page-retry"
     options = dict(mode="split", page=2, updated_at=book["updated_at"])
     assert book["settings"]["mode"] == "auto"
@@ -95,6 +102,9 @@ def test_split_preview_order_and_undo_in_both_formats(client, direction, rotatio
     assert set(updated["exports"]) == ({"epub", "kepub"} if storage.tool_path("kepubify") else {"epub"})
     expected = ["cover.jpg", *ordered, "page-3.jpg"]
     assets = {name: client.get(url + "/assets/" + name).raise_for_status().content for name in expected}
+    if quality == "original":
+        assert last_page == assets["page-3.jpg"]
+    assets["page-3.jpg"] = last_page
     with Image.open(BytesIO(original)) as sheet:
         for index, name in enumerate(halves):
             with Image.open(BytesIO(assets[name])) as half:

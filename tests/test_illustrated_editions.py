@@ -47,10 +47,12 @@ def compare_sheet(page, image_bytes):
 
 
 @pytest.mark.parametrize('name,direction', [('comic', 'ltr'), ('manga', 'rtl')])
-def test_graphic_books_match_source_sheet_by_sheet(tmp_path, name, direction):
+@pytest.mark.parametrize('quality', ['original', 'balanced', 'compact'])
+def test_graphic_books_match_source_sheet_by_sheet(tmp_path, name, direction, quality):
     source = tmp_path / 'source.pdf'
     create_demo_pdf(source, name)
-    book = extract(tmp_path)
+    book = extract(tmp_path, export_quality=quality)
+    book['cover'] = dict(source='pdf', page=1)
     assert book['metadata']['title'] == SAMPLES[name].title
     assert book['metadata']['author'] == 'Iqra Studio'
     assert book['metadata']['language'] == 'en'
@@ -79,7 +81,11 @@ def test_graphic_books_match_source_sheet_by_sheet(tmp_path, name, direction):
                 assert not sheet.findall('.//{*}h1')
                 expected = f'page-{index+1}.jpg' if index else 'cover.jpg'
                 pixels = archive.read('EPUB/' + image.get('src'))
-                assert pixels == (tmp_path / 'assets' / expected).read_bytes()
+                saved = (tmp_path / 'assets' / expected).read_bytes()
+                if quality == 'original' or (index == 0 and quality == 'balanced'):
+                    assert pixels == saved
+                else:
+                    assert len(pixels) < len(saved)
                 width, height = compare_sheet(pdf[index], pixels)
                 viewport = sheet.find('.//{*}meta[@name="viewport"]')
                 assert viewport.get('content') == f'width={width}, height={height}'

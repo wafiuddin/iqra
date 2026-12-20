@@ -19,7 +19,7 @@ from PIL import Image
 
 from backend.font_subset import subset_naskh
 from backend.storage import epubcheck_paths, tool_path
-from backend import spreads
+from backend import export_assets, spreads
 
 XHTML = "http://www.w3.org/1999/xhtml"
 EPUB = "http://www.idpf.org/2007/ops"
@@ -275,7 +275,8 @@ def font_bytes(book, source, quality):
     return subset_naskh(source, texts())
 
 
-def build_epub(book, directory: Path, output: Path):
+def publication_files(book, directory: Path):
+    """Build the reading documents once. Large assets stay on disk until needed."""
     metadata = book["metadata"]
     language = metadata.get("language", "en")
     rtl = is_rtl_language(language)
@@ -307,7 +308,7 @@ def build_epub(book, directory: Path, output: Path):
     if not fixed and any(ARABIC_SCRIPT.search(s) for s in _reading_text(chapters)):
         public = Path(__file__).resolve().parents[1] / "frontend/public"
         font = "fonts/NotoNaskhArabic-Regular.otf"
-        files["EPUB/" + font] = font_bytes(book, public / font, book["settings"].get("export_quality", "balanced"))
+        files["EPUB/" + font] = public / font
         manifest.append(("naskh", font, "font/otf", ""))
         license_text = (public / "licenses/noto-naskh-arabic-OFL.txt").read_text(encoding="utf-8")
         fallback = "sans-serif" if book["settings"].get("font_family") == "sans-serif" else "serif"
@@ -321,6 +322,7 @@ def build_epub(book, directory: Path, output: Path):
     nav_items = []
     assets = directory / "assets"
     images = {}
+    catalog = export_assets.ImageCatalog(book, directory)
     cover = assets / "cover.jpg"
     selected_cover = book.get("cover", {})
     online_cover = selected_cover.get("source") in {"openlibrary", "google", "upload"}
@@ -344,13 +346,10 @@ def build_epub(book, directory: Path, output: Path):
             has_cover = False
 
     def add_image(name, is_cover=False):
+        name = catalog.resolve(name)
         if name in images:
             return images[name]
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)", name):
-            raise ValueError("Invalid image reference in book content.")
         source = assets / name
-        if not source.is_file():
-            raise ValueError(f"Missing book image: {name}. Reprocess the source PDF.")
         target = f"images/{name}"
         # A graphic novel can contain hundreds of full-resolution pages.
         files[f"EPUB/{target}"] = source
@@ -511,12 +510,25 @@ def build_epub(book, directory: Path, output: Path):
     description = f'<dc:description{text_dir(metadata["description"])}>{xml_text(metadata["description"])}</dc:description>' if metadata.get("description") else ''
     files["EPUB/package.opf"] = f'<?xml version="1.0" encoding="utf-8"?><package xmlns="{OPF}" version="3.0" unique-identifier="book-id" xml:lang="{xml_text(language)}"{direction}><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">{uid}</dc:identifier><dc:title{text_dir(metadata["title"])}>{xml_text(metadata["title"])}</dc:title><dc:language>{xml_text(language)}</dc:language>{author}{description}<meta property="dcterms:modified">{modified}</meta>{layout}</metadata><manifest>{manifest_xml}</manifest><spine toc="ncx"{progression}>{spine_xml}</spine></package>'
     files["META-INF/container.xml"] = '<?xml version="1.0" encoding="utf-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+    return files
+
+
+def build_epub(book, directory: Path, output: Path):
+    files = publication_files(book, directory)
+    quality = book["settings"].get("export_quality", "balanced")
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         for filename, content in files.items():
-            if isinstance(content, Path):
-                archive.write(content, filename, compress_type=zipfile.ZIP_STORED)
+            if filename.startswith("EPUB/images/"):
+                preset = export_assets.image_quality(book, content.name, quality)
+                data = export_assets.payload(content, preset)
+                if data is None:
+                    archive.write(content, filename, compress_type=zipfile.ZIP_STORED)
+                else:
+                    archive.writestr(filename, data, compress_type=zipfile.ZIP_STORED)
+            elif filename.startswith("EPUB/fonts/"):
+                archive.writestr(filename, font_bytes(book, content, quality), compress_type=zipfile.ZIP_STORED)
             else:
                 archive.writestr(filename, content)
     return output

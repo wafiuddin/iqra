@@ -3,6 +3,7 @@ uvicorn==0.34.3
 python-multipart==0.0.20
 PyMuPDF==1.26.5
 Pillow==11.3.0
+fonttools==4.60.2
 pydantic==2.11.7
 httpx==0.28.1
 pytest==8.4.2

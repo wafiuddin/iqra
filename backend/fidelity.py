@@ -1,7 +1,6 @@
 """Compare a newly validated reading spine to the editor's saved content."""
 from __future__ import annotations
 
-import re
 from collections import Counter
 from html import unescape
 from itertools import zip_longest
@@ -11,7 +10,7 @@ from zipfile import BadZipFile, ZipFile
 
 from PIL import Image
 
-from . import block_semantics, epub, inline_styles, reading_positions, spreads
+from . import block_semantics, epub, export_assets, inline_styles, reading_positions, spreads
 
 
 class Mismatch(ValueError):
@@ -271,21 +270,11 @@ def _viewport_matches(root, size):
     return dimensions == [("height", str(size[1])), ("width", str(size[0]))]
 
 
-def _same_image(archive, directory, name):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)", name):
-        return False
-    with archive.open("EPUB/images/" + name) as saved, (directory / "assets" / name).open("rb") as asset:
-        while True:
-            chunk = asset.read(256 * 1024)
-            if saved.read(256 * 1024) != chunk:
-                return False
-            if not chunk:
-                return True
-
-
 def verify(book, directory, archive_path):
     """Read one spine document at a time. Fail closed on lost, repeated or changed content."""
     checked = {}
+    catalog = export_assets.ImageCatalog(book, directory)
+    quality = book["settings"].get("export_quality", "balanced")
     try:
         with ZipFile(archive_path) as archive:
             package = ET.fromstring(archive.read("EPUB/package.opf"))
@@ -319,13 +308,18 @@ def verify(book, directory, archive_path):
                     if wanted == ("description", "") and actual and actual[0] == "description":
                         # A generated fallback is allowed when no description was supplied.
                         continue
+                    if wanted and wanted[0] == "image":
+                        original = wanted[1].removeprefix("images/")
+                        wanted = ("image", "images/" + catalog.resolve(original))
                     if actual != wanted:
                         raise Mismatch(f"Content differs in section {pos} at item {index}.")
                     kind, value = actual
                     if kind != "image":
                         continue
                     if value not in checked:
-                        if not _same_image(archive, directory, value.removeprefix("images/")):
+                        asset = directory / "assets" / value.removeprefix("images/")
+                        preset = export_assets.image_quality(book, asset.name, quality)
+                        if not export_assets.matches(archive, asset, preset):
                             raise Mismatch(f"Illustration differs in section {pos} at item {index}.")
                         checked[value] = _image_size(archive, value) if fixed else None
                     if fixed and not _viewport_matches(root, checked[value]):

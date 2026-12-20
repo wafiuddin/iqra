@@ -7,7 +7,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-from backend import editions
+from backend import editions, export_assets
 from backend.storage import book_dir, read_book, save_book, tool_path
 
 
@@ -83,6 +83,7 @@ def export(book_id, format_):
     prepare_exports(read_book(book_id), book_dir(book_id), format_, save_book)
 
 
+@export_assets.verification_session()
 def prepare_exports(book, directory, format_, progress=None):
     """Build into the provided edition directory without publishing it."""
     from backend.epub import build_epub, build_kepub, validate_epub
