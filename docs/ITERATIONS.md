@@ -33,20 +33,21 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `a381951` |
 | 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `d944793` |
 | 29 | [Retain the full name and the route back to contents](ROADMAP-29.md) | [Results](#iteration-29) | `1560ed3` through `88a2a5b` |
-| 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `git log -1 -- docs/ROADMAP-30.md` |
-| 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `git log -1 -- docs/ROADMAP-31.md` |
-| 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `git log -1 -- docs/ROADMAP-32.md` |
-| 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `git log -1 -- docs/ROADMAP-33.md` |
-| 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `git log -1 -- docs/ROADMAP-34.md` |
-| 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `git log -1 -- docs/ROADMAP-35.md` |
-| 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `git log -1 -- docs/ROADMAP-36.md` |
-| 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `git log -1 -- docs/ROADMAP-37.md` |
-| 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `git log -1 -- docs/ROADMAP-38.md` |
-| 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `git log -1 -- docs/ROADMAP-39.md` |
-| 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `git log -1 -- docs/ROADMAP-40.md` |
-| 41 | [Show the new reading and conversion results](ROADMAP-41.md) | [Results](#iteration-41) | `git log -1 -- docs/ROADMAP-41.md` |
-| 42 | [Protect a notebook draft during navigation](ROADMAP-42.md) | [Results](#iteration-42) | `git log -1 -- docs/ROADMAP-42.md` |
-| 43 | [Keep styled footnote numbers as the return links](ROADMAP-43.md) | [Results](#iteration-43) | `git log -1 -- docs/ROADMAP-43.md` |
+| 30 | [Check the complete release and prepare reading examples](ROADMAP-30.md) | [Results](#iteration-30) | `af49e53`, `1ebdb21` and `dc1cf14` |
+| 31 | [Review uncertain names and page changes with less guesswork](ROADMAP-31.md) | [Results](#iteration-31) | `f92b0cf` |
+| 32 | [Separate printed notes that share a typeface](ROADMAP-32.md) | [Results](#iteration-32) | `ae411f7` |
+| 33 | [Correct repeated words in context](ROADMAP-33.md) | [Results](#iteration-33) | `d114abd` |
+| 34 | [Read a short Arabic or Jawi phrase inside a Latin sentence](ROADMAP-34.md) | [Results](#iteration-34) | `27d8f3d` |
+| 35 | [Keep a private reading notebook](ROADMAP-35.md) | [Results](#iteration-35) | `3d20ead` |
+| 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `bd0525c` |
+| 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `2e64fbc` |
+| 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `0e9a5ba` |
+| 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `19def19` |
+| 40 | [Polish the separate reading edition](ROADMAP-40.md) | [Results](#iteration-40) | `509936e` |
+| 41 | [Show the new reading and conversion results](ROADMAP-41.md) | [Results](#iteration-41) | `7aa1ce8` |
+| 42 | [Protect a notebook draft during navigation](ROADMAP-42.md) | [Results](#iteration-42) | `b87d394` |
+| 43 | [Keep styled footnote numbers as the return links](ROADMAP-43.md) | [Results](#iteration-43) | `93d16a4` |
+| 44 | [Check the reading experience and prepare the release](ROADMAP-44.md) | [Results](#iteration-44) | `git log -1 -- docs/ROADMAP-44.md` |
 
 ## Iteration 1
 
@@ -524,3 +525,13 @@ All 11 focused Chrome checks passed in a fresh library, including cancel, discar
 The mixed-type PDF reproduced the extra arrow in the actual EPUB. The exporter now separates the leading number before applying the [inline styles](PLAIN_NOTES.md). This keeps a first digit in bold, a second in italics and a following period outside the link. Unnumbered notes keep an arrow.
 
 The old mixed example failed the stricter text comparison. With the change both EPUB and KEPUB passed. The 196 related Python tests included split numbers, Arabic-Indic and Latin text, stale spans and unnumbered notes. All ten browser checks for printed lines, footnotes and file previews passed on the updated server.
+
+## Iteration 44
+
+### Check the release against iteration 30
+
+The [validation record](VALIDATION.md#iteration-44-checks) accounts for 1,447 Python and 118 browser cases across the full and focused runs. The production builds matched and 66 color checks passed. The two example sets supplied 40 checked downloads. The [offline gallery](READING_PROOFS.md) has 11 comparisons from ten PDFs.
+
+The [original kit](DEVICE_CHECKS.md) retained all 320 source destinations. Of 640 screens, 624 matched exactly. The remaining 16 show the new numeric return link on the second screen of *The Lighthouse Postcard* in both formats at eight sizes. The comparison flagged the change. The XHTML outside the note, pixels above it, text after removing the former arrow, and both link targets matched in every case.
+
+Both local ZIPs were read back and compared with their source files. All 76 physical checks remain open. The [next plan](ROADMAP.md) addresses editable notebook transfer while keeping ordinary backups private.

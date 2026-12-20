@@ -4,6 +4,25 @@ The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Ear
 
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
+## Iteration 44 checks
+
+| Check | Outcome |
+| --- | --- |
+| Python with scan matrices enabled | 1,441 passed across 90 files in four disjoint groups of 338, 385, 403 and 315. The final styled-number change passed 196 focused cases including six new ones. This accounts for all 1,447 collected cases across the runs. No skips. Existing SWIG deprecation warnings remain. |
+| Chrome with generated books | All 118 collected cases in 43 files passed across the runs. Each was matched by file and test name. Two subsequent groups of 11 and 10 covered the final notebook, focus, preview and printed-note behavior. Repeat passes count once. |
+| Production interface | Two byte-identical builds. All 66 palette checks passed. The local server exposed the notebook routes and served all 13 tested files unchanged. |
+| [Device kit](DEVICE_CHECKS.md) | All 18 downloads for the eight original stories and linked note passed EPUBCheck without warnings. No added or lost paragraph breaks were reported. All 320 reflowable source destinations resolved. |
+| [Offline gallery](READING_PROOFS.md) | Ten original PDFs, 11 comparisons and 22 more EPUBCheck-clean downloads. Chrome checked 101 screen views, both formats and the layout at 320 and 1250 pixels. There were no external requests. |
+| [Physical devices](DEVICE_CHECKS.md) | 76 checks prepared. All remain untested. |
+
+### Reading the differences
+
+Compared with iteration 30, **624 of 640** grayscale screens matched exactly. The comparison command reported differences and exited nonzero. Every difference was on screen 2 of *The Lighthouse Postcard*, one for each of eight sizes in two formats. The bold **1** now returns to the source instead of an extra arrow in front of it. For all 16 comparisons the body pixels above the note, the chapter markup outside its aside, the visible text after removing the old arrow, and both resolved link positions matched. Both kits were kept. No tolerance was added to the comparison.
+
+One initial phone preview test failed because two browser runs shared a temporary shelf. A separate run changed the list of project IDs during the check. An isolated run with the unchanged assertion passed. Run a single browser worker per temporary library. Use the documented local test port for writes.
+
+The examples use generated content. The [note examples](PLAIN_NOTES.md) test native text and deliberate ambiguities. They cannot predict every scan, handwriting style, unusual font map or multicolumn page. Existing personal projects were excluded from the conversions. Their file identities, sizes and modification times matched before and after verification.
+
 ## Iteration 30 checks
 
 | Check | Outcome |
