@@ -24,6 +24,14 @@ function savedPreferences(): Preferences {
   const saved = readJSON('iqra-reader-preferences') || {};
   return { fontSize: Math.max(14, Math.min(32, Number(saved.fontSize) || 19)), margin: Math.max(12, Math.min(52, Number(saved.margin) || 28)), lineHeight: Math.max(1.3, Math.min(2, Number(saved.lineHeight) || 1.6)), font: saved.font === 'sans-serif' ? 'sans-serif' : 'serif', theme: ['paper', 'sepia', 'night'].includes(saved.theme) ? saved.theme : 'paper' };
 }
+// A quotation may use a different script from the surrounding book.
+// Ignore leading numbers and punctuation. Neutral lines inherit the book.
+function passageDirection(text: string, rtl: boolean) {
+  const first = text.match(/\p{L}/u)?.[0];
+  if (!first) return rtl ? 'rtl' : 'ltr';
+  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Mandaic}\p{Script=Samaritan}]/u.test(first) ? 'rtl' : 'ltr';
+}
+
 function textNodes(element: Element): Text[] {
   const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); const nodes: Text[] = [];
   for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.textContent?.length) nodes.push(node as Text);
@@ -137,9 +145,8 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
   const rtl = turnsRightToLeft(book);
   const rtlText = isRtlLanguage(book.metadata.language);
   const direction = rtl ? 'rtl' : 'ltr';
-  const readingFont = rtlText
-    ? preferences.font === 'serif' ? '"Iqra Naskh", "Noto Naskh Arabic", "Geeza Pro", Amiri, "Times New Roman", serif' : '"Noto Sans Arabic", "Iqra Naskh", Tahoma, Arial, sans-serif'
-    : preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif';
+  const rtlFont = preferences.font === 'serif' ? '"Iqra Naskh", "Noto Naskh Arabic", "Geeza Pro", Amiri, "Times New Roman", serif' : '"Noto Sans Arabic", "Iqra Naskh", Tahoma, Arial, sans-serif';
+  const readingFont = rtlText ? rtlFont : preferences.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif';
 
   // Physical columns always advance left-to-right, including for RTL books.
   // Text blocks have their own direction; keeping these independent preserves
@@ -309,8 +316,8 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
     <div className="reading-toolbar"><span><span className="reading-dot"/>Reading preview</span><button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button></div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
-      <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': rtlText && book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont } as CSSProperties}>
-        <div className="ereader-running-head" title={chapter.title} lang={book.metadata.language} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</div>
+      <div className="ereader-display" style={{ '--reading-height': dimensions.height + 'px', '--reading-size': `${preferences.fontSize}px`, '--reading-margin': `${preferences.margin}px`, '--reading-leading': preferences.lineHeight, '--reading-align': book.settings.alignment === 'left' ? 'start' : book.settings.alignment, '--reading-font': readingFont, '--reading-rtl-font': rtlFont } as CSSProperties}>
+        <div className="ereader-running-head" title={chapter.title} lang={book.metadata.language} dir={passageDirection(chapter.title, rtlText)}>{chapter.title}</div>
         <div className="ereader-viewport" ref={viewportRef} tabIndex={0} aria-label={`${chapterLabel}, page ${page + 1} of ${pages}. ${rtl ? 'Left Arrow: next page. Right Arrow: previous page.' : 'Right Arrow: next page. Left Arrow: previous page.'}`} onPointerDown={e => { gesture.current = (e.target as HTMLElement).closest('a, button') ? null : { x: e.clientX, y: e.clientY }; }} onPointerUp={e => {
           if (!gesture.current || !window.getSelection()?.isCollapsed) return;
           const dx = e.clientX - gesture.current.x, dy = e.clientY - gesture.current.y; gesture.current = null;
@@ -331,7 +338,7 @@ function TextReader({ book, chapterIndex, onChapterChange, onNavigatePage, sourc
             }}>
             {chapter.blocks[0]?.type !== 'heading'
               && !(chapter.blocks[0]?.image_role === 'chapter-mark' && chapter.blocks[1]?.type === 'heading')
-              && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={rtlText ? 'rtl' : 'ltr'}>{chapter.title}</h2>}
+              && !chapter.blocks.slice(0, 4).some(block => block.type === 'heading' && block.text.replace(/\s+/g, ' ').trim().toLocaleLowerCase() === chapter.title.replace(/\s+/g, ' ').trim().toLocaleLowerCase()) && chapter.blocks.some(block => block.type !== 'image') && <h2 data-block-id={`title-${chapter.id}`} dir={passageDirection(chapter.title, rtlText)}>{chapter.title}</h2>}
             {chapter.blocks.map(block => <ReaderBlock key={block.id} block={block} book={book} rtl={rtlText} onImageLoad={paginate} onNavigatePage={followContents} noteIds={noteIds} onNote={followNote} activeNote={noteReturn?.noteId}/>)}
           </div>
         </div>
@@ -347,8 +354,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
   block: Block; book: Book; rtl: boolean; onImageLoad: () => void; onNavigatePage: (page: number) => void;
   onNote: (id: string) => void; noteIds: Set<string>; activeNote?: string;
 }) {
-  const startsLatin = /^[^\p{L}]*\p{Script=Latin}/u.test(block.text);
-  const attributes = { 'data-block-id': block.id, dir: rtl && !startsLatin ? 'rtl' : 'ltr' };
+  const attributes = { 'data-block-id': block.id, dir: passageDirection(block.text, rtl) };
   const content = block.runs?.length && block.runs.map(run => run.text).join('') === block.text ? block.runs.map((run, index) => {
     const style = { fontWeight: run.bold ? 'bold' : undefined, fontStyle: run.italic ? 'italic' : undefined, verticalAlign: run.superscript ? 'super' : undefined, fontSize: run.superscript ? '.75em' : undefined };
     const id = run.note_id;

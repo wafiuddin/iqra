@@ -316,3 +316,7 @@ A working link can lead to the wrong paragraph. Validate ordered source labels, 
 ## Three parallel articles
 
 Check for [three distinct columns](COLUMNS.md#three-parallel-articles) before accepting a partial two-column layout. Verify both gutters, substantial overlapping prose and the original lines exactly once. Keep uncertain sheets. Test `test_three_columns.py` and `browser/column-sections.spec.cjs`.
+
+## Mixed scripts
+
+Keep [per-passage direction and font checks](MIXED_SCRIPTS.md) separate from book language and page turns. Require reliable native glyph order, disjoint rows and shared horizontal space for [mixed-script extraction](MIXED_PROSE.md). Test with the source, saved runs, both downloads and [reader](../tests/browser/mixed-reader.spec.cjs). Preserve ambiguous pages.

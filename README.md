@@ -120,7 +120,7 @@ Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) o
 
 The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or swipes. Text size, typeface, margins, line spacing, and paper/sepia/night themes are adjustable. It saves your reading position in this browser and keeps a text anchor when repaginating. Reader controls change the preview; your e-reader supplies its own reading controls. **Compare PDF** keeps the original source available.
 
-[**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. You can search Arabic without vowel marks. Image-only books cannot be searched.
+[**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. Use **Whole words** to skip partial matches or match case for names. You can search Arabic without vowel marks. Image-only books cannot be searched.
 
 Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra saves pending edits first and keeps your details and custom cover. A failed rebuild leaves the saved edition intact. **Undo rebuild** restores the preceding chapters, settings, cover and any current downloads. Your place is saved in this browser. Only one prior edition is kept, which can take extra disk space.
 
@@ -172,7 +172,7 @@ Leave **Conversion → Scans & text recognition → Recognition language** on **
 
 Automatic recognition checks for Arabic script and looks for distinctive Jawi letters and Malay words on each candidate page. Short passages and shared words can be ambiguous. Choose **Jawi (Malay)** or **Arabic** for a known single-language scan if the automatic choice is wrong. For English scans with repeated errors in invisible text, Automatic can reread printed pages, recover chapters from printed contents and remove numbered running headers. This can take several minutes for a long book. If recognition still misses text, try **Retry page** or set **OCR mode** to recognize every page.
 
-**Book language** controls text direction in the preview, EPUB and KEPUB. Iqra checks embedded Arabic-script text against its position on the page before making it editable. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
+**Book language** sets the main reading direction. In English, Malay and Indonesian books, [Arabic and Jawi passages](docs/MIXED_SCRIPTS.md) can read right to left while the book still turns left to right. [Separated multilingual paragraphs](docs/MIXED_PROSE.md) can stay editable on the same page. Iqra checks embedded Arabic-script text against its position on the page before making it editable. Iqra infers `ar` or `ms-Arab` for predominantly Arabic-script books. You can adjust the tag in **Book details**. Turn forward with the left arrow, a tap on the left edge, or a swipe to the right.
 
 Existing projects keep their saved settings and edited metadata. **Apply & rebuild book** recognizes the original PDF again and replaces chapter edits. Undo once to recover the saved edition. For multiple independent versions, import a separate copy.
 
@@ -196,7 +196,7 @@ When a superscript number uniquely matches a small-print footnote on the page, I
 
 Iqra turns clearly labelled sideways photo plates upright and pairs them with editable captions. It can also recover dated entries, chronology labels and hanging bibliography entries. Image descriptions start with a generic page label that you can edit.
 
-For [rotated text](docs/ROTATION.md), Iqra uses the order you see in the PDF when it can verify the direction of every line. For [unequal newspaper columns](docs/COLUMNS.md), it looks for the space between the articles and reads down each side. A wide heading can divide the page into two sections with different margins. Automatic mode keeps the whole sheet if the order is unclear.
+For [rotated text](docs/ROTATION.md), Iqra uses the order you see in the PDF when it can verify the direction of every line. For [unequal newspaper columns](docs/COLUMNS.md), it looks for the space between the articles and reads down each side. A wide heading can divide the page into two sections with different margins. Iqra also reads three clearly separated articles down each column. Automatic mode keeps the whole sheet if the order is unclear.
 
 PDFs describe where marks appear on a page. Iqra infers headers, paragraph boundaries, columns, line-end hyphens and chapter headings from that layout. Tables, equations, unpaired footnotes, web links, complex illustrations and scans may need manual review or layout preservation.
 

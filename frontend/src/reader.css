@@ -50,6 +50,8 @@
 
 /* Text direction is independent of the left-to-right measuring columns. */
 .ereader-content [dir=rtl] {
+  --reading-font: var(--reading-rtl-font);
+  font-family: var(--reading-font);
   letter-spacing: normal;
   hyphens: none;
   font-kerning: normal;
@@ -62,7 +64,7 @@
   padding-block: max(.14em, calc((1.8 - var(--reading-leading)) * .5em));
 }
 .ereader-running-head[dir=rtl] {
-  font-family: var(--reading-font);
+  font-family: var(--reading-rtl-font);
   letter-spacing: normal;
   font-size: 13px;
 }

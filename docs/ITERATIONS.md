@@ -16,6 +16,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `git log -1 -- docs/ROADMAP-10.md` |
 | 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `git log -1 -- docs/ROADMAP-11.md` |
 | 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `git log -1 -- docs/ROADMAP-12.md` |
+| 13 | [Read Arabic and Jawi in a Latin-language book](ROADMAP-13.md) | [Results](#iteration-13) | `git log -1 -- docs/ROADMAP-13.md` |
 
 ## Iteration 1
 
@@ -229,3 +230,9 @@ The final [glyph checks](MIXED_SCRIPTS.md) put the opening parenthesis, closing 
 ### One sheet with six passages
 
 A native [mixed page](MIXED_PROSE.md) that previously became one image now keeps all six passages in print order, including Latin italics and embedded digits. The 13 focused cases include forced modes, out-of-order drawing instructions and nine protected page layouts. Closely spaced lines still need separate reading-order evidence.
+
+### Compare the PDF and the reader
+
+The reader now handles direction per passage while the book controls page turns. The [phone and desktop checks](../tests/browser/mixed-reader.spec.cjs) cover the running head, caption, heading, enlarged text, Find and punctuation. All eight browser checks passed. The one-page and three-page PDF comparisons retained all text and the original bytes. The 63 combined export and extraction tests passed. The original samples matched on all 640 screens and all 320 source links resolved.
+
+Opening File preview after resuming the second half of a spread showed screen 2 instead of 3. Altered chapter links also passed structural validation in both formats.
