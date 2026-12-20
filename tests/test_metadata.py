@@ -314,3 +314,18 @@ def test_ocr_does_not_upgrade_an_uncertain_bare_name(tmp_path):
     assert found['author']['value'] == 'Jane Rivers'
     assert found['author']['source'] == 'ocr'
     assert found['author']['confidence'] == 'low'
+
+
+@pytest.mark.parametrize("title,filename,expected", [
+    ("River Notes - Winter Light - Ebooks.Example", "River Notes (ebooks.example).pdf", "River Notes - Winter Light"),
+    ("River Notes - ebooks.example", "river.pdf", "River Notes - ebooks.example"),
+    ("River Notes - weather.example", "River Notes - weather.example.pdf", "River Notes - weather.example"),
+    ("A Guide to ebooks.example", "A Guide to ebooks.example.pdf", "A Guide to ebooks.example"),
+    ("Winter Light — pdfs.example", "Winter Light otherpdfs.example.pdf", "Winter Light — pdfs.example"),
+])
+def test_only_remove_separate_file_service_tag_repeated_in_the_filename(tmp_path, title, filename, expected):
+    path = tmp_path / "test.pdf"
+    write_pdf(path, [], metadata={"title": title, "author": "Ria Amran"})
+    result = detect_pdf_metadata(str(path), source_name=filename)
+    assert result["title"]["value"] == expected
+    assert result["author"]["value"] == "Ria Amran"

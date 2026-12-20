@@ -450,6 +450,20 @@ def _confirms_layer(lines, recognized):
     return False
 
 
+def _source_tag(title, filename):
+    """Remove a file service tag only when the filename repeats that exact host."""
+    match = re.search(r"\s+[|–—-]\s+(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,12})/?$", title, re.I)
+    if not match or not filename:
+        return title
+    host = match[1].lower()
+    name = Path(filename).stem.lower()
+    base = title[:match.start()].strip()
+    if (len(base.split()) >= 2 and re.search(r"pdf|ebooks?|downloads?", host)
+            and re.search(r"(?<![a-z0-9.])" + re.escape(host) + r"(?![a-z0-9.])", name)):
+        return base
+    return title
+
+
 def detect_document_metadata(doc, settings=None, source_name=None, progress_path=None,
                              time_budget=DEFAULT_SEARCH_SECONDS, progress_range=(0, 100)):
     """Search successive pages until a credible title/contributor pair is found.
@@ -461,7 +475,7 @@ def detect_document_metadata(doc, settings=None, source_name=None, progress_path
     started = time.monotonic()
     total = len(doc)
     raw = doc.metadata or {}
-    title = _metadata_value(raw.get("title"), "title")
+    title = _source_tag(_metadata_value(raw.get("title"), "title"), source_name)
     author = _metadata_value(raw.get("author"), "author")
     result = {"title": _record(title, "pdf_metadata", "high", evidence=title) if title else _record(),
               "author": _record(author, "pdf_metadata", "high", evidence=author) if author else _record()}
