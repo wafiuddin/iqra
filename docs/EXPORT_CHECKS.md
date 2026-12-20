@@ -19,3 +19,5 @@ Older editions have no content counts. Generate the files again from the saved b
 ## Regression evidence
 
 The [mutation tests](../tests/test_fidelity.py) include punctuation, a reordered spine, a missing chapter, repeated or exchanged paragraphs, an omitted image occurrence, replaced PNG bytes, a missing description, a changed caption and a changed printed label. All 11 changed files passed structural checks. The new comparison rejected all 11. Separate [publication tests](../tests/test_export_checks.py) check that an unconfirmed file is never advertised, including in progress updates.
+
+The [browser scenarios](../tests/browser/export-check.spec.cjs) cover old results, a failed pair, stale drafts and a 320 px dialog. The [studio check](../tests/browser/studio.spec.cjs) edits a real PDF and compares both displayed counts with the newly saved chapters before downloading the files.

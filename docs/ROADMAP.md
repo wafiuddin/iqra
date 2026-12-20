@@ -1,21 +1,17 @@
-# Iqra roadmap · Iteration 5
+# Iqra roadmap · Iteration 6
 
-[Previous plan](ROADMAP-04.md) · [Results and decision log](ITERATIONS.md#iteration-4)
+[Previous plan](ROADMAP-05.md) · [Results and decision log](ITERATIONS.md#iteration-5)
 
-## 1. Catch content loss in every new download
+## 1. Check an Arabic line when two readings agree
 
-The map regression passed structural validation. Verify the actual spine independently against the saved content after each format passes its standards checks. Compare ordered text, headings, notes, labels, captions and image occurrences. Compare image bytes in bounded chunks. Respect custom covers, preserved sheets, spread order and generated headings. Accept legitimate KEPUB position wrappers.
+The independent Arabic scan has a missing final hamza despite two high-confidence readings. Reproduce it across additional text and scales. Use a bounded third local trial only for eligible lines during **Check OCR lines**. Treat a differing result as a suggestion. Preserve every character in the book and downloads until explicit review and save. Check names, numbers, marks, unrelated words, clean Arabic and Jawi.
 
-## 2. Explain the result
+## 2. Point out the difference
 
-Expose compact per-format counts in the export dialog. A mismatch should identify the affected part without quoting private text. Withhold the affected format. Keep a checked EPUB available if KEPUB alone fails and preserve existing rollback safeguards. Never mark older unchecked files as matched.
-
-## 3. Test deliberately damaged output
-
-Use original test editions with missing, changed, duplicated and reordered material that can pass structural validation. Run the samples, older projects and browser checks. Record what this check cannot establish, including OCR accuracy and reader-specific behavior.
+Make it easy to see which words differ between the saved line and the proposal. Keep Arabic letter joining and combining marks intact. Test the new passage in the browser at phone width. Check a one-character edit, cancellation, save, re-export and an unchanged neighboring line.
 
 ## Next decision
 
-Follow up on the line review findings from the five-language scans. Two OCR trials can agree on a wrong final letter. Test whether an additional local reading can flag specific errors without changing the text automatically.
+Line review can identify one discrepancy. Explore how a reader can locate other occurrences in a long draft, including an Arabic phrase queried without vowel marks.
 
 Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.

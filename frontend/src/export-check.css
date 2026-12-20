@@ -1,0 +1,13 @@
+.export-check {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.export-check ul { padding: 0; margin: 8px 0; list-style: none; }
+.export-check li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 2px 0; }
+.export-check li strong { color: var(--primary); }
+.export-check li span { font-variant-numeric: tabular-nums; }
+.export-check p { margin: 0; color: var(--muted); }

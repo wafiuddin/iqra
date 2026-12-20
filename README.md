@@ -122,6 +122,8 @@ Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra
 
 **EPUB** is widely supported by e-readers and reading apps. **KEPUB** is for compatible devices. Iqra uses kepubify to produce the `.kepub.epub` file.
 
+Under **Export book**, [matched content counts](docs/EXPORT_CHECKS.md) show how many saved blocks and illustrations reached each newly checked file. Keep checking OCR against the source. If you choose [an interior illustration as your cover](docs/COVER_CONTENT.md), it also stays in its chapter.
+
 Check your e-reader's supported formats and transfer instructions before sending a book. If the device supports USB transfer, connect it, copy the compatible file into its library, then safely eject the drive. Keep the full `.kepub.epub` extension when transferring KEPUB. Check a few chapters on your device; a desktop preview cannot reproduce every firmware or screen behavior.
 
 ## Title, author, and cover suggestions

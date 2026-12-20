@@ -55,6 +55,12 @@ test('desktop studio edits a real PDF and downloads validated EPUB and KEPUB', a
     const book = await (await request.get('/api/books/' + id)).json();
     expect(book.validation.status).toBe('passed');
     expect(book.validation.engine).toBe('EPUBCheck');
+    const savedBlocks = book.chapters.flatMap(c => c.blocks);
+    const counts = {blocks: savedBlocks.length, images: savedBlocks.filter(b => b.type === 'image').length};
+    expect(book.validation.content).toEqual({epub: counts, kepub: counts});
+    const report = page.getByRole('region', {name:'Saved content check'});
+    await expect(report.getByRole('listitem')).toHaveCount(2);
+    await expect(report).toContainText(counts.blocks + ' blocks');
     expect(book.validation.messages.join('\n')).toContain('KEPUB:');
     expect(book.chapters.flatMap(c => c.blocks).some(b => b.text === correction)).toBe(true);
     for (const format of ['EPUB', 'KEPUB']) {

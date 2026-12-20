@@ -8,7 +8,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) |
 | 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) |
 | 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) |
-| 5 | [Saved content in each download](ROADMAP.md) | [Results](#iteration-5) |
+| 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) |
+| 6 | [Arabic scan review and changed words](ROADMAP.md) | [Results](#iteration-6) |
 
 ## Iteration 1
 
@@ -88,3 +89,9 @@ Testing the map revealed six focus stops for three printed links, last row first
 The [new comparison](EXPORT_CHECKS.md) reads the validated EPUB and KEPUB separately before exposing each download. Eleven structurally valid damaged editions were rejected. Six of those also passed EPUBCheck in independent trials. Clean covers, RTL spreads, linked notes, inline edits, generated headings and repeated images passed. All 16 verifier and publication tests passed. The expanded 63-case integration run covered recovery, older editions, portable projects, semantic exports, maps and tables.
 
 The existing rollback test previously injected a stale EPUB to reach a simulated KEPUB failure. It now builds a fresh EPUB from the replacement asset so the intended KEPUB failure remains reachable. Separate tests deliberately inject stale content in each format and check all progress updates.
+
+### Explain a match
+
+The export dialog now shows counts for each checked file. Nine mocked browser tests and one real PDF edit and export passed. A 320 px dialog kept the labels visible. Unsaved edits hide stale downloads. The eight stories plus the linked note passed both format and count checks. The 304 screen pairs still matched. An export match cannot catch a recognition error already present in the saved book. Cycle 6 investigates one such Arabic error.
+
+## Iteration 6

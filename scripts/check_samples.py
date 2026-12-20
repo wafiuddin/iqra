@@ -162,6 +162,9 @@ def completed_book(client, response):
     report = book['validation']
     assert report['engine'] == 'EPUBCheck' and report['status'] == 'passed', report
     assert sum('0 fatals / 0 errors / 0 warnings' in msg for msg in report['messages']) == 2, report
+    blocks = [b for c in book["chapters"] for b in c["blocks"]]
+    expected = dict(blocks=len(blocks), images=sum(b["type"] == "image" for b in blocks))
+    assert report["content"] == {"epub": expected, "kepub": expected}, report
     return book, client.get(url + '/source').raise_for_status().content
 
 
