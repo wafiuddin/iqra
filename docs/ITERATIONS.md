@@ -236,3 +236,9 @@ A native [mixed page](MIXED_PROSE.md) that previously became one image now keeps
 The reader now handles direction per passage while the book controls page turns. The [phone and desktop checks](../tests/browser/mixed-reader.spec.cjs) cover the running head, caption, heading, enlarged text, Find and punctuation. All eight browser checks passed. The one-page and three-page PDF comparisons retained all text and the original bytes. The 63 combined export and extraction tests passed. The original samples matched on all 640 screens and all 320 source links resolved.
 
 Opening File preview after resuming the second half of a spread showed screen 2 instead of 3. Altered chapter links also passed structural validation in both formats.
+
+## Iteration 14
+
+### Chapter destinations
+
+The [chapter comparison](EXPORT_CHECKS.md) found all 22 altered cases missed in the initial run. Ten passed EPUBCheck independently without warnings. The focused set passed 30 cases, including two where the saved title changed after export. A wider run passed 102 checks. Keep duplicate chapter names and shared PDF labels in spine order.

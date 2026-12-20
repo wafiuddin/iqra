@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from html import unescape
 from itertools import zip_longest
+from typing import NamedTuple, Optional
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
@@ -13,6 +14,13 @@ from . import epub, reading_positions, spreads
 
 class Mismatch(ValueError):
     """Report positions only. Book text and working paths stay out of the report."""
+
+
+class _Document(NamedTuple):
+    blocks: list
+    title: str
+    starts_chapter: bool
+    heading: Optional[str] = None
 
 
 def _normalized(text):
@@ -42,7 +50,8 @@ def _documents(book, directory):
     other_content = sum(len(c["blocks"]) for c in chapters) > 1
     consume = opening and has_cover and other_content
     if has_cover and (not opening or other_content):
-        yield [dict(type="image", src="cover.jpg", alt=book["metadata"]["title"] + " cover")], None
+        title = book["metadata"]["title"]
+        yield _Document([dict(type="image", src="cover.jpg", alt=title + " cover")], title, False)
     for chapter in chapters:
         blocks = chapter["blocks"]
         if consume and blocks:
@@ -50,19 +59,20 @@ def _documents(book, directory):
             consume = False
             if not blocks:
                 continue
+        title = chapter["title"]
         if fixed:
-            for block in blocks:
-                yield [block], None
+            for index, block in enumerate(blocks):
+                yield _Document([block], title, index == 0)
         else:
-            yield blocks, chapter["title"] if epub.needs_heading(blocks, chapter["title"]) else None
+            yield _Document(blocks, title, True, title if epub.needs_heading(blocks, title) else None)
 
 
 def _page_targets(order, documents, fixed):
     """Match each saved source page to its first reading document, excluding the cover."""
     targets = {}
     continuations = []
-    for name, (blocks, _) in zip(order, documents):
-        for block in blocks:
+    for name, document in zip(order, documents):
+        for block in document.blocks:
             page = block.get("source_page")
             if page:
                 targets.setdefault(page, f"{name}#page-{page}")
@@ -116,6 +126,32 @@ def _expected(blocks, heading, targets):
 
 def _text(element):
     return _normalized("".join(element.itertext())) if element is not None else ""
+
+
+def _check_navigation(archive, package, manifest, order, documents, title):
+    # Repeated chapter titles and multiple chapters on one PDF page are both
+    # valid. The ordered spine owns these destinations, never the page list.
+    starts = [(_saved(doc.title), name) for doc, name in zip(documents, order) if doc.starts_chapter]
+    navigation = [item.get("href") for item in package.find("{*}manifest")
+                  if "nav" in item.get("properties", "").split()]
+    if navigation != ["nav.xhtml"] or manifest.get(package.find("{*}spine").get("toc")) != "toc.ncx":
+        raise Mismatch("The chapter navigation files changed.")
+    nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
+    menus = [n for n in nav.findall(".//{*}nav") if n.get(reading_positions.ROLE) == "toc"]
+    if len(menus) != 1 or [(_text(a), a.get("href")) for a in menus[0].findall(".//{*}a")] != starts:
+        raise Mismatch("The chapter titles or destinations changed.")
+    ncx = ET.fromstring(archive.read("EPUB/toc.ncx"))
+    if _text(ncx.find("{*}docTitle/{*}text")) != _saved(title):
+        raise Mismatch("The NCX book title changed.")
+    points = ncx.findall("{*}navMap//{*}navPoint")
+    if len(points) != len(starts):
+        raise Mismatch("The NCX chapter count changed.")
+    for index, (point, (label, href)) in enumerate(zip(points, starts), 1):
+        if (point.get("playOrder") != str(index)
+                or _text(point.find("{*}navLabel/{*}text")) != label
+                or point.find("{*}content").get("src") != href):
+            raise Mismatch(f"The NCX entry changed at chapter {index}.")
+    return nav
 
 
 def _actual(root):
@@ -185,7 +221,7 @@ def verify(book, directory, archive_path):
             documents = list(_documents(book, directory))
             fixed = epub.page_edition(book["chapters"])
             targets = _page_targets(order, documents, fixed)
-            nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
+            nav = _check_navigation(archive, package, manifest, order, documents, book["metadata"]["title"])
             if not reading_positions.page_list_matches(nav, targets):
                 raise Mismatch("Source page labels or destinations changed.")
             seen_pages = set()
@@ -193,9 +229,13 @@ def verify(book, directory, archive_path):
                 if name is None or expected is None:
                     raise Mismatch(f"The reading order changed at section {pos}.")
                 root = ET.fromstring(archive.read("EPUB/" + name))
-                if not reading_positions.markers_match(root, *expected, fixed, seen_pages):
+                titles = root.findall("{*}head/{*}title")
+                if len(titles) != 1 or _text(titles[0]) != _saved(expected.title):
+                    raise Mismatch(f"The document title changed in section {pos}.")
+                if not reading_positions.markers_match(root, expected.blocks, expected.heading, fixed, seen_pages):
                     raise Mismatch(f"Source page markers differ in section {pos}.")
-                for index, (wanted, actual) in enumerate(zip_longest(_expected(*expected, targets), _actual(root)), 1):
+                items = _expected(expected.blocks, expected.heading, targets)
+                for index, (wanted, actual) in enumerate(zip_longest(items, _actual(root)), 1):
                     if wanted == ("description", "") and actual and actual[0] == "description":
                         # A generated fallback is allowed when no description was supplied.
                         continue

@@ -26,6 +26,12 @@ For resizable text, the marker belongs at the start of the first saved block for
 
 Reader software can still vary in how it positions a destination. Check important jumps at your preferred font size.
 
+## Chapter titles and destinations
+
+Iqra reads the chapter lists used by newer and older e-readers. The EPUB navigation document and the NCX file must each match the saved chapter titles and the first reading document of each chapter, in order. The check also covers the selected navigation files, NCX book title and play order, and the XHTML title of every reading document.
+
+Two chapters may have the same title or start on the same PDF page. They still need separate entries. A chapter with a split spread has one entry leading to its first half in reading order. Both halves carry the chapter title. A separate cover carries the book title. Choosing an interior map as a cover keeps that map in its original chapter too.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -41,3 +47,5 @@ The [browser scenarios](../tests/browser/export-check.spec.cjs) cover old result
 The [reading-link cases](../tests/test_reading_links.py) independently alter seven details in EPUB and again in KEPUB. All 14 damaged files passed structural validation and the earlier content check. The new check rejects each one, including a return redirected to a different valid superscript. Eight more cases compare unchanged downloads against edited destination choices. The two valid controls include shared page labels, excluded destinations and unlinked notes.
 
 In the [source-position fixture](../tests/test_source_destinations.py), moving a marker from a heading to a note preserved all 41 blocks and every link. Both altered files passed EPUBCheck without warnings. In MuPDF at 360 × 740 with 16-point text, the destination moved seven screens later in both formats. Iqra now rejects both changes. The fixture also checks missing lists, hidden markers, changed labels, redirected destinations and right-to-left spread halves.
+
+The [chapter navigation fixture](../tests/test_chapter_navigation.py) uses a right-to-left atlas with a split river map and a separate cover taken from the final chapter. The three chapters begin on sheets 2, 3 and 5. Redirecting the second chapter to sheet 4 opens the wrong half of the spread. Ten altered files, including both versions of that redirect and changes to chapter titles, passed EPUBCheck without warnings. Iqra now rejects them. The tests also cover a matching opening cover, a custom cover, duplicate chapter names, shared source labels and downloads that agree with each other after the saved chapter was renamed.
