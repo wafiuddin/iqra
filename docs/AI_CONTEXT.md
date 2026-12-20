@@ -352,3 +352,7 @@ Keep [block semantics](../tests/test_block_semantics.py) separate from literal t
 ## Simulated screen turns
 
 Use the same page-turn preference as the main reader. Keep arrow handling within the open dialog, leave form controls alone, preserve direction-independent Page Up and Page Down, and check the reader stays put after Escape. Exercise spreads.spec.cjs and file-preview.spec.cjs.
+
+## Position after changing file layout
+
+Preserve [file positions](FILE_PREVIEW.md#reading-positions) after a saved-file turn. Keep a section count from the end to allow the leading KEPUB sheet. A position is local to the dialog and current edition. Use the original PDF destination until the reader navigates. Check both directions of format conversion and a full round trip in test_screens.py and file-preview.spec.cjs.

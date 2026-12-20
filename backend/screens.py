@@ -20,6 +20,13 @@ from backend.storage import ROOT, book_dir
 SIZES = {"compact": (360, 740), "large": (758, 1024)}
 
 
+class FilePosition(StrictModel):
+    # KEPUB can prepend a synthetic title sheet. The rest of the validated
+    # reading spine has the same order, so count sections from the end.
+    remaining: int = Field(ge=1, le=1000000)
+    progress: float = Field(ge=0, le=1)
+
+
 class Screen(StrictModel):
     version: str = Field(max_length=64)
     format: Literal["epub", "kepub"]
@@ -27,6 +34,7 @@ class Screen(StrictModel):
     enlarged: bool = False
     source: int = Field(ge=1, le=1500)
     side: Optional[Literal["left", "right"]] = None
+    position: Optional[FilePosition] = None
     screen: Optional[int] = Field(default=None, ge=1, le=1000000)
 
 
@@ -112,6 +120,10 @@ def render(path: Path, request: Screen):
         doc.layout(width=width, height=height, fontsize=22 if request.enlarged else 16)
         if request.screen is not None:
             number = request.screen - 1
+        elif request.position and request.position.remaining <= doc.chapter_count:
+            section = doc.chapter_count - request.position.remaining
+            last = max(0, doc.chapter_page_count(section) - 1)
+            number = doc.page_number_from_location((section, round(last * request.position.progress)))
         else:
             # Older editions can have non-rendered page markers. Resolve the
             # owning spine document before falling back to the first screen.
@@ -125,6 +137,9 @@ def render(path: Path, request: Screen):
                 number = doc.resolve_link(target.split("#")[0])[0]
         number = min(max(0, number), len(doc) - 1)
         page = doc[number]
+        chapter, offset = doc.location_from_page_number(number)
+        position = dict(remaining=doc.chapter_count - chapter,
+                        progress=offset / max(1, doc.chapter_page_count(chapter) - 1))
         boxes = []
         for link in page.get_links():
             if link["kind"] == pymupdf.LINK_GOTO and 0 <= link.get("page", -1) < len(doc):
@@ -136,7 +151,7 @@ def render(path: Path, request: Screen):
                       width=rect.width / width, height=rect.height / height)
                  for rect, target in link_regions(boxes, rtl=direction in ("R", "AL"))]
         pixels = page.get_pixmap(colorspace=pymupdf.csGRAY)
-        return dict(screen=number + 1, total=len(doc), links=links,
+        return dict(screen=number + 1, total=len(doc), links=links, position=position,
                     image="data:image/png;base64," + base64.b64encode(pixels.tobytes("png")).decode())
 
 

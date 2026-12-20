@@ -131,7 +131,7 @@ A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads 
 
 ## Simulated file screens
 
-`POST /api/books/{id}/screen` accepts the exact saved `version` (updated_at), `format` (epub or kepub), `source` PDF page, optional physical spread `side` (left or right), optional 1-based `screen` overriding the source and side, `size` (compact or large) and `enlarged`. The result includes the grayscale data URL, current and total screens, and normalized boxes for internal links. No HTML from a publication runs in the browser. Only current validated downloads are eligible.
+`POST /api/books/{id}/screen` accepts the exact saved `version` (updated_at), `format` (epub or kepub), `source` PDF page, optional physical spread `side` (left or right), optional 1-based `screen` overriding the source and side, `size` (compact or large) and `enlarged`. The result includes the grayscale data URL, current and total screens, normalized boxes for internal links and a position. Send the optional `position` back when changing layouts. Its `remaining` counts spine sections from the end including this section and `progress` runs from 0 to 1 across its screens. An explicit screen takes priority. An unavailable section falls back to the source. No HTML from a publication runs in the browser. Only current validated downloads are eligible.
 
 ## OCR line comparison
 

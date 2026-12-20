@@ -93,3 +93,50 @@ test('links in both saved files take the reader to a later note and back', async
     expect(await read()).toEqual(saved);
   } finally { await request.delete(endpoint); }
 });
+
+test('after following a note, compare layouts at the same end of the saved chapter',async({page,request})=>{
+  const created=await (await request.post('/api/demo?sample=moon')).json();
+  const endpoint='/api/books/'+created.id;
+  const read=async()=>(await request.get(endpoint)).json();
+  try{
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const chapters=[{id:'log',title:'Voyage',source_page:2,blocks:[
+      {id:'reference',type:'paragraph',source_page:2,text:'Beacon1',
+        runs:[{text:'Beacon'},{text:'1',superscript:true,note_id:'note-2-1'}]},
+      ...Array.from({length:12},(_,i)=>({id:'p-'+i,type:'paragraph',source_page:2,
+        text:'They watched the lights and crossed the bay. '.repeat(5).trim()})),
+      {id:'note-2-1',type:'footnote',source_page:2,text:'1 Late in the afternoon.'},
+    ]}];
+    expect((await request.put(endpoint,{data:{chapters}})).ok()).toBe(true);
+    expect((await request.post(endpoint+'/export',{data:{format:'both'}})).ok()).toBe(true);
+    await expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+    const saved=await read();
+    await page.goto('/#'+created.id);
+    await page.getByRole('button',{name:'File preview'}).click();
+    const d=page.getByRole('dialog');
+    const frame=d.locator('.file-frame img');
+    await d.getByRole('button',{name:/Link to screen/}).click();
+    const final=d.getByLabel('Next file screen');
+    const verify=async format=>{
+      await expect(frame).toHaveAccessibleName(new RegExp('^'+format+' screen'));
+      await expect(final).toBeDisabled();
+      await expect(d.getByRole('button',{name:/Link to screen/})).toHaveCount(1);
+    };
+    await verify('EPUB');
+    const original=await frame.getAttribute('src');
+    await d.getByLabel('Preview format').selectOption('kepub');
+    await verify('KEPUB');
+    await expect(d.getByRole('button',{name:'Return'})).toHaveCount(0);
+    await d.getByLabel('Screen size').selectOption('large');
+    await verify('KEPUB');
+    await d.getByLabel('Larger type').check();
+    await verify('KEPUB');
+    await d.getByLabel('Larger type').uncheck();
+    await d.getByLabel('Screen size').selectOption('compact');
+    await d.getByLabel('Preview format').selectOption('epub');
+    await verify('EPUB');
+    expect(await frame.getAttribute('src')).toBe(original);
+    await page.keyboard.press('Escape');
+    expect(await read()).toEqual(saved);
+  }finally{await request.delete(endpoint);}
+});

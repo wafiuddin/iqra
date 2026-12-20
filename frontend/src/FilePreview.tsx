@@ -10,6 +10,7 @@ type Location = { source: number; side?: 'left' | 'right' };
 
 type Frame = {
   screen: number; total: number; image: string;
+  position?: { remaining: number; progress: number };
   links: { screen: number; x: number; y: number; width: number; height: number }[];
 };
 
@@ -18,6 +19,7 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
   const [size, setSize] = useState('compact');
   const [enlarged, setEnlarged] = useState(false);
   const [screen, setScreen] = useState<number>();
+  const [position, setPosition] = useState<Frame['position']>();
   const [back, setBack] = useState<number>();
   const [frame, setFrame] = useState<Frame>();
   const [error, setError] = useState('');
@@ -50,7 +52,8 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
       if (!current) return;
       try {
         const result = await api<Frame>('/books/' + book.id + '/screen', { method: 'POST',
-          body: JSON.stringify({ format, size, enlarged, screen, source, side, version: book.updated_at }),
+          body: JSON.stringify({ format, size, enlarged, screen, source, side,
+            position: screen === undefined ? position : undefined, version: book.updated_at }),
         });
         if (current) setFrame(result);
       } catch (e) {
@@ -58,9 +61,15 @@ function Display({ book, source, side, renders }: Location & { book: Book; rende
       }
     });
     return () => { current = false; };
-  }, [book.id, book.updated_at, format, size, enlarged, source, side, screen, renders]);
+  }, [book.id, book.updated_at, format, size, enlarged, source, side, screen, position, renders]);
 
-  function start() { setBack(undefined); setScreen(undefined); }
+  function start() {
+    // When a reflow collapses an entire chapter to one screen, keep the
+    // original fraction until the reader turns a page again.
+    if (screen !== undefined && frame) setPosition(frame.position);
+    setBack(undefined);
+    setScreen(undefined);
+  }
   return <div className="file-view">
     <div className="file-options">
       <select aria-label="Preview format" value={format} disabled={busy}

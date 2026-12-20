@@ -103,3 +103,25 @@ def test_touching_printed_fragments_share_one_keyboard_stop():
     assert [tuple(b) for b, _ in link_regions(regions)] == [
         (0, 10, 90, 26), (90, 11, 110, 26), (120, 11, 160, 26), (0, 50, 40, 66)]
     assert [b.x0 for b, _ in link_regions(regions, rtl=True)] == [120, 90, 0, 0]
+
+def test_find_same_section_when_turning_a_saved_page_then_changing_download(tmp_path):
+    if not storage.tool_path("kepubify"):
+        pytest.skip("Install kepubify to compare both file layouts")
+    plain = annotated_book(tmp_path)
+    transformed = epub.build_kepub(plain, tmp_path / "logbook.kepub.epub")
+    for path, fmt, other, alternate in ((plain, "epub", transformed, "kepub"),
+                                       (transformed, "kepub", plain, "epub")):
+        options = dict(version="first", source=1, format=fmt)
+        start = render(path, Screen(**options))
+        last = render(path, Screen(**options, screen=start["total"]))
+        assert last["position"] == dict(remaining=1, progress=1)
+        changed = render(other, Screen(version="first", source=1, format=alternate,
+                                       size="large", enlarged=True, position=last["position"]))
+        assert changed["screen"] == changed["total"]
+        assert changed["image"] == render(other, Screen(
+            version="first", source=4, format=alternate, size="large", enlarged=True))["image"]
+        middle = render(path, Screen(**options, screen=start["total"] // 2))
+        assert 0 < middle["position"]["progress"] < 1
+        assert render(path, Screen(**options, position=middle["position"])) == middle
+        assert render(path, Screen(**options, position=last["position"], screen=start["screen"])) == start
+        assert render(path, Screen(**options, position={"remaining": 1000, "progress": 1})) == start
