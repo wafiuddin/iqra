@@ -158,6 +158,13 @@ def _reason(text, retry):
     return ""
 
 
+def _lost_initial_capital(text, retry):
+    """A bare I → l disagreement at the start of a word can corrupt a name."""
+    return bool(retry and retry != text and len(retry) == len(text) and any(
+        retry == text[:m.start()] + "l" + text[m.end():] for m in re.finditer(r"\bI(?=[a-z])", text)
+    ))
+
+
 def _crop(image, row):
     x0, y0, x1, y1 = row["bbox"]
     sx, sy = image.width / row["width"], image.height / row["height"]
@@ -173,14 +180,14 @@ def _crop(image, row):
 
 
 def _check_hamza(candidates):
-    """Require one word-final ى → ئ and byte-for-byte agreement elsewhere."""
+    """Offer only one distinct, supported word-final ى → ئ and no other edits."""
     readings = rtl_ocr.review_crops([crop for _, crop in candidates], ocr_directory())
-    for (line, _), (retry, confidence) in zip(candidates, readings):
+    for (line, _), variants in zip(candidates, readings):
         text = line["text"]
-        if .80 <= confidence <= 1 and any(
-            retry == text[:match.start()] + "ئ" + text[match.end():] for match in FINAL_MAQSURA.finditer(text)
-        ):
-            line.update(retry=retry, reason="Check the final hamza")
+        allowed = {text[:m.start()] + "ئ" + text[m.end():] for m in FINAL_MAQSURA.finditer(text)}
+        choices = {retry for retry, score in variants if .80 <= score <= 1 and retry in allowed}
+        if len(choices) == 1:
+            line.update(retry=choices.pop(), reason="Check the final hamza")
 
 
 def compare(page, blocks, language, renewed=False, check_hamza=True):
@@ -197,7 +204,8 @@ def compare(page, blocks, language, renewed=False, check_hamza=True):
     hamza = []
     # The RTL worker selects one language for the entire page. Never use
     # an Arabic probe on a Jawi reading, even when the two strings coincide.
-    arabic = (check_hamza and "ara" in language.split("+")
+    codes = language.split("+")
+    arabic = (check_hamza and "ara" in codes
               and all(r.get("_rtl_model") == "ara" for r in alternatives))
     for number, row, (block, start, end) in candidates:
         text = row["text"].strip()
@@ -207,8 +215,11 @@ def compare(page, blocks, language, renewed=False, check_hamza=True):
         retry = _alternative(row, alternatives[:180])
         crop = _crop(image, row)
         if crop:
+            reason = _reason(text, retry)
+            if "ind" in codes and _lost_initial_capital(text, retry):
+                retry, reason = None, "Check similar letters and digits"
             lines.append(dict(number=number, block=block, text=text, retry=retry, image=crop,
-                              reason=_reason(text, retry)))
+                              reason=reason))
             if (arabic and len(hamza) < MAX_HAMZA_CHECKS and retry == text
                     and row.get("_rtl_model") == "ara" and row.get("_logical") and row.get("_review_crop")
                     and FINAL_MAQSURA.search(text) and all("ء" <= c <= "ي" for c in text if c.isalpha())):

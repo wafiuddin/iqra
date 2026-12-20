@@ -263,7 +263,7 @@ Call [the content comparison](EXPORT_CHECKS.md) after format validation and befo
 
 Highlight complete differing words in the two readings so Arabic joining and vowel marks stay intact. Keep display markup out of corrections. Apply only explicit choices to the current draft. Verify cancellation, the unchanged PDF, the remaining paragraphs and both files after a one-word change at phone width. See `browser/line-review.spec.cjs`.
 
-Keep the optional Arabic final hamza comparison out of automatic extraction. Require matching aligned readings, a trusted Arabic crop, exactly one supported final-letter substitution and no changes elsewhere. Leave Jawi, unrelated numbers and names intact. See [the Arabic controls](OCR_REVIEW.md#arabic-controls) and `test_line_review_hamza.py`.
+Keep the optional Arabic final hamza comparison out of automatic extraction. Require matching aligned readings, a trusted Arabic crop, exactly one supported final-letter substitution and no changes elsewhere. Leave Jawi, unrelated numbers and names intact. Test up to three local crop readings only in explicit review. Withhold uncorroborated initial I to l substitutions on Indonesian text. See [the Arabic controls](OCR_REVIEW.md#arabic-controls) and `test_line_review_hamza.py`.
 
 ## Search without changing the book
 

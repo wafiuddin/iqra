@@ -8,9 +8,15 @@ Iqra puts likely differences first. It calls out disputed numbers, capitals, pos
 
 The Arabic reader sometimes reads `ئ` as `ى` at the end of a word. For example, two readings of one sample both returned `الشاطى` where the printed word was `الشاطئ`. If you see **Check the final hamza**, compare the marked word with the scan. Many words, including `على`, correctly end in `ى`.
 
-- Only an explicit line review can request a third reading. The first two Arabic readings must agree on a uniquely matched saved line. Jawi projects tagged `ms-Arab`, Jawi readings and lines containing letters outside the ordinary Arabic range skip this check.
-- Iqra reuses the first upright scan in memory for this review. The isolated OCR worker reads up to 12 eligible line crops in one batch. Each tight crop is resized to 40% using Lanczos resampling, then padded with white by a quarter of its new height. A missing or timed-out reading leaves the comparison as it was.
-- The third reading must score at least 80 out of 100 for the line. It must change exactly one word-final `ى` to `ئ`. Every other character, number, space and mark must agree. There is no spelling substitution during import, save or export.
+- Only an explicit line review can request these extra readings. The first two Arabic readings must agree on a uniquely matched saved line. Jawi projects tagged `ms-Arab`, Jawi readings and lines containing letters outside the ordinary Arabic range skip this check.
+- Iqra reuses the first upright scan in memory. The isolated OCR worker checks up to 12 eligible line crops in one batch. Lanczos resampling produces three versions at 40% height and 40%, 32% and 26% width. The first two get white borders of a quarter of the new height, the last gets 15%. The original crop shown to the reader stays unchanged. A missing or timed-out batch leaves the comparison as it was.
+- Each eligible reading must score at least 80 out of 100 and change exactly one word-final `ى` to `ئ`. Every other character, number, space and mark must agree. If different words qualify, Iqra withholds the proposal. There is no spelling substitution during import, save or export.
+
+### Check a capital I
+
+When Indonesian is enabled, including automatic recognition with Indonesian installed, a second reading can mistake a word-initial capital `I` for a lowercase `l`. If that single change before a lowercase Latin letter is the only difference, Iqra flags the line and leaves the correction to you. For example, the second reading of a printed name changed `Iwan` to `lwan`. The opposite direction can still appear as a proposal.
+
+If both readings show `la`, check the scan. The printed word could be the pronoun `Ia` or the musical note `la`. Use **Find other uses** before editing to check other occurrences individually. Select a word in the correction field first to search for that word.
 
 ## What the checks protect
 
@@ -41,20 +47,38 @@ Each independent fixture has four original paragraphs rasterized at 192 dpi. Aut
 | Arabic | 1 / 120 | 0 / 0 | 0 | 5.47 s | 0.60 s |
 | Malay Jawi | 0 / 115 | 0 / 0 | 0 | 0.31 s | 0.58 s |
 
-All 20 printed lines aligned with saved passages. EPUB and KEPUB contained the saved paragraphs in order for all five examples. Three character errors remained after import in the 757 characters. The retry recovered a missing English space. The Indonesian I/l ambiguity was flagged even though both readings agreed. The third reading offered the correct final hamza on Arabic line 3. No other line in the five examples received a hamza suggestion.
+All 20 printed lines aligned with saved passages. EPUB and KEPUB contained the saved paragraphs in order for all five examples. Three character errors remained after import in the 757 characters. The retry recovered a missing English space. The Indonesian I/l ambiguity was flagged even though both readings agreed. The extra readings offered the correct final hamza on Arabic line 3. No other line in the five examples received a hamza suggestion.
 
 ### Arabic controls
 
 The independent check in `test_line_review_hamza.py` uses 32 other original sentences at 18 and 24 points in the default typeface and 23 points in Noto Naskh Arabic. It also uses 30 lines from the earlier rotated, skewed and faded fixtures. These are 126 line renderings with repeated text across conditions. Tests compare the exact same two initial readings with the extra check disabled and enabled.
 
-| First two readings | Lines | Extra suggestions |
-| --- | ---: | ---: |
-| Already correct and in agreement | 76 | 0 |
-| In agreement with one missing final hamza | 30 | 11 correct |
-| In agreement with a different error | 1 | 0 |
-| Different or unmatched | 19 | 0 |
+| First two readings | Lines | One crop width | Three crop widths |
+| --- | ---: | ---: | ---: |
+| Already correct and in agreement | 76 | 0 | 0 |
+| In agreement with one missing final hamza | 30 | 11 correct | 21 correct |
+| In agreement with a different error | 1 | 0 | 0 |
+| Different or unmatched | 19 | 0 | 0 |
 
-The check missed 19 of the 30 final hamza errors. The 80 crops took 672–705 ms total across 29 batches in two runs with the Arabic reader already loaded. Both initial readings of the original sample rated the wrong word 92 out of 100. A generic line threshold of 92 or below would also have flagged 69 of the 76 correct agreements. These figures describe the tested models and synthetic scans. Other fonts, print quality and reader versions can change the results.
+Nine errors still received no suggestion. The 80 eligible lines in 29 batches took 672–705 ms in the earlier single-width trials and 1,784–1,914 ms in two three-width runs with the Arabic reader already loaded. Both initial readings of the original sample rated the wrong word 92 out of 100. A generic line threshold of 92 or below would also have flagged 69 of the 76 correct agreements.
+
+### Additional print controls
+
+[The new controls](../tests/test_line_review_controls.py) include 24 original Arabic sentences printed at three settings. A further 12 sentences printed at two settings were held aside while choosing crop sizes. The table counts only suggestions from the extra readings. The time columns separate the first two OCR passes from line matching, crop preparation and extra readings. Measurements use the local test process and exclude PDF generation, worker launch by the app and human review.
+
+| Arabic type | Lines | Correct agreements | Hamzas recovered | Incorrect suggestions | Two passes | Comparison |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default 24 pt | 24 | 16 | 3 / 5 | 0 | 1,059 ms | 362 ms |
+| Default 18 pt | 24 | 17 | 3 / 5 | 0 | 884 ms | 350 ms |
+| Noto Naskh 23 pt | 24 | 16 | 5 / 6 | 0 | 907 ms | 363 ms |
+| Default 20 pt, held aside | 12 | 6 | 5 / 5 | 0 | 437 ms | 207 ms |
+| Noto Naskh 20 pt, held aside | 12 | 6 | 4 / 5 | 0 | 426 ms | 196 ms |
+
+When the two initial readings already disagree, the crop check stays off. In several such cases the ordinary second reading lost a correctly recognized hamza, including `أحمد` read as `احمد`. Compare both against the print before accepting a change.
+
+The Indonesian controls cover 16 sentences printed at 14 and 19 pt in two fonts. Times retained all 16 initial pronouns. Helvetica misread all 16 as `la`. Both fonts retained eight intentionally lowercase notes each. The new guard withheld two incorrect proposals in Helvetica, one for `Ibu` and one for `Iwan`. The reverse correction from `lbu` to `Ibu` was still available. There were no incorrect proposals left in the 64 controls. The first two readings took 2,547 ms for Helvetica and 2,542 ms for Times. Comparison added 8 ms per font.
+
+A separate Indonesian-only Tesseract raw-line experiment at 60% scale with 12% white padding recovered 11 of 15 agreed pronoun errors on the new Helvetica lines and all six earlier pronoun errors. It also proposed wrong capitals on five of eight correctly lowercase Helvetica lines and three of eight Times lines. That experiment stays out of the app. These synthetic results cannot predict other fonts or print quality.
 
 ### Earlier difficult pages
 

@@ -168,3 +168,7 @@ The next priority is a safe way to try improved extraction on previously edited 
 ### Two pairs of columns
 
 The [newspaper comparison](COLUMNS.md) exposed 14 failures in 30 cases. A separate sheet even changed margins halfway down. The new checks read both upper columns before the heading and the lower pair. All 156 focused tests passed. Four exports passed EPUBCheck. In Chrome, Find reached the text at each transition before and after resizing.
+
+### Additional readings for uncertain lines
+
+Arabic line review recovered 21 of 30 previously missed final hamzas and 20 of 26 new misses. No new false suggestions appeared on the 137 correct agreements. Fifteen errors remained. Indonesian trials identified two misleading lowercase substitutions which Iqra now withholds. The [OCR report](OCR_REVIEW.md) separates fonts, comparison times and errors. All 89 focused tests passed. Automatic import retained 125 of 125 paragraph boundaries and still had 16 character errors in 6,135 characters.

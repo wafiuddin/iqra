@@ -137,7 +137,7 @@ A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads 
 
 `POST /api/books/{id}/line-review` accepts a selected OCR page and saved `updated_at`. It returns source crops, aligned passages and alternate readings. Only one unambiguous saved occurrence is editable. Applying selected corrections changes the browser draft. Saving still runs normal validation and invalidates prior downloads.
 
-In OCR line review, `retry` may contain a narrowly corroborated third Arabic reading. The associated reason is `Check the final hamza`. This is an opt-in suggestion. No extra content field or stored automatic change is required.
+In OCR line review, `retry` may contain a corroborated Arabic reading from up to three resampled versions of a line. The associated reason is `Check the final hamza`. This is an opt-in suggestion. No extra content field or stored automatic change is required.
 
 ## Library tools
 

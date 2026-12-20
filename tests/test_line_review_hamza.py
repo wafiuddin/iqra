@@ -8,13 +8,21 @@ import pymupdf as fitz
 import pytest
 from PIL import Image
 
-from backend import line_review, rtl_ocr
+from backend import line_review, rtl_ocr, rtl_worker
 from test_line_review import row
 from test_line_review_matrix import printed_page
 from test_scan_cleanup import PASSAGES, scan
 
 SAVED = "على الشاطى 12."
 CORRECT = "على الشاطئ 12."
+
+
+def test_variants_use_one_read_only_crop_and_three_bounded_sizes():
+    image = Image.new("L", (300, 300), 0)
+    original = image.tobytes()
+    groups = rtl_worker.review_crops(image, [(25, 10, 225, 110)], lambda clip: clip.size)
+    assert groups == {"lines": [[(100, 60), (84, 60), (64, 52)]]}
+    assert image.tobytes() == original
 
 
 @pytest.mark.parametrize("alternate, score, offered", [
@@ -30,7 +38,20 @@ CORRECT = "على الشاطئ 12."
 ])
 def test_accept_only_one_final_hamza_change(monkeypatch, alternate, score, offered):
     line = dict(text=SAVED, retry=SAVED, reason="")
-    monkeypatch.setattr(rtl_ocr, "review_crops", lambda *args: [(alternate, score)])
+    monkeypatch.setattr(rtl_ocr, "review_crops", lambda *args: [[(alternate, score)]])
+    line_review._check_hamza([(line, None)])
+    assert line == dict(text=SAVED, retry=CORRECT if offered else SAVED,
+                        reason="Check the final hamza" if offered else "")
+
+
+@pytest.mark.parametrize("last, offered", [
+    (SAVED, True),
+    (CORRECT, True),
+    ("علئ الشاطى 12.", False),  # Two different eligible words. Do not pick one.
+])
+def test_competing_hamzas_are_never_combined_or_ranked(monkeypatch, last, offered):
+    line = dict(text=SAVED, retry=SAVED, reason="")
+    monkeypatch.setattr(rtl_ocr, "review_crops", lambda *args: [[(SAVED, .99), (CORRECT, .80), (last, .95)]])
     line_review._check_hamza([(line, None)])
     assert line == dict(text=SAVED, retry=CORRECT if offered else SAVED,
                         reason="Check the final hamza" if offered else "")
@@ -181,4 +202,4 @@ def test_final_hamza_across_type_sizes_and_cleanup(tmp_path, monkeypatch):
             measure(scan(doc, "ara", angle, faded=angle == 0), PASSAGES["ara"])
     print("Arabic review", dict(totals))
     assert totals["lines"] == 126
-    assert totals["helpful"] >= totals["missing_hamza"] / 3
+    assert totals["helpful"] >= totals["missing_hamza"] * 2 / 3

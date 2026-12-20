@@ -132,13 +132,19 @@ def read_page(image, readers):
 
 
 def review_crops(image, boxes, read):
-    """Resample only the selected Arabic lines, with a wider white border."""
+    """Read the same Arabic ink at three widths without changing the source crop."""
     results = []
     for box in boxes:
         crop = image.crop(box)
-        size = tuple(max(1, round(dim * .4)) for dim in crop.size)
-        crop = crop.resize(size, Image.Resampling.LANCZOS)
-        results.append(read(ImageOps.expand(crop, max(2, crop.height // 4), 255)))
+        height = max(1, round(crop.height * .4))
+        # The original reading and two narrower versions can disagree on a
+        # small final hamza. Keep every result for exact comparison upstream.
+        variants = []
+        for scale, border in ((.40, height // 4), (.32, height // 4), (.26, round(height * .15))):
+            size = (max(1, round(crop.width * scale)), height)
+            resized = crop.resize(size, Image.Resampling.LANCZOS)
+            variants.append(read(ImageOps.expand(resized, max(2, border), 255)))
+        results.append(variants)
     return {'lines': results}
 
 
