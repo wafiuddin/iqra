@@ -8,7 +8,7 @@ from itertools import zip_longest
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
-from . import epub, spreads
+from . import epub, reading_positions, spreads
 
 
 class Mismatch(ValueError):
@@ -57,7 +57,7 @@ def _documents(book, directory):
             yield blocks, chapter["title"] if epub.needs_heading(blocks, chapter["title"]) else None
 
 
-def _page_targets(order, documents):
+def _page_targets(order, documents, fixed):
     """Match each saved source page to its first reading document, excluding the cover."""
     targets = {}
     continuations = []
@@ -66,7 +66,7 @@ def _page_targets(order, documents):
             page = block.get("source_page")
             if page:
                 targets.setdefault(page, f"{name}#page-{page}")
-                if block.get("source_end_page", page) > page:
+                if not fixed and block.get("source_end_page", page) > page:
                     continuations.append((page, block["source_end_page"]))
     # A continuation aliases the original block only when no block starts
     # on that page. A destination excluded by a page range stays unlinked.
@@ -183,11 +183,18 @@ def verify(book, directory, archive_path):
             if order and order[0] == "kepubify-titlepage-dummy.xhtml":
                 order.pop(0)
             documents = list(_documents(book, directory))
-            targets = _page_targets(order, documents)
+            fixed = epub.page_edition(book["chapters"])
+            targets = _page_targets(order, documents, fixed)
+            nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
+            if not reading_positions.page_list_matches(nav, targets):
+                raise Mismatch("Source page labels or destinations changed.")
+            seen_pages = set()
             for pos, (name, expected) in enumerate(zip_longest(order, documents), 1):
                 if name is None or expected is None:
                     raise Mismatch(f"The reading order changed at section {pos}.")
                 root = ET.fromstring(archive.read("EPUB/" + name))
+                if not reading_positions.markers_match(root, *expected, fixed, seen_pages):
+                    raise Mismatch(f"Source page markers differ in section {pos}.")
                 for index, (wanted, actual) in enumerate(zip_longest(_expected(*expected, targets), _actual(root)), 1):
                     if wanted == ("description", "") and actual and actual[0] == "description":
                         # A generated fallback is allowed when no description was supplied.

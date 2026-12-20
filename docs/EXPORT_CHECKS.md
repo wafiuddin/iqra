@@ -18,7 +18,13 @@ A link can point to an existing chapter and still take the reader to the wrong p
 - A footnote needs one matching superscript reference in the same chapter. Iqra checks the reference and its destination, the note ID, the return destination and the accessible return label. It accepts a generated return arrow for an unnumbered note.
 - An orphaned note, a duplicate reference, an edited paragraph with stale formatting or a reference separated from its note by a chapter split must not gain a link.
 
-These checks cover links in the printed reading content. Check where a target opens on the rendered screen separately. A valid destination can still have a misplaced page marker.
+## Source page positions
+
+The [position check](../backend/reading_positions.py) compares the numbered page list with the saved reading order. It keeps distinct labels when a joined paragraph covers several pages. KEPUB position spans around a label do not change its meaning.
+
+For resizable text, the marker belongs at the start of the first saved block for each PDF page. Iqra checks its number, accessible label and page-break role. An automatically added chapter title does not own that page. For full-page artwork the marker belongs to the sheet itself. Both halves of a split spread retain the PDF page ID, with the page list pointing to the first half in reading order. A separate cover adds no extra page number.
+
+Reader software can still vary in how it positions a destination. Check important jumps at your preferred font size.
 
 ## When a check fails
 
@@ -33,3 +39,5 @@ The [mutation tests](../tests/test_fidelity.py) include punctuation, a reordered
 The [browser scenarios](../tests/browser/export-check.spec.cjs) cover old results, a failed pair, stale drafts and a 320 px dialog. The [studio check](../tests/browser/studio.spec.cjs) edits a real PDF and compares both displayed counts with the newly saved chapters before downloading the files.
 
 The [reading-link cases](../tests/test_reading_links.py) independently alter seven details in EPUB and again in KEPUB. All 14 damaged files passed structural validation and the earlier content check. The new check rejects each one, including a return redirected to a different valid superscript. Eight more cases compare unchanged downloads against edited destination choices. The two valid controls include shared page labels, excluded destinations and unlinked notes.
+
+In the [source-position fixture](../tests/test_source_destinations.py), moving a marker from a heading to a note preserved all 41 blocks and every link. Both altered files passed EPUBCheck without warnings. In MuPDF at 360 × 740 with 16-point text, the destination moved seven screens later in both formats. Iqra now rejects both changes. The fixture also checks missing lists, hidden markers, changed labels, redirected destinations and right-to-left spread halves.

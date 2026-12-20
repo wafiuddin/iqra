@@ -308,3 +308,7 @@ Keep the additional Arabic vote separate from import and from missing final hamz
 ## Overlapping source ranges
 
 In the reader, prefer an explicit block ID, then a block that starts on the requested page, then a paragraph spanning that page. Check the chapter and the block independently. Preserve the contents return and both halves of split art. Run `browser/shared-destination.spec.cjs`, `browser/spreads.spec.cjs` and `browser/contents.spec.cjs`.
+
+## Source marker ownership
+
+A working link can lead to the wrong paragraph. Validate ordered source labels, destinations and first-block ownership against saved content in both books. Account for the optional generated heading, cover, first split half, fixed sheets and joined labels. Exercise the shifted marker in `test_source_destinations.py`.

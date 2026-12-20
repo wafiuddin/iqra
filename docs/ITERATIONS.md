@@ -208,3 +208,7 @@ Two new browser probes landed at the previous paragraph when the selected page h
 ### Choose the right paragraph
 
 Two of three [contents destinations](../tests/browser/shared-destination.spec.cjs) opened a paragraph on the previous page. A block starting on the requested PDF page now takes priority over a continuation, including when it starts a different chapter. The continuation-only case still opens at the joined paragraph. All 12 reader and navigation checks passed. A repeat set of six included applying a selected change and undo. The production builds matched and all 66 contrast checks passed.
+
+### Detect a marker on the wrong paragraph
+
+Moving one marker to a note shifted the destination from screen 2 to 9 in EPUB and 3 to 10 in KEPUB. Both passed EPUBCheck without warnings. The new [source comparison](EXPORT_CHECKS.md) rejects them. All 66 checks passed, including the 16 cases that failed before the change. Printed labels may share a destination only when the saved spans support it. Fixed sheets and split halves retain separate handling.
