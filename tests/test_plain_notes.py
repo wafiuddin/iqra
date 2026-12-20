@@ -6,7 +6,7 @@ import pytest
 
 from backend.extract import extract_document
 from backend.models import Settings
-from backend.print_layout import split_notes
+from backend.print_layout import recover_note_band, split_notes
 from test_mixed_prose import editions
 from test_print_layout import line
 from test_rtl_epub import X, text
@@ -92,16 +92,18 @@ def test_numbered_caption_leaves_dedicated_markers_and_year_continuations_alone(
     assert split_notes(body + rows, 12, 600) == (body, [("2", rows)])
 
 
-@pytest.mark.parametrize("mixed, lead, tail, caption", [
-    (False, "The harbour register was signed on", "12 June 1931, before the storm.", False),
-    (True, "The signal was visible from", "3 nautical miles east of the pier.", False),
-    (True, "The harbour register was signed on", "1 June 1931, before the storm.", True),
-    (False, "Consult the original harbour register.", "", True),
-])
-def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, lead, tail, caption):
+def _log_pdf(mixed, lead, tail, caption, *, heavy=False, neighbors=False):
     words = ["The lighthouse was built to guide fishing boats home.", "The old charts show a distant building."]
     label = "3. The wooden lighthouse."
+
+    def neighbor(doc, heading):
+        page = doc.new_page(width=425, height=600)
+        page.insert_text((44, 100), heading, fontsize=12)
+        page.insert_text((44, 150), "This section uses compact type for the ordinary text and larger headings.", fontsize=9)
+
     with fitz.open() as doc:
+        if neighbors:
+            neighbor(doc, "Before the register")
         page = doc.new_page(width=425, height=600)
         for i, sentence in enumerate(words):
             y = 110 + 45 * i
@@ -110,8 +112,8 @@ def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, le
                 x = 44 + fitz.get_text_length(sentence, fontsize=12)
                 page.insert_text((x, y - 5), str(i + 1), fontsize=8)
         page.insert_text((44, 205), "The harbour light shone out across the water.", fontsize=12)
-        # Body type must remain dominant even on the two-note page with a caption.
-        page.insert_text((44, 221), "The fishermen lifted one final trawl before the wind rose.", fontsize=12)
+        if not heavy:
+            page.insert_text((44, 221), "The fishermen lifted one final trawl before the wind rose.", fontsize=12)
         if caption:
             page.insert_text((128, 330), label, fontsize=9)
         page.draw_line((44, 447), (144, 447))
@@ -121,7 +123,20 @@ def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, le
             page.insert_text((54, 477), tail, fontsize=9)
         if mixed:
             page.insert_text((44, 490), "2. " + SECOND, fontsize=9)
-        original = doc.tobytes()
+        if neighbors:
+            neighbor(doc, "After the register")
+        return doc.tobytes()
+
+
+@pytest.mark.parametrize("mixed, lead, tail, caption", [
+    (False, "The harbour register was signed on", "12 June 1931, before the storm.", False),
+    (True, "The signal was visible from", "3 nautical miles east of the pier.", False),
+    (True, "The harbour register was signed on", "1 June 1931, before the storm.", True),
+    (False, "Consult the original harbour register.", "", True),
+])
+def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, lead, tail, caption):
+    label = "3. The wooden lighthouse."
+    original = _log_pdf(mixed, lead, tail, caption)
     source = tmp_path / "source.pdf"
     source.write_bytes(original)
     settings = Settings(cover_page=None, ocr="off").model_dump()
@@ -139,6 +154,83 @@ def test_hanging_numbers_and_detached_caption_preserve_links(tmp_path, mixed, le
         assert [a.get("href") for a in chapter.iter(X + "a")] == [
             f"#{prefix}{ref}" for prefix in ("", "ref-") for ref in refs]
     assert source.read_bytes() == original
+
+
+def note_heavy_pdf(neighbors=False):
+    return _log_pdf(True, "The harbour register was signed on", "1 June 1931, before the storm.",
+                    True, heavy=True, neighbors=neighbors)
+
+
+@pytest.mark.parametrize("neighbors", [False, True])
+def test_note_heavy_page_uses_local_body_size_only(tmp_path, neighbors):
+    source = tmp_path / "source.pdf"
+    original = note_heavy_pdf(neighbors)
+    source.write_bytes(original)
+    number = 2 if neighbors else 1
+    with fitz.open(source) as doc:
+        spans = [s for b in doc[number - 1].get_text("dict")["blocks"] for l in b["lines"] for s in l["spans"]]
+        assert sum(len(s["text"]) for s in spans if s["size"] == 9) > sum(
+            len(s["text"]) for s in spans if s["size"] == 12)
+    settings = Settings(cover_page=None, ocr="off").model_dump()
+    result = extract_document(str(source), str(tmp_path / "assets"), settings)
+    book = dict(result, settings=settings, id=uuid4().hex)
+    chapter, = book["chapters"]
+    blocks = chapter["blocks"]
+    relevant = [b for b in blocks if b["source_page"] == number]
+    expected = ["The lighthouse was built to guide fishing boats home.1", "The old charts show a distant building.2",
+                "The harbour light shone out across the water.", "3. The wooden lighthouse.",
+                "1 The harbour register was signed on 1 June 1931, before the storm.", "2. " + SECOND]
+    assert [b["type"] for b in relevant] == ["paragraph"] * 4 + ["footnote"] * 2
+    assert [b["text"] for b in relevant] == expected
+    refs = [f"note-{number}-1", f"note-{number}-2"]
+    assert [r.get("note_id") for b in relevant for r in b.get("runs", []) if r.get("superscript")] == refs
+    headings = ["Before the register", "After the register"] if neighbors else []
+    assert [b["text"] for b in blocks if b["type"] == "heading"] == headings
+    for documents, _, _ in editions(book, tmp_path):
+        root = documents["EPUB/chapter-1.xhtml"]
+        assert [text(h) for h in root.iter(X + "h2")] == headings
+        assert [text(p).removeprefix("↩ ") for p in root.iter(X + "p")] == [b["text"] for b in blocks
+                                                                           if b["type"] != "heading"]
+        assert [a.get("href") for a in root.iter(X + "a")] == [
+            f"#{prefix}{ref}" for prefix in ("", "ref-") for ref in refs]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("case", ["normal", "no-rule", "table", "offset", "scan", "vertical", "large-type",
+                                  "power", "caption", "single-reference", "missing-prose", "order", "same-size"])
+def test_body_size_fallback_requires_independent_native_evidence(case):
+    rows = [reference("1", 100), reference("2", 155), line("Boats return at high tide.", 210),
+            line("1 The first log.", 470, size=9), line("2. The other log.", 483, size=9)]
+    drawings = rule()
+    size = 9
+    assert recover_note_band(rows, size, 600, drawings=drawings, width=400)[2] == 12
+    if case == "normal":
+        size = 12
+    elif case == "no-rule":
+        drawings = []
+    elif case == "table":
+        drawings += rule(start=(44, 440), end=(44, 495))
+    elif case == "offset":
+        drawings = rule(start=(88, 460))
+    elif case == "scan":
+        rows[0]["_ocr"] = True
+    elif case == "vertical":
+        rows[0]["dir"] = (0, -1)
+    elif case == "large-type":
+        rows[1]["size"] = 18
+    elif case == "power":
+        rows[1] = reference("2", 155, "The area was measured in m")
+    elif case == "caption":
+        rows[2] = line("A lighthouse near the beach.", 210, left=105)
+    elif case == "single-reference":
+        rows.pop(1)
+    elif case == "missing-prose":
+        rows.pop(2)
+    elif case == "order":
+        rows[:2] = [reference("2", 100), reference("1", 155)]
+    elif case == "same-size":
+        rows[-1]["size"] = 12
+    assert recover_note_band(rows, size, 600, drawings=drawings, width=400) == (rows, [], size)
 
 
 @pytest.mark.parametrize("tail, x, y, lead", [

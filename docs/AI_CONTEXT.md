@@ -420,3 +420,7 @@ Keep the [reader](FOCUS.md) mounted across focus changes. Isolate the studio wit
 ## Numbers inside notes
 
 Treat a bare number as a [hanging continuation](PLAIN_NOTES.md#dates-and-measurements-on-the-next-line) only with an unfinished line and reliable geometry. A fresh matching reference, a dot, closing parenthesis or aligned marker rules it out. Preserve detached numbered captions with separate position evidence. Keep the date, distance, caption and negative tests in test_plain_notes.py.
+
+## Note-heavy pages
+
+Keep the [local type-size recovery](PLAIN_NOTES.md#when-the-notes-outweigh-the-main-text) after ordinary note detection. Require a single short dividing rule, a detached band and three aligned regular prose lines, two with distinct matching references and one without. Recheck the whole band in order. Do not retune the rest of the document, use OCR glyphs as native evidence or absorb a nearby numbered caption. Keep [negative cases](../tests/test_plain_notes.py) and [browser return paths](../tests/browser/printed-lines.spec.cjs) with changes to page roles.

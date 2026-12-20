@@ -110,3 +110,27 @@ pdf,expected=margin_pdf(),expected()
     await page.locator('.source-image img').evaluate(img=>img.decode());
   });
 });
+
+test('a note-heavy page keeps the three prose lines, caption and both return paths',async({page,request},info)=>{
+  await compare(page,request,info,`
+from test_plain_notes import note_heavy_pdf, SECOND
+pdf=note_heavy_pdf()
+expected=["The lighthouse was built to guide fishing boats home.1","The old charts show a distant building.2",
+          "The harbour light shone out across the water.","3. The wooden lighthouse.",
+          "1 The harbour register was signed on 1 June 1931, before the storm.","2. "+SECOND]
+`,async(blocks,expected,view)=>{
+    expect(blocks.map(b=>b.text)).toEqual(expected);
+    expect(blocks.map(b=>b.type)).toEqual([...Array(4).fill('paragraph'),'footnote','footnote']);
+    await expect(view.locator('p[data-block-id]')).toHaveText(expected.slice(0,4));
+    await expect(view.locator('aside')).toHaveText(expected.slice(4));
+    for(const n of [1,2]){
+      const mark=view.getByRole('link',{name:'Read note '+n,exact:true});
+      await mark.click();
+      const note=view.locator('aside[aria-current="true"]');
+      await expect(note).toHaveText(expected[3+n]);
+      await expect(note).toBeInViewport();
+      await page.getByRole('button',{name:'Back to text'}).click();
+      await expect(mark).toBeInViewport();
+    }
+  });
+});

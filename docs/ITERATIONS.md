@@ -42,6 +42,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 36 | [Take your notes to an e-reader](ROADMAP-36.md) | [Results](#iteration-36) | `git log -1 -- docs/ROADMAP-36.md` |
 | 37 | [Give the page room without losing your place](ROADMAP-37.md) | [Results](#iteration-37) | `git log -1 -- docs/ROADMAP-37.md` |
 | 38 | [Keep dates and measurements inside a footnote](ROADMAP-38.md) | [Results](#iteration-38) | `git log -1 -- docs/ROADMAP-38.md` |
+| 39 | [Recognize a note-heavy page](ROADMAP-39.md) | [Results](#iteration-39) | `git log -1 -- docs/ROADMAP-39.md` |
 
 ## Iteration 1
 
@@ -479,3 +480,11 @@ Both focused browser cases passed after the correction. They check the exact sel
 A comparison with the previous edition found a lost return link when *12 June 1931* started an indented line. A separate numbered caption could also absorb the start of a note. The [continuation guard](PLAIN_NOTES.md#dates-and-measurements-on-the-next-line) now checks line endings, indentation, type and a missing superscript before treating an unpunctuated number as prose.
 
 All 30 plain-note tests passed, including four PDF regressions and six nearby negative cases. Checks on the eight new archives found the expected text, forward links and returns. A second problem emerged on very short extracts where the small type outnumbered the main text.
+
+## Iteration 39
+
+### Recover body text when small notes dominate
+
+A [single-page example](PLAIN_NOTES.md#when-the-notes-outweigh-the-main-text) had three spurious headings and a paragraph containing two notes. It now has three regular paragraphs, a separate numbered caption and two linked notes. Classification uses the larger type only on a confirmed page.
+
+All 200 targeted tests passed, including 45 plain-note cases. The browser showed the PDF beside the restored prose and followed both links and returns. The same paths worked in both downloads at two sizes. A separate review of the notebook example showed a repeated source title on the first screen.

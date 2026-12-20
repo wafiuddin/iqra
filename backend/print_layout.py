@@ -198,6 +198,39 @@ def split_notes(lines, body_size, height, *, drawings=(), width=0):
     return body, list(notes.items())
 
 
+def recover_note_band(lines, body_size, height, *, drawings, width):
+    """Retry a ruled page when its notes appear to dominate the font count."""
+    unchanged = lines, [], body_size
+    if len(drawings) != 1 or any(row.get("_ocr") or row.get("_logical")
+                                  or row.get("dir", (0, 0))[0] < .99 for row in lines):
+        return unchanged
+    rule = fitz.Rect(drawings[0]["rect"])
+    start = next((i for i, row in enumerate(lines) if row["bbox"][1] > rule.y1), None)
+    if (not start or lines[start - 1]["bbox"][3] >= rule.y0 or abs(lines[start]["size"] - body_size) > .65
+            or not _note_rule(drawings, lines[start], width)):
+        return unchanged
+
+    # Require ordinary prose and at least two independent reference lines
+    # in the same larger type. One display heading cannot set a new body size.
+    prose = [row for row in lines[:start] if body_size * 1.18 <= row["size"] <= body_size * 1.6
+             and len(re.findall(r"[^\W\d_]{2,}", row["text"])) >= 4
+             and not any(run.get("bold") for run in row["runs"])]
+    marked = [row for row in prose if any(run.get("superscript") for run in row["runs"])]
+    if len(marked) < 2 or len(prose) == len(marked):
+        return unchanged
+    size = round(marked[0]["size"] * 2) / 2
+    if any(abs(row["size"] - size) > .65 or abs(row["bbox"][0] - marked[0]["bbox"][0]) > size
+           for row in prose):
+        return unchanged
+
+    # Corroborate the complete band even for separately typeset markers.
+    body, notes = split_notes(lines, size, height, drawings=drawings, width=width)
+    if (len(notes) < 2 or len(body) != start
+            or not _confirmed_plain_notes(body, dict(notes), size, height, drawings, width)):
+        return unchanged
+    return body, notes, size
+
+
 def note_continuation(page, body, notes, previous):
     """Find text below a footnote rule before the next sequential marker."""
     if not notes or not previous or not body:

@@ -24,7 +24,7 @@ from .contents_matching import match_printed_contents
 from .contents import CONTENTS_HEADING, extract_contents, extract_index
 from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
-from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
+from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, recover_note_band, split_notes, visible_link
 from .rtl_ocr import ARABIC
 from .columns import divided_sections, framed_columns, ruled_columns, three_columns, uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
@@ -1340,9 +1340,15 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     warn("scan_text_review", "A few recognized words still contain unusual letters or symbols. Compare them with the PDF.", page_no)
                 if info["renewed"] and not columns:
                     ordered_lines, notes = scan_text.split_star_note(ordered_lines, info["height"])
+                prose_size = body_size
                 if not columns and not notes:
                     ordered_lines, notes = split_notes(ordered_lines, body_size, info["height"],
                                                        drawings=drawings, width=info["width"])
+                    if drawings and not (notes or reasons or branding or in_index or info["contents_heading"]
+                                         or page.rotation or info["images"] or info["ocr"] or info["scan"]
+                                         or info["ocr_failed"] or info["renewed"] or info["layered"]):
+                        ordered_lines, notes, prose_size = recover_note_band(
+                            ordered_lines, body_size, info["height"], drawings=drawings, width=info["width"])
                 if notes:
                     note_top = notes[0][1][0]["bbox"][1]
                     if current and current.get("_endnotes") and page_no not in outline and notes[0][0].isdigit():
@@ -1360,8 +1366,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65
                                          and not l.get("_list_heading") and (not info["renewed"] or len(l["text"]) >= 12) for l in lines):
                     warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
-                simple = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
-                page_blocks = refine_structured_blocks(simple, ordered_lines, info["width"], body_size, settings, columns)
+                simple = _paragraphs(ordered_lines, page_no, prose_size, settings, columns, info["images"])
+                page_blocks = refine_structured_blocks(simple, ordered_lines, info["width"], prose_size, settings, columns)
                 if not (columns or notes or info["ocr"] or info["page_image"]):
                     page_blocks = repair_references(page_blocks, ordered_lines, body_size, settings)
                 page_blocks, fallback = quality.check_prose(ordered_lines, simple, page_blocks)

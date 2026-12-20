@@ -20,6 +20,14 @@ A numbered caption can also appear above the notes in the same small type. If th
 
 When the evidence conflicts, Iqra keeps the text in reading order without guessing the links. Numbers in a separate style still have their own detection path. OCR, multicolumn pages and Arabic-script layout recovery stay outside the new rule. For an existing book, compare the affected pages in [Preview changes](PREVIEW_CHANGES.md) before replacing any edits.
 
+## When the notes outweigh the main text
+
+In a short PDF, the most common type size can belong to the notes. One test page had more characters in 9 pt type than in the 12 pt body. The converter treated three ordinary lines as headings and merged two notes into a paragraph.
+
+If ordinary note matching fails, Iqra checks for a single short rule above a detached band. Two different lines of prose must carry matching references, and another line of regular prose must confirm the larger type and left margin. The complete set of references and notes must agree in reading order. Only then does the page use that larger size to classify its paragraphs. A caption stays separate. Headings on adjacent pages keep their original classification.
+
+This check covers horizontal native text on a single-column page. It leaves uncertain examples, scanned pages, illustrations, tables and pages without a clear dividing rule to the existing conversion rules. Use **Compare PDF** to check an unusual layout.
+
 ## Check a conversion
 
 [The PDF tests](../tests/test_plain_notes.py) create two versions of the same page. In the first, both numbers share their lines with the note text. In the second, the first number is bold. Each version must yield two saved notes with two forward links and two returns. The second note ends with the italic words *ground after the storm.* Compare the [reader and PDF](../tests/browser/printed-lines.spec.cjs) and [downloaded links](../tests/test_reading_links.py) independently. A simulator cannot confirm whether a particular e-reader opens a popup or jumps to the end of the chapter.

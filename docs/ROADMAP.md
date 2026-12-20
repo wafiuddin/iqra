@@ -1,11 +1,11 @@
-# Iqra roadmap · Iteration 39
+# Iqra roadmap · Iteration 40
 
-[Previous plan](ROADMAP-38.md) · [Results](ITERATIONS.md#iteration-38)
+[Previous plan](ROADMAP-39.md) · [Results](ITERATIONS.md#iteration-39)
 
-## Recognize a note-heavy page
+## Polish the separate reading edition
 
-In a short selection, footnotes may occupy more text than the main paragraphs. A test document with two raised references and a small-print date exposed a missed link when the body-size estimate fell to the size of the notes.
+A reader saved two passages from a one-chapter book. Its notebook opens with the same title twice and offers little visual separation between a quotation and a comment in grayscale.
 
-Look for an independent local type-size signal only when ordinary matching fails. Require corroborating native superscripts, body text, an aligned rule and a small detached band. Keep conventional pages, tables, scans, captions and exponents unchanged. Check paragraph roles as well as published links and adjacent pages.
+Print the source title once if the chapter already carries it. Retain the source credit, chapter navigation and clear attribution when titles differ. Give quotations a visible edge that follows their own reading direction. Compare the opening screens in both formats, check mixed scripts and leave the regular book unchanged.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
