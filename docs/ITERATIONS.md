@@ -23,6 +23,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 17 | [Distinguish a wrapped quotation from a second paragraph](ROADMAP-17.md) | [Results](#iteration-17) | `git log -1 -- docs/ROADMAP-17.md` |
 | 18 | [Distinguish Arabic marks during correction](ROADMAP-18.md) | [Results](#iteration-18) | `git log -1 -- docs/ROADMAP-18.md` |
 | 19 | [Preserve the emphasis of each occurrence](ROADMAP-19.md) | [Results](#iteration-19) | `git log -1 -- docs/ROADMAP-19.md` |
+| 20 | [Protect the meaning and direction of paragraphs](ROADMAP-20.md) | [Results](#iteration-20) | `git log -1 -- docs/ROADMAP-20.md` |
 
 ## Iteration 1
 
@@ -298,3 +299,9 @@ An independent format probe found six ways that both downloads could lose stylin
 A print line said *west* twice, with only the first occurrence bold. The [reader comparison](../tests/browser/printed-lines.spec.cjs) confirmed the two different weights, an italic passage spanning three sentences and the raised 1. Both original downloads passed. All 12 changed files passed EPUBCheck with zero warnings but failed the new [style check](EXPORT_CHECKS.md). Fourteen new tests detect changes to the saved runs. The focused set passed 28 tests and the wider set passed 176, including a 100-page book.
 
 A separate probe kept the words and emphasis intact while changing a heading level, quotation or paragraph direction.
+
+## Iteration 20
+
+### Reading structure
+
+The original mixed-script EPUB and KEPUB files were correct. All 56 deliberately altered files passed structural validation and 12 selected files passed EPUBCheck without warnings. The new [paragraph checks](EXPORT_CHECKS.md) reject all 56 and accept the four originals. The ten combined browser scenarios included bilingual paragraphs, credits, styled words and the compound example. The saved file dialog still had left-to-right controls in a right-to-left book.

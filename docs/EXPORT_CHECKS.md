@@ -44,6 +44,12 @@ The [style comparison](../backend/inline_styles.py) checks which characters carr
 
 KEPUB may split one italic passage into several reading positions. Matching ranges still pass, including adjacent runs with the same style. The check ignores layout whitespace and generated note-return arrows. It uses plain text when edited words no longer match their saved formatting. The check does not predict how a reader's fonts will display emphasis.
 
+## Block structure and direction
+
+The [block comparison](../backend/block_semantics.py) checks the language and base direction of each reading document. It then checks heading levels, quotations, bulleted lists, printed contents lists and notes. A paragraph can inherit the right direction from its quotation. An English title in a Jawi contents list can run left to right while the row and its numeric label follow the book. The check also covers index text and captions.
+
+Full-page artwork and separate covers have no text blocks to inspect. The image, source position and document checks still apply. These checks cannot confirm a particular font, line break or indentation on the device.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -65,3 +71,5 @@ The [chapter navigation fixture](../tests/test_chapter_navigation.py) uses a rig
 The [package tests](../tests/test_package_details.py) change the Jawi title, replace an editor role with an author role and remove a manual page-turn override. All six changes across EPUB and KEPUB passed EPUBCheck without warnings. The comparison now rejects each one. The controls cover older books without a language or author field, edited names and overrides in both directions.
 
 The [inline tests](../tests/test_inline_styles.py) start with a generated PDF containing two occurrences of “west”, three short italic sentences and a superscript. The saved italic passage becomes three KEPUB positions. Twelve altered files passed EPUBCheck without warnings, including a moved bold word and a full stop taken out of italics. Iqra now rejects all twelve. Fourteen more tests change saved formatting while leaving the files untouched.
+
+The [block tests](../tests/test_block_semantics.py) use a mixed-language PDF and an edited appendix in English and Jawi editions. All 56 changed files retained the words and passed structural checks. Twelve also underwent EPUBCheck and passed without warnings. These included a lost quotation, a changed heading level, a numbered list replacing bullets and wrong directions for a paragraph, a printed page number and an index entry. The comparison rejects all 56 changes.

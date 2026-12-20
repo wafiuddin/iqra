@@ -344,3 +344,7 @@ Keep the default search broad. In [Find](FIND.md#check-a-hamza-or-vowel), option
 ## Emphasis in exported files
 
 Keep style verification per occurrence using [inline style checks](../tests/test_inline_styles.py). KEPUB may split a sentence across several position spans. Retain nested emphasis and superscripts. Ignore stale runs when saved text no longer agrees. Compare the two occurrences of west in the printed-lines browser test.
+
+## Reading structure
+
+Keep [block semantics](../tests/test_block_semantics.py) separate from literal text matching. Check heading level, lists, notes, quotations and inherited direction for the current writer, including KEPUB wrappers and mixed-script page labels. A structurally valid archive can still display a paragraph backwards.

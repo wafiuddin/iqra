@@ -9,7 +9,7 @@ from typing import NamedTuple, Optional
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
-from . import epub, inline_styles, reading_positions, spreads
+from . import block_semantics, epub, inline_styles, reading_positions, spreads
 
 
 class Mismatch(ValueError):
@@ -263,6 +263,7 @@ def verify(book, directory, archive_path):
                 order.pop(0)
             documents = list(_documents(book, directory))
             fixed = epub.page_edition(book["chapters"])
+            language = book["metadata"].get("language", "en")
             targets = _page_targets(order, documents, fixed)
             nav = _check_navigation(archive, package, manifest, order, documents, book["metadata"]["title"])
             if not reading_positions.page_list_matches(nav, targets):
@@ -277,6 +278,8 @@ def verify(book, directory, archive_path):
                     raise Mismatch(f"The document title changed in section {pos}.")
                 if not reading_positions.markers_match(root, expected.blocks, expected.heading, fixed, seen_pages):
                     raise Mismatch(f"Source page markers differ in section {pos}.")
+                if not block_semantics.matches(root, expected.blocks, expected.heading, fixed, language):
+                    raise Mismatch(f"The block structure or reading direction changed in section {pos}.")
                 items = _expected(expected.blocks, expected.heading, targets)
                 for index, (wanted, actual) in enumerate(zip_longest(items, _actual(root)), 1):
                     if wanted == ("description", "") and actual and actual[0] == "description":

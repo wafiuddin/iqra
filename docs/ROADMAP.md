@@ -1,10 +1,10 @@
-# Iqra roadmap · Iteration 20
+# Iqra roadmap · Iteration 21
 
-[Previous plan](ROADMAP-19.md) · [Results](ITERATIONS.md#iteration-19)
+[Previous plan](ROADMAP-20.md) · [Results](ITERATIONS.md#iteration-20)
 
-## Protect the meaning and direction of paragraphs
+## Turn simulated screens in the book’s reading direction
 
-1. Ensure the saved headings, quote and list structure, notes and language direction reach the reading documents. Check a real mixed-script PDF and a structured appendix. Preserve legitimate markup added by the KEPUB converter.
-2. Keep the existing style, note and destination tests passing. Detect valid-but-altered downloads and verify the original fixtures.
+1. Mirror Previous and Next in File preview for right-to-left books, including PDF preferences. Support Left, Right, Page Up and Page Down without moving the underlying reader.
+2. Exercise both directions after a split and reload. Keep select fields native, check bounds and undo, and repeat the saved note and rapid reopen tests.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
