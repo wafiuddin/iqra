@@ -29,3 +29,7 @@ Record each format separately. Use **pass**, **fail**, **unsupported** or **unte
 | Model | Firmware | Format | Sample | Check | Result | Observation |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | — | — | — | — | Untested | No physical device result recorded |
+
+## Recording results
+
+The saved kit includes `device-checks.csv` with 76 checks across nine books and both formats. Copy the sheet for each device and fill in the model and firmware. Every row starts as untested. Record unsupported features separately. A successful software render must never change this file to a pass.

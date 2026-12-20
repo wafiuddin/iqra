@@ -1,0 +1,19 @@
+# Iqra development log
+
+## Iteration 1 · First edition and safe corrections
+
+The [starting roadmap](ROADMAP.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use the outcomes to choose the next three iterations, then publish a fresh plan.
+
+### Device kit and capacity baseline
+
+Prepared the eight built-in examples and the linked-note fixture as PDF, EPUB and KEPUB. The eight-book suite produced 304 matching grayscale screen pairs at eight sizes and no extra or missing paragraph breaks. Nine pairs of downloads passed EPUBCheck. The kit now includes 76 untested hardware checks. No physical reader was available. Presets used for software checks are test sizes only.
+
+Run `.venv/bin/python scripts/measure_library.py` from the repository root on macOS or Linux. The script uses a new temporary library, 24 lines of generated English per page, 150 dpi image scans, English OCR and checked downloads. It samples the resident sizes of the app and concurrent descendants approximately every 150 ms. Shared memory can be counted more than once and a short peak can be missed. Saved sizes include the original and current project files. Existing projects and upload limits are unchanged.
+
+| Case | Elapsed | Peak sampled RSS | Saved |
+| --- | ---: | ---: | ---: |
+| 100 text pages | 7.2 s | 570.1 MiB | 12.61 MiB |
+| 12 scanned pages | 14.8 s | 835.7 MiB | 5.37 MiB |
+| Queue with 3 text, 12 scanned and 100 text pages | 25.4 s | 821.8 MiB | 18.36 MiB |
+
+These are single local runs. The scan recognized all twelve sheets. The queue completed in sequence. Human review time was not measured.

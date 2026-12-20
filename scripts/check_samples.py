@@ -245,7 +245,9 @@ def main():
                 missing += minus
                 seconds += elapsed
             if args.save_to:
+                from scripts.device_log import write_log
                 save_note_example(client, args.save_to)
+                write_log(args.save_to)
                 print(f'Checked files saved in {args.save_to}.')
         peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         mib = peak / (1024**2 if sys.platform == 'darwin' else 1024)
