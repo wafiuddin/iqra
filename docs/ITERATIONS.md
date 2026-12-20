@@ -394,3 +394,7 @@ The next cycle checks all the changes together and supplies the difficult exampl
 ### Reveal edits at risk during a page replacement
 
 A release review reproduced a saved correction hidden by obsolete formatting. The comparison showed *Reflowed text 49* on both sides even though the saved words were *Saved text 49*. The [narrow comparison test](../tests/browser/preview-changes.spec.cjs) failed before the fix and passed afterward. It also checks that an image description and an empty replacement are visible under identical thumbnails. The two production builds matched and all 66 contrast tests passed.
+
+### Take the difficult examples offline
+
+The [reading gallery](READING_PROOFS.md) recreates nine synthetic PDFs from the conversion tests in a temporary library. All nine source files were byte-identical after import. Their 18 downloads passed EPUBCheck without errors or warnings and matched the saved blocks. The first desktop comparison made the saved text look small beside the PDF. The final gallery uses the larger type setting. The offline browser check visited 91 screen views, checked both formats at 320 and 1250 pixels and recorded no external requests. The example inputs, output files and the 76-check device sheet stay outside source control.

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Compare editions · Iqra</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #243b4b; background: #fbf8f2; font: 1rem/1.55 system-ui, sans-serif }
+  main { width: min(1100px,94%); margin: auto; padding-bottom: 2rem }
+  header, section, .switch, .bar, nav, footer { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap }
+  header, section, nav, .bar, footer { justify-content: space-between }
+  header { border-bottom: 1px solid #bdcdd5; min-height: 6rem; padding: .6rem 0 }
+  header img { width: 98px; height: 64px }
+  h1,h2,p { margin: 0 }
+  h1 { font: 500 clamp(1.85rem,4vw,2.6rem)/1.15 Georgia,serif; letter-spacing: -.02em }
+  h2 { font-size: .98rem }
+  small,summary,select,a,button,output { font: 600 .85rem/1.4 system-ui,sans-serif }
+  select,button,.switch { border-radius: 10px; color: #264f68; border: 1px solid #607681; background: #fffdfa }
+  select,button { cursor: pointer; min-height: 42px; padding: .45rem .8rem; max-width: 100% }
+  select:hover,button:not(:disabled):hover { background: #ddeaf0; color: #243b4b }
+  button:disabled { opacity: .4; cursor: default }
+  button:focus-visible,select:focus-visible,a:focus-visible { outline: 3px solid #88441f; outline-offset: 3px }
+  .switch { gap: 0; padding: 3px }
+  .switch button { min-height: 36px; border: none; border-radius: 7px }
+  .switch button[aria-pressed=true] { color: white; background: #264f68 }
+  section { margin: 1.5rem 0 .75rem }
+  #credit { margin-top: .3rem; font: 1.1rem/1.5 Georgia,serif; overflow-wrap: anywhere }
+  #tip { background: #fcf0e3; color: #743c20; border-radius: .8rem; padding: .8rem 1rem; font-size: .95rem }
+  .sheets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.5rem; margin: 1.2rem auto }
+  article { background: #e2ebef; border: 1px solid #bdcdd5; border-radius: 16px; padding: .9rem 1.2rem 1rem }
+  article:last-child { background: #243b4b; color: #fffdfa }
+  a { color: inherit; text-underline-offset: 4px }
+  .bar { margin-bottom: .9rem }
+  .sheet { display: grid; place-items: center; aspect-ratio: 758 / 1024; width: 100% }
+  .sheet img { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0 }
+  .sheet a { width: 100%; height: 100%; min-height: 0 }
+  nav { margin-top: 1rem; gap: .2rem }
+  nav button { min-width: 46px; font-size: 1.15rem; padding: .2rem .5rem }
+  article:last-child :focus-visible { outline-color: #f2c8a5 }
+  #extra { margin: .5rem 0; font-size: .85rem }
+  footer { color: #465b68; font-size: .85rem }
+  @media (max-width: 680px) {
+    .sheets { grid-template-columns: minmax(0,1fr); gap: .85rem }
+    article { padding: .85rem }
+    header img { width: 80px; height: 50px }
+    header { min-height: 4rem }
+    section { margin-top: .9rem }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="iqra.svg" alt="Iqra · اقرأ">
+    <select id="example" aria-label="Choose an example"><!--OPTIONS--></select>
+  </header>
+  <section>
+    <div><h1 id="heading"></h1><p id="credit"></p></div>
+    <div class="switch" role="group" aria-label="Compare with">
+      <button aria-pressed="true">EPUB</button><button aria-pressed="false">KEPUB</button>
+    </div>
+  </section>
+  <p id="tip" aria-live="polite"></p>
+  <div class="sheets">
+    <article>
+      <div class="bar"><h2>Original PDF</h2><a download>Download PDF</a></div>
+      <div class="sheet"><a target="_blank" rel="noopener"><img alt=""></a></div>
+      <nav aria-label="PDF pages"><button aria-label="Previous PDF page">←</button><output></output><button aria-label="Next PDF page">→</button></nav>
+    </article>
+    <article>
+      <div class="bar"><h2>Saved edition</h2><a download>Download EPUB</a></div>
+      <div class="sheet"><a target="_blank" rel="noopener"><img alt=""></a></div>
+      <nav aria-label="Reading screens"><button aria-label="Previous screen">←</button><output></output><button aria-label="Next screen">→</button></nav>
+    </article>
+  </div>
+  <p id="extra" hidden>KEPUB can include an extra opening screen for the title. The example opens on the reading page.</p>
+  <footer>
+    <span>Select a page to see it full size. Each view turns independently.</span>
+    <span>Simulated display · 758 × 1024 · Larger type · Actual devices may differ.</span>
+  </footer>
+</main>
+<script>
+  const examples = /*CASES*/;
+  const select = document.querySelector('#example');
+  const formats = document.querySelectorAll('.switch button');
+  const sheets = document.querySelectorAll('article');
+  let current, pages, format = 'epub';
+
+  function draw(panel, kind) {
+    const [prev,next] = panel.querySelectorAll('button');
+    const count = current.frames[kind][1], page = pages[kind];
+    const download = panel.querySelector('a[download]');
+    const image = panel.querySelector('.sheet img');
+    const url = current.key + '/' + kind + '-' + page + '.png';
+    const title = kind.toUpperCase();
+    const label = (kind === 'pdf' ? 'Page ' : 'Screen ') + page + ' of ' + count;
+    download.href = current.key + '/' + ({pdf:'source.pdf',epub:'book.epub',kepub:'book.kepub.epub'})[kind];
+    download.download = current.key + '.' + (kind === 'kepub' ? 'kepub.epub' : kind);
+    download.textContent = 'Download ' + title;
+    image.src = url;
+    image.alt = 'Full size · ' + current.label + ' · ' + title + ' · ' + label;
+    image.parentElement.href = url;
+    panel.querySelector('output').textContent = label;
+    prev.disabled = page === 1;
+    next.disabled = page === count;
+    prev.onclick = () => { pages[kind]--; draw(panel,kind); };
+    next.onclick = () => { pages[kind]++; draw(panel,kind); };
+  }
+
+  function openExample() {
+    current = examples[select.selectedIndex];
+    pages = Object.fromEntries(Object.entries(current.frames).map(([key,range])=>[key,range[0]]));
+    document.querySelector('#heading').textContent = current.label;
+    document.querySelector('#tip').textContent = current.tip;
+    const credit = document.querySelector('#credit');
+    credit.replaceChildren();
+    for (const text of [current.title,current.author].filter(Boolean)) {
+      if (credit.childNodes.length) credit.append(' · ');
+      const item = document.createElement('bdi');
+      item.textContent = text;
+      credit.append(item);
+    }
+    draw(sheets[0],'pdf');
+    draw(sheets[1],format);
+  }
+
+  formats.forEach(button => button.onclick = () => {
+    formats.forEach(other => other.setAttribute('aria-pressed',String(other === button)));
+    format = button.textContent.toLowerCase();
+    document.querySelector('#extra').hidden = format !== 'kepub';
+    draw(sheets[1],format);
+  });
+  select.onchange = openExample;
+  openExample();
+</script>
+</body>
+</html>

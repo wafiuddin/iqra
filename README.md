@@ -90,6 +90,8 @@ Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you o
 
 ## Review a conversion
 
+For a side-by-side check, the [offline comparison gallery](docs/READING_PROOFS.md) includes nine example PDFs and both saved formats. Try mixed Arabic and Latin paragraphs, unequal columns, page-spanning words and title pages.
+
 The default **Intelligent balance** setting checks every new import. Iqra compares paragraphs with the lines it extracted. If formatting drops or repeats text, it tries simpler paragraphs and then individual lines. If a page is still missing, Iqra restores its image. Blank pages and removed print marks are listed in **Conversion notes**.
 
 On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Use **Show only passages to review** to focus on differences. Select a group to replace its saved edits. On eligible pages, [**Keep saved paragraph**](docs/KEEP_PARAGRAPHS.md) lets you protect a correction before applying the rest. Leave other groups unchecked. **Undo rebuild** restores the previous edition once.
@@ -108,7 +110,7 @@ On weak image-only scans Iqra can try rotation, slight straightening and stronge
 
 Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) on a recognized scan. Use **Find other uses** to check a repeated word. Review names and numbers against the PDF, even if both readings agree. With clear [ruled tables](docs/TABLES.md), Iqra keeps the grid together while nearby text resizes.
 
-[**File preview**](docs/FILE_PREVIEW.md) shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. Closing it returns to your reading position.
+[**File preview**](docs/FILE_PREVIEW.md) shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. It follows the visible half of a split spread. Arrow keys follow the book’s direction. After a page turn or link jump, switching formats or sizes keeps your approximate place. **Return** retraces links. Closing it returns to your original reading position.
 
 **Manage library** shows disk use and lets you [download several books](docs/LIBRARY_TOOLS.md) or [back up one book](docs/PORTABLE.md). Keep the ZIP private. It includes the original PDF without encryption. Restoring creates a separate book.
 
@@ -120,7 +122,7 @@ Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) o
 
 The reader turns reflowed pages using buttons, arrow keys, taps at the edges, or swipes. Text size, typeface, margins, line spacing, and paper/sepia/night themes are adjustable. It saves your reading position in this browser and keeps a text anchor when repaginating. Reader controls change the preview; your e-reader supplies its own reading controls. **Compare PDF** keeps the original source available.
 
-[**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. Use **Whole words** to skip partial matches or match case for names. You can search Arabic without vowel marks. Image-only books cannot be searched.
+[**Find in book**](docs/FIND.md) searches all draft chapters, including notes and captions. Choose a match to read it or select it in **Edit chapters**. Use **Whole words** to skip partial matches or match case for names. You can search Arabic without vowel marks. Turn on **Match Arabic marks** to distinguish a hamza or a final vowel. Image-only books cannot be searched.
 
 Use **Conversion → Rebuild book** to extract again from the original PDF. Iqra saves pending edits first and keeps your details and custom cover. A failed rebuild leaves the saved edition intact. **Undo rebuild** restores the preceding chapters, settings, cover and any current downloads. Your place is saved in this browser. Only one prior edition is kept, which can take extra disk space.
 

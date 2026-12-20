@@ -388,3 +388,7 @@ Protect explicit roles when a person's name begins with Oleh. Retain the ambiguo
 ## Older draft corrections in comparison panes
 
 Treat the saved text as authoritative when legacy spans no longer reproduce it. Show both changed image descriptions, including an empty proposed description. Keep the narrow-screen comparison regression in preview-changes.spec.cjs. Never hide an edit behind stale formatting or a visually identical thumbnail.
+
+## Offline reading examples
+
+Use [the reading gallery](READING_PROOFS.md) for the second set of release examples. Set the data directory before any backend or fixture import. Keep the original eight stories and linked note separate for historical comparisons. Test the gallery offline from disk and keep personal files, generated ebooks and device observations out of source control. A rendered example does not certify physical hardware.
