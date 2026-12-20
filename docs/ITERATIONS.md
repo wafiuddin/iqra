@@ -121,3 +121,7 @@ The integrated tests selected the first word of a styled phrase in a long paragr
 All seven Chrome tests for Find, the reader, RTL notes and chapter navigation passed. Searching exposed why correct reading order matters even when every word survives. The next fixture has the right words in reverse paragraph order.
 
 ## Iteration 8
+
+### Recover the displayed reading order
+
+The [rotation fixtures](ROTATION.md) exposed 11 failures in 21 original cases plus three linked sheets where cropping the wrong coordinates hid content. All 24 now pass. The 83-case follow-up covered extraction, layout, print features, tables, native RTL and rotation. Clean text-only pages now follow the visible baseline. Ambiguous rotations preserve the full rendered sheet in automatic mode.

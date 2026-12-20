@@ -81,7 +81,35 @@ def _continued_runs(left, right, settings, previous):
                       soft=previous.get("_soft", False), compounds=settings.get("_compounds", ()))
 
 
-def _lines(data: dict) -> list[dict]:
+def _upright_rotation(page: Any, data: dict) -> Optional[fitz.Matrix]:
+    """Return a display transform only for uniformly upright, text-only pages."""
+    if (not page.rotation or page.get_drawings() or page.get_links()
+            or page.first_annot or page.first_widget):
+        return None
+    matrix = page.rotation_matrix
+    origin = fitz.Point(0, 0) * matrix
+    for block in data["blocks"]:
+        for line in block.get("lines", []):
+            # A baseline is a direction, so remove the matrix translation.
+            direction = fitz.Point(*line["dir"]) * matrix - origin
+            if (line.get("wmode") or "_logical" in line or abs(direction - fitz.Point(1, 0)) > .01
+                    or any(unicodedata.bidirectional(c) in ("R", "AL")
+                           for span in line["spans"] for c in span["text"])):
+                return None
+    return matrix
+
+
+def _unresolved_rotation(page: Any, info: dict) -> bool:
+    """Native rows still point sideways or backwards in PDF coordinates."""
+    if not page.rotation or info["ocr"] or info["scan"] or info["page_image"] or info["layered"]:
+        return False
+    rows = info["lines"]
+    return (any(row["dir"][0] < -.99 or abs(row["dir"][1]) > .1 for row in rows)
+            and not any(row.get("_logical") is not None or any(
+                unicodedata.bidirectional(c) in ("R", "AL") for c in row["text"]) for row in rows))
+
+
+def _lines(data: dict, rotation: Optional[fitz.Matrix] = None) -> list[dict]:
     result = []
     for block_no, block in enumerate(data.get("blocks", [])):
         if block.get("type") != 0:
@@ -92,7 +120,10 @@ def _lines(data: dict) -> list[dict]:
                 continue
             weights = [(span.get("size", 12), len(span.get("text", ""))) for span in line.get("spans", [])]
             size = sum(s * n for s, n in weights) / max(1, sum(n for _, n in weights))
-            bbox = tuple(line["bbox"])
+            # Normalize before grouping fragments. On quarter turns, distinct
+            # rows can otherwise look like parts of the same baseline.
+            bbox = tuple(line["bbox"]) if rotation is None else tuple(fitz.Rect(line["bbox"]) * rotation)
+            direction = tuple(line.get("dir", (1, 0))) if rotation is None else (1, 0)
             previous = result[-1] if result and result[-1]["block"] == block_no else None
             # Justification can make MuPDF split one visual line at a wide word
             # space. Reunite adjacent fragments before paragraph reconstruction.
@@ -105,7 +136,7 @@ def _lines(data: dict) -> list[dict]:
                 previous["bbox"] = (previous["bbox"][0], min(previous["bbox"][1], bbox[1]), bbox[2], max(previous["bbox"][3], bbox[3]))
             else:
                 result.append({"text": _text(runs), "runs": runs, "bbox": bbox, "size": size,
-                               "block": block_no, "line": line_no, "dir": tuple(line.get("dir", (1, 0))),
+                               "block": block_no, "line": line_no, "dir": direction,
                                "_logical": line.get("_logical")})
             # _clean strips discretionary marks. Keep the hint only on this
             # physical row so an unrelated paragraph can never consume it.
@@ -113,15 +144,17 @@ def _lines(data: dict) -> list[dict]:
     return result
 
 
-def _native_lines(page: Any, flags: int) -> list[dict]:
+def _native_lines(page: Any, flags: int, *, text_only: bool = False) -> list[dict]:
     """Recover real spaces in tracked display lettering without changing prose."""
-    lines = _lines(native_text_dict(page, flags))
+    data = native_text_dict(page, flags)
+    rotation = _upright_rotation(page, data) if text_only else None
+    lines = _lines(data, rotation)
     tracked = [l for l in lines if l["text"].isupper()
                and re.search(r"(?:\b[A-Z]\s+){3}[A-Z]\b", l["text"])]
     if tracked:
         # The regular pass inserts synthetic spaces between widely spaced
         # glyphs. Inhibit only those spaces, retaining explicit word breaks.
-        raw = _lines(native_text_dict(page, flags | fitz.TEXT_INHIBIT_SPACES))
+        raw = _lines(native_text_dict(page, flags | fitz.TEXT_INHIBIT_SPACES), rotation)
         by_position = {(l["block"], l["line"]): l for l in raw}
         for line in tracked:
             native = by_position.get((line["block"], line["line"]))
@@ -803,10 +836,11 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             page_no = page_index + 1
             _progress(progress_path, 5 + int(index / len(selected) * 42), f"Reading page {index + 1} of {len(selected)}")
             _render(page, assets / f"source-{page_no}.jpg", 1000)
-            lines = _native_lines(page, text_flags)
+            image_infos = page.get_image_info()
+            text_only = not image_infos and mode != "facsimile" and settings.get("ocr") != "always"
+            lines = _native_lines(page, text_flags, text_only=text_only)
             native_text = " ".join(l["text"] for l in lines)
             core_native = " ".join(l["text"] for l in lines if _core_text(l, page))
-            image_infos = page.get_image_info()
             image_area = sum(_area(fitz.Rect(i["bbox"]) & page.rect) for i in image_infos)
             has_page_image = any(_area(fitz.Rect(i["bbox"])) > _area(page.rect) * .5 for i in image_infos) or image_area > _area(page.rect) * .7
             body_drawings = _content_drawings(page)
@@ -987,6 +1021,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             # Marginal dialogue, captions and panel numbers are part of the
             # original picture, even when several sheets use a repeated label.
             original = mode == "facsimile" or info["illustrated"] or info["keep_scan"]
+            unresolved_rotation = not original and _unresolved_rotation(page, info)
             for line in ([] if original else info["lines"]):
                 if line.get("_scan_margin"):
                     removed = True
@@ -1027,7 +1062,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 production_footer = region == "bottom" and line["size"] < body_size * .8 and (
                     re.search(r"\.(?:indd|idml|qxd)\b", line["text"], re.I)
                     or re.fullmatch(r"\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\s+\d{1,2}:\d{2}(?:\s*[ap]m)?", line["text"], re.I))
-                if settings.get("remove_headers", True) and margin_sized and (page_number or numbered_margin_row or production_footer or (header_style and repeated_key in repeated)):
+                # Native margin boxes cannot safely crop a rotated rendering.
+                if (settings.get("remove_headers", True) and margin_sized and not (mode == "auto" and unresolved_rotation)
+                        and (page_number or numbered_margin_row or production_footer or (header_style and repeated_key in repeated))):
                     removed = True
                     continue
                 lines.append(line)
@@ -1076,6 +1113,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             photos = info["photos"] if mode != "facsimile" and not removed else []
             if photos and "rotated or vertical text" in reasons:
                 reasons.remove("rotated or vertical text")
+            if unresolved_rotation and "rotated or vertical text" not in reasons:
+                # Half-turns still look horizontal. Sorting by the original y
+                # coordinates would silently reverse the paragraphs.
+                reasons.append("unresolved page rotation")
             scan_artwork = bool(mode != "facsimile" and (info["ocr"] or info["page_image"]) and recognition_lines and _scan_has_artwork(page, recognition_lines))
             if scan_artwork:
                 reasons.append("scan artwork outside recognized text")

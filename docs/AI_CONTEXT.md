@@ -266,3 +266,7 @@ Keep the optional Arabic final hamza comparison out of automatic extraction. Req
 ## Search without changing the book
 
 [Find in book](FIND.md) searches the current draft in memory. Keep normalized search strings out of the editor. Map matches to the exact chapter, block and raw UTF-16 offsets, including harakat, ligatures, emoji and inline styles. A PDF page can have multiple chapters. Restore the exact anchor, retain existing note and contents navigation, and never send or store the query. Run `browser/find-in-book.spec.cjs`, `browser/reader.spec.cjs` and `browser/rtl-reader.spec.cjs`.
+
+## Rotated native text
+
+Check the displayed baseline, not just PDF rotation metadata. Transform every row before grouping only when all directions and text-only safety checks agree. Keep ambiguous rotated sheets intact, including the margins if display coordinates are unresolved. Preserve scan cleanup, RTL, mixed graphics, links and mode overrides. See [rotation checks](ROTATION.md), `test_rotated_prose.py` and `browser/rotated-prose.spec.cjs`.
