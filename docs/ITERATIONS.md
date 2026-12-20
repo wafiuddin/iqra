@@ -2,17 +2,17 @@
 
 Each row links the plan that started the cycle to the results below. The [current roadmap](ROADMAP.md) is always the next work to tackle.
 
-| Cycle | Roadmap | Evidence |
-| --- | --- | --- |
-| 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) |
-| 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) |
-| 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) |
-| 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) |
-| 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) |
-| 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) |
-| 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) |
-| 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) |
-| 9 | [Unequal columns and release verification](ROADMAP.md) | [Results](#iteration-9) |
+| Cycle | Roadmap | Evidence | Milestone commits |
+| --- | --- | --- | --- |
+| 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) | `3b0c38f` through `9039cc3` |
+| 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) | `2d5f206` through `ed147f9` |
+| 3 | [Words across lines and pages](ROADMAP-03.md) | [Results](#iteration-3) | `f291600` through `5422fa0` |
+| 4 | [Cover and chapter integrity](ROADMAP-04.md) | [Results](#iteration-4) | `3592732` through `37750ba` |
+| 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) | `778e034` through `c3b0e92` |
+| 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) | `c83de0b` through `85d3d1c` |
+| 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) | `d06f2a4` through `db7e1d4` |
+| 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) | `ac20a08` through `f2b024a` |
+| 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `62492c8` |
 
 ## Iteration 1
 
@@ -146,3 +146,15 @@ The four [README](../README.md) screenshots now show the current sample shelf, s
 All 18 files passed EPUBCheck without warnings and matched the saved content. The eight built-in stories kept their expected paragraph boundaries. Their EPUB and KEPUB renders matched across 304 pairs at eight sizes. The linked note and its return passed separately. The eight conversions took 47.2 seconds including generation and validation during concurrent tests. The peak child process used 415.8 MiB. These figures exclude screen rendering and do not measure human review.
 
 The [repeatable comparison](VALIDATION.md#compare-two-releases) detected the same 46 changed screens as in cycle 2 when comparing cycles 1 and 9. Thirty were from *The Moonlight Post Office* and 16 from the footnote fixture. Comparing cycles 2 and 9 gave 640 identical screens across the nine titles and both formats, including unchanged positions for the 320 reflowable link checks. The command returned a failure status for the known differences and success for the unchanged set. Seven new tests exercise shifted and unresolved links, nested KEPUB labels and altered or missing screens.
+
+### Release checks
+
+All 698 Python tests passed with the scan matrix enabled. The two parallel groups passed 356 and 335 cases, then the seven release comparison tests passed alongside two existing checks. Collection confirmed the total. The Python bindings issued deprecation warnings for SWIG types. The production build succeeded and a second build matched the served assets byte for byte. All 66 palette checks passed.
+
+All 70 Chrome tests passed in seven minutes using one worker and an isolated library. These included desktop and phone layouts, file downloads, cancelled corrections, retry and undo, backup and restore, tables, both reading directions, rotated text and unequal columns. The browser suite ran alongside conversion checks for part of the run. The local app served the tested scripts and styles. Its health check confirmed the five automatic OCR models, EPUBCheck and kepubify.
+
+The regenerated [device kit](DEVICE_CHECKS.md) contains the nine original PDFs, both exports for each book and a checklist. All 76 physical checks remain untested. No supported e-reader was available. Software rendering and generated examples cannot establish results on arbitrary PDFs. The [OCR review](OCR_REVIEW.md) still has known recognition misses.
+
+The next priority is a safe way to try improved extraction on previously edited books. Today, use **Retry page** for a local correction. Back up edited work before a whole-book rebuild. Re-exporting saved chapters updates the download checks without running new extraction.
+
+[Next roadmap](ROADMAP.md) · Preview conversion changes and refine uncertain pages

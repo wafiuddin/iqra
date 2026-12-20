@@ -4,6 +4,19 @@ The [iteration log](ITERATIONS.md) records follow-up fixes and measurements. Ear
 
 The checks cover the exported files, the extracted content, and the browser preview. EPUBCheck can catch an invalid ebook while missing a misread name or a misplaced paragraph. Compare a few representative pages before relying on an export.
 
+## Iteration 9 results
+
+| Check | Outcome |
+| --- | --- |
+| Python tests with scan matrices | 698 passed across the full suite and the new comparison tests |
+| Browser tests in an isolated library | 70 passed with one Chrome worker |
+| Production build and color checks | Two matching builds and 66 passing contrast checks |
+| Eight stories and a linked note | 18 files passed EPUBCheck without warnings and matched saved content |
+| Cycle 2 compared with cycle 9 | 640 identical grayscale screens and all 320 reflowable source links resolved |
+| Physical e-reader | 76 checks prepared, all untested |
+
+See [the release record](ITERATIONS.md#iteration-9) for timing conditions and remaining work. [OCR accuracy](OCR_REVIEW.md#earlier-difficult-pages) is tracked separately. A passing test can document a remaining recognition error.
+
 ## Run the checks
 
 After [setup](../README.md#quick-start), run these commands from the repository root.
