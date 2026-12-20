@@ -57,6 +57,14 @@ The fixtures in `tests/test_rtl_ocr.py` render original text to pixels and place
 
 Longer three-paragraph scans in two typefaces kept their paragraph boundaries, with some letter and word-spacing errors. These clean, synthetic pages provide regression checks. They cannot predict accuracy on a different book, a handwritten page or a damaged scan.
 
+## Searchable scans with reading errors
+
+Run `.venv/bin/python -m pytest -q tests/test_scan_text.py tests/test_scan_metadata.py tests/test_scan_chapters.py tests/test_scan_margins.py`. Synthetic books exercise invisible text, clean and visible alternatives, page-ID bookmarks, right-aligned credits, damaged folios, paragraph and dialogue breaks, asterisk notes and ambiguous recognition. The archive checks cover EPUB and, when kepubify is installed, KEPUB.
+
+For a new scan, work on a separate local import. Compare the suggested title and credit against the printed title page. Check the first and last words around a photograph, a footnote, a chapter boundary and a change in page dimensions. Match every printed contents link to its destination heading, follow both directions of note links and verify the images in both files. Check every omitted sheet at full resolution and retain the PDF for review.
+
+In a local comparison, Chrome followed all 15 printed destinations and both footnotes and returned to the reading position at 375 px and 1320 px. Both downloads passed EPUBCheck without warnings. Their text, links and retained illustrations matched the saved edition. The original project and source PDF remained byte-for-byte unchanged. These checks confirm navigation and export fidelity. OCR can still misread individual words and punctuation.
+
 ## Illustrated book
 
 The reference PDF was the [77-page edition of *Alice’s Adventures in Wonderland* by Lewis Carroll, illustrated by John Tenniel](https://commons.wikimedia.org/wiki/File:Alice%27s_Adventures_In_Wonderland_(IA_AlicesAdventuresInWonderland).pdf). The PDF has a searchable text layer. Its SHA-256 digest was `73fc3e86cd5f037c69eddf675f6bec923c5a029db78f7da977f025ea8471beaf`.

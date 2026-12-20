@@ -12,7 +12,8 @@ from .metadata import _page_lines
 
 # Distinguish corruption inside words from ordinary punctuation, proper names,
 # contractions, decimal numbers, apostrophes and accented letters.
-_BROKEN = re.compile(r"[A-Za-z][~<>|\\()!•0-9][A-Za-z]|[a-z][.][a-z]")
+_INTRUSION = re.compile(r"[A-Za-z][~<>|\\()!•0-9][A-Za-z]")
+_BROKEN = re.compile(_INTRUSION.pattern + r"|[a-z][.][a-z]")
 _COMMON = {"the", "and", "of", "is", "to", "in", "for", "this", "that", "with", "from", "are", "was"}
 
 
@@ -47,7 +48,10 @@ def scan_language(doc, selected, settings, languages):
             continue
         scanned += 1
         words.extend(re.findall(r"[^\W\d_]+", text.casefold()))
-        bad += int(damaged(text))
+        # Dotted abbreviations, web addresses and decorative separators
+        # alone must never trigger another OCR pass across the book.
+        bad += int(damaged(text) and sum(bool(_INTRUSION.search(token))
+                                        for token in text.split()) >= 2)
     # Require corruption on multiple scans and a strong language signal.
     # An isolated formula or a page of unfamiliar names is insufficient.
     if (bad >= 2 and scanned >= 3 and len(words) >= 100
@@ -88,24 +92,96 @@ def replacement(page, original, language, flags, tessdata):
     after = " ".join(row["text"] for row in rows)
     if not after.strip() or len(after) < len(original) * .72 or damaged(after):
         return []
+
     def tokens(text):
         return Counter(re.findall(r"[^\W_]+", text.casefold()))
+
     old, new = tokens(original), tokens(after)
     # Broken scans can still supply a reliable subset. Reject an unrelated
     # layer, lost paragraphs and stray lettering from diagrams.
     overlap = sum((new & old).values())
     if overlap < sum(old.values()) * (.32 if damaged(original) else .68):
         return []
+    return [dict(row, _ocr=True, block=100000 + i, line=0, runs=[{"text": row["text"]}])
+            for i, row in enumerate(corroborate(rows, original))]
+
+
+_WORD = re.compile(r"[^\W_]+[\]}|]*|\|")
+_SUSPECT = re.compile(r"[\]}|]|\b1[a-z]|[a-z][A-Z][a-z]")
+
+
+def _alternatives(word):
+    """Only consider narrow OCR confusions. Never guess a dictionary word."""
+    if word == "|":
+        return {"I"}
+    if word.endswith(("]", "|", "}")) and word[:-1].isalpha():
+        stem = word[:-1]
+        values = {stem + "l", stem + "t"}
+        if stem.endswith("l"):
+            values.add(stem)
+        if word.endswith("}"):
+            values.add(stem)  # Replace a brace only with matching punctuation below.
+        return values
+    if word.startswith("1"):
+        return {"t" + word[1:]}
+    if "J" in word[1:]:
+        return {word.replace("J", "l")}
+    return set()
+
+
+def corroborate(rows, original):
+    """Use the old layer as a second witness for damaged letters or lost spaces."""
+    fresh = " ".join(row["text"] for row in rows)
+    if not _SUSPECT.search(fresh):
+        return rows
+    source = list(_WORD.finditer(original))
+    recognized = list(_WORD.finditer(fresh))
+    context = set()
+    split = {}
+    for i, token in enumerate(source):
+        word = token[0]
+        if i:
+            context.add((source[i - 1][0], word))
+        for j in range(i + 1, min(i + 3, len(source))):
+            if not original[source[j - 1].end():source[j].start()].isspace():
+                break
+            words = tuple(x[0] for x in source[i:j + 1])
+            split.setdefault("".join(words), set()).add(words)
+
+    changes = {}
+    for i, match in enumerate(recognized):
+        word = match[0]
+        if not _SUSPECT.search(word):
+            continue
+        # Preserve editorial brackets, even when they contain several words.
+        # A stray opening mark deep in an earlier sentence can itself
+        # be OCR for a capital I. Keep the guard local to this passage.
+        prefix = fresh[max(0, match.start() - 180):match.start()]
+        if prefix.rfind("[") > prefix.rfind("]"):
+            continue
+        previous = recognized[i - 1][0] if i else None
+        following = recognized[i + 1][0] if i + 1 < len(recognized) else None
+        if (previous, word) in context or (word, following) in context:
+            continue
+        options = {(v,) for v in _alternatives(word)}
+        if re.search(r"[a-z][A-Z][a-z]", word):
+            options.update(split.get(word, ()))
+        supported = {" ".join(v) for v in options if (previous, v[0]) in context or (v[-1], following) in context}
+        if len(supported) == 1:
+            value = supported.pop()
+            if word.endswith("}") and value == word[:-1]:
+                if value + ")" not in original:
+                    continue
+                value += ")"
+            changes[match.start()] = value
+    if not changes:
+        return rows
     result = []
-    for i, row in enumerate(rows):
-        # A vertical stroke can be the pronoun I. Require adjacent words
-        # from the old layer before accepting this narrow correction.
-        text = row["text"]
-        if "|" in text:
-            text = re.sub(r"(?<!\S)\|(?= ([A-Za-z]+)\b)",
-                          lambda m: "I" if re.search(r"\bI " + m[1] + r"\b", original) else "|", text)
-        result.append(dict(row, text=text, _ocr=True, block=100000 + i, line=0,
-                           runs=[{"text": text}]))
+    offset = 0
+    for row in rows:
+        text = _WORD.sub(lambda m: changes.get(offset + m.start(), m[0]), row["text"])
+        result.append(dict(row, text=text))
+        offset += len(row["text"]) + 1
     return result
 
 

@@ -175,3 +175,70 @@ def test_single_star_with_small_detached_note_uses_numeric_link_and_preserves_sy
     note, = extract._chapter_notes(notes, blocks, 8, {})
     assert note["id"] == "note-8-0" and note["text"] == rows[-1]["text"]
     assert blocks[-1]["runs"][-1] == {"text": "*", "superscript": True, "note_id": note["id"]}
+
+
+def test_ambiguous_glyphs_and_run_together_words_need_adjacent_evidence():
+    rows = [line("On the hil] the natura] light reveals the roof ofLake House."),
+            line("We wil] 1ake the road. IfIgo early, | can catch the train.")]
+    old = ("On the hill the natural light reveals the roof of Lake House. "
+           "We will take the road. If I go early, I can catch the train.")
+    recovered = scan_text.corroborate(rows, old)
+    assert " ".join(row["text"] for row in recovered) == old
+    assert "hil]" in rows[0]["text"]
+
+
+def test_keep_legitimate_brackets_names_and_conflicting_evidence():
+    text = "A [small hill] stands here. The label] fades. MacArthur left. A ca] ran."
+    old = "A small hill stands here. A label elsewhere. Mac Arthur returned. A cat ran. A cal ran."
+    assert scan_text.corroborate([line(text)], old)[0]["text"] == text
+
+
+def test_detached_vertical_stroke_can_use_the_next_printed_row_for_context():
+    rows = [line("On that day,"), line("|"), line("heard the good news.")]
+    assert scan_text.corroborate(rows, "On that day, I heard the good news.")[1]["text"] == "I"
+    assert scan_text.corroborate(rows, "The new road I saw.")[1]["text"] == "|"
+
+
+def test_abbreviations_websites_and_ornaments_do_not_trigger_book_wide_ocr():
+    with fitz.open() as doc:
+        for _ in range(3):
+            sheet(doc, CLEAN + " At 5 p.m. ... visit example.org or sample.test. ---")
+        assert not scan_text.scan_language(doc, [0, 1, 2], {}, "eng")
+
+
+def test_star_note_and_recovered_words_survive_both_exports(tmp_path):
+    from uuid import uuid4
+    from xml.etree import ElementTree as ET
+    from zipfile import ZipFile
+    from backend.epub import build_epub, build_kepub, validate_structure
+    from backend.storage import tool_path
+
+    rows = [line("Our walk takes us along the wooded trail.", 140 + i * 14) for i in range(5)]
+    rows += [line("We climb the hil] as the sun sets.*", 210), line("* The river is a mile away.", 490, size=8)]
+    rows = scan_text.corroborate(rows, "We climb the hill as the sun sets.")
+    for row in rows:
+        row["runs"] = [{"text": row["text"]}]
+    body, notes = scan_text.split_star_note(scan_text.prose_rows(rows, 10), 550)
+    blocks = extract._paragraphs(body, 1, 10, {})
+    for index, block in enumerate(blocks):
+        block["id"] = f"block-{index}"
+    blocks += extract._chapter_notes(notes, blocks, 1, {})
+    # Export only public fields, as at the end of extract_document.
+    blocks = [{k: v for k, v in block.items() if not k.startswith("_")} for block in blocks]
+    chapters = [{"id": "chapter-1", "title": "Sunset", "source_page": 1, "blocks": blocks}]
+    validated = BookUpdate(chapters=chapters)
+    book = {"id": uuid4().hex, "metadata": {"title": "Sunset", "language": "en", "author": ""},
+            "settings": Settings(cover_page=None).model_dump(),
+            "chapters": [c.model_dump(exclude_none=True) for c in validated.chapters]}
+    epub = build_epub(book, tmp_path, tmp_path / "book.epub")
+    paths = [epub]
+    if tool_path("kepubify"):
+        paths.append(build_kepub(epub, tmp_path / "book.kepub.epub"))
+    for path in paths:
+        assert not validate_structure(path)
+        with ZipFile(path) as archive:
+            xml = ET.fromstring(archive.read("EPUB/chapter-1.xhtml"))
+            assert "climb the hill" in "".join(xml.itertext())
+            assert "".join(xml.find('.//{*}a[@href="#note-1-0"]').itertext()) == "*"
+            assert xml.find('.//{*}a[@href="#ref-note-1-0"]') is not None
+            assert "river is a mile" in "".join(xml.find('.//{*}aside').itertext())
