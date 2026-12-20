@@ -1,5 +1,5 @@
 // The illustration lives in the page so the sky and landscape can change together.
-function Pine({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+export function Pine({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     <path d="M-3 0V-58H3V0Z" fill="var(--tree-ink)"/>
     <path d="M0-133Q-5-102-27-81Q-18-81-11-84Q-20-64-36-54Q-22-52-17-56Q-25-37-42-25Q-8-26 0-30Q16-22 41-25Q23-38 16-57Q25-52 35-54Q20-68 12-85Q17-81 26-81Q8-104 0-133Z" fill="var(--tree)"/>
@@ -7,7 +7,7 @@ function Pine({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   </g>;
 }
 
-function Flower({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+export function Flower({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return <g transform={`translate(${x} ${y}) scale(${scale})`}>
     <path d="M0 28Q0 4 3 2M0 19Q1 11 12 11Q10 19 0 19ZM0 25Q-9 23-9 17Q-3 16 0 25Z" stroke="var(--tree-ink)" strokeWidth="1.7" fill="var(--tree)"/>
     <path d="M3-4C-3-14-9-4-2 0C-11 4-4 11 2 5C6 14 14 7 8 2C18-1 12-9 6-4Q4-7 3-4Z" fill="#fff3d8"/>

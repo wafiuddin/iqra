@@ -99,6 +99,7 @@ All four downloads passed EPUBCheck. Each format contained the 2,840 saved text 
 
 - **Book details.** Synthetic PDFs put the title and byline on later pages, including page 12. Tests also cover wrapped subtitles, absent author evidence, editor and compiler credits, scanned pages and preservation of manual edits.
 - **Structure.** Fixtures check wrapped contents entries, PDF destinations, missing targets, printed page labels, index indentation, publisher artwork, and OCR review notes.
+- **Conversion progress.** `tests/browser/conversion.spec.cjs` follows a synthetic job from queue to reader. It measures the page throughout the turn, pauses the animation while progress changes and checks that the illustration and status remain usable if the player fails to load. A 320 px viewport exercises a long title and live changes to reduced motion.
 - **Covers.** Tests use controlled catalog responses, local uploads, and real ebook packaging. They verify that the chosen image survives reprocessing and reaches both files.
 - **Reader.** Browser checks cover keyboard and touch navigation, footnote jumps and returns, saved position, visible focus, text resizing, narrow screens and reduced motion. The built-in story, *The Moonlight Post Office*, provides a complete example without requiring a personal PDF.
 - **Contrast.** The [palette report](../frontend/palette-audit.json) checks 55 color combinations across the app and three reading themes. Observed minimum contrast was 4.593:1 for normal interface text, 3.082:1 for control boundaries, and 9.748:1 for reading text.

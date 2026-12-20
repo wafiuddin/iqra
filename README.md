@@ -56,6 +56,8 @@ Without EPUBCheck installed, exports receive structural checks only; the report 
 2. Wait for Iqra to extract the content and prepare both ebook formats. Read a few pages in the preview; title, author, chapters, and ordinary page cleanup are handled automatically.
 3. Open **Export book** to choose EPUB, KEPUB, or both formats. The **Download KEPUB** shortcut downloads the KEPUB file directly. Editing remains optional; changed content can be saved and exported again.
 
+While Iqra works, the library cat turns the pages of a book. Use **Pause animation** to keep the illustration still while conversion continues. The percentage tracks the current phase and starts again when export begins. You can go back to the library while a book finishes.
+
 ## Convert several PDFs
 
 Select or drop multiple PDFs on the library. Keep the tab open until the uploads finish. **Pause uploads** holds files that are still waiting in the browser. Iqra converts accepted books one at a time and shows progress for each.
@@ -210,7 +212,7 @@ The [اقرأ logo](frontend/public/iqra-wordmark.svg) uses outlined [Amiri Bold
 
 The [Noto Naskh Arabic font](frontend/public/fonts/NotoNaskhArabic-Regular.otf) and [its license](frontend/public/licenses/noto-naskh-arabic-OFL.txt) ship with the app and reflowable Arabic-script books. The four new sample covers come from the original PDFs. Run `.venv/bin/python scripts/build_sample_covers.py` after changing the artwork or story titles and rebuild the frontend.
 
-The illustrated book waves once when the library opens. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to turn off these effects and interface transitions. The [motion styles](frontend/src/motion.css) apply only to the app and have no effect on exported ebooks.
+The illustrated book waves once when the library opens. A short shadow marks each page turn without moving the text. Enable **Reduce motion** in your device settings to keep the conversion scene still and turn off other effects and interface transitions. The [page animation](frontend/src/brand/pageTurn.ts) uses a locally bundled Lottie player. All motion stays in the app.
 
 Run the backend and frontend separately for development:
 

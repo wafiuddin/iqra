@@ -49,6 +49,8 @@ test('desktop studio edits a real PDF and downloads validated EPUB and KEPUB', a
     await page.getByRole('button', { name: 'Export book', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Make my ebooks', exact: true }).click();
+    await expect(page.getByRole('progressbar', { name: 'Exporting ebook' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('dialog').getByRole('link', { name: /Download KEPUB/ })).toBeVisible({ timeout: 60000 });
     const book = await (await request.get('/api/books/' + id)).json();
     expect(book.validation.status).toBe('passed');
