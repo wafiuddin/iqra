@@ -17,11 +17,13 @@ export default function FindInBook({ chapters, onPick }: Props) {
   </>;
 }
 
-function FindDialog({ chapters, onPick, onClose }: Props & { onClose: () => void }) {
+export function FindDialog({ chapters, onPick, onClose, initialQuery = '' }: Props & {
+  onClose: () => void; initialQuery?: string;
+}) {
   const field = useRef<HTMLInputElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const afterSearch = useRef<'pick' | 'focus' | undefined>(undefined);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [skip, setSkip] = useState(0);
   const [results, setResults] = useState<SearchResults>();
   const active = !!searchText(query).trim();

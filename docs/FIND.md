@@ -15,3 +15,9 @@ Search covers the text of one saved or draft block at a time. This includes capt
 ## Verification
 
 [Browser cases](../tests/browser/find-in-book.spec.cjs) put two chapters on the same source page. They jump across italic and bold runs in a long paragraph, enlarge text, reopen the book and locate a note. A 360 px test pages through 210 matches, distinguishes ڤ from ف, searches around an emoji and vowel marks, selects a caption and checks a draft correction without saving it.
+
+## Find a word from a scanned page
+
+Open **Compare PDF → Check OCR lines → Find other uses**. Iqra searches for the first highlighted word in the saved line. If both readings match, the search starts with the first word. Select a different word in **Correction** before opening the search to use it instead. You can change the query in the search field.
+
+Choose a result to see that passage beside the PDF. Escape returns to the same scan line. Apply or clear pending corrections before starting this search. Each choice stays local. Searching never accepts a reading or replaces another occurrence.

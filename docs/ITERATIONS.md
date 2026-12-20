@@ -158,3 +158,9 @@ The regenerated [device kit](DEVICE_CHECKS.md) contains the nine original PDFs, 
 The next priority is a safe way to try improved extraction on previously edited books. Today, use **Retry page** for a local correction. Back up edited work before a whole-book rebuild. Re-exporting saved chapters updates the download checks without running new extraction.
 
 [Next roadmap](ROADMAP.md) · Preview conversion changes and refine uncertain pages
+
+## Iteration 10
+
+### Search from OCR review
+
+**Find other uses** opens [draft search](FIND.md#find-a-word-from-a-scanned-page) at the disputed word or a selection. No correction is applied. Five browser tests passed, including cancellation, an Arabic word on another page at 360 pixels and real English and Arabic scans. Pending corrections stay in the review dialog.

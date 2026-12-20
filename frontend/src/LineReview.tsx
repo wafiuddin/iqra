@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { ScanText } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ScanText, Search } from 'lucide-react';
+import { FindDialog } from './FindInBook';
+import type { BookMatch } from './bookSearch';
 import { api } from './api';
 import { editInline } from './inlineEdits';
 import Modal from './Modal';
@@ -15,6 +17,7 @@ type Report = { lines: Line[]; skipped: number };
 type Props = {
   book: Book; page: number; disabled: boolean; dirty: boolean;
   updateDraft: (fn: (draft: Book) => Book) => void;
+  onPick: (match: BookMatch) => void;
 };
 
 function applyLines(book: Book, lines: Line[], edits: Record<number, string>) {
@@ -36,7 +39,10 @@ function applyLines(book: Book, lines: Line[], edits: Record<number, string>) {
   return { ...book, chapters };
 }
 
-export default function LineReview({ book, page, disabled, dirty, updateDraft }: Props) {
+export default function LineReview({ book, page, disabled, dirty, updateDraft, onPick }: Props) {
+  const [search, setSearch] = useState<string>();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
@@ -66,6 +72,15 @@ export default function LineReview({ book, page, disabled, dirty, updateDraft }:
   const line = lines[index];
   const editsCount = Object.keys(edits).length;
   const invalid = Object.values(edits).some(value => !value.trim());
+  function findOtherUses() {
+    if (!field.current || editsCount) return;
+    const { value, selectionStart, selectionEnd } = field.current;
+    const word = value.slice(selectionStart, selectionEnd).trim()
+      || comparison.current?.querySelector('.line-pair > div:first-child mark')?.textContent
+      || line.text.split(/\s+/u)[0];
+    const cleaned = word.replace(/^[\p{P}]+|[\p{P}]+$/gu, '');
+    setSearch(Array.from(cleaned || word).slice(0, 100).join(''));
+  }
   function edit(text: string) {
     const next = { ...edits };
     if (text.trim() === line.text) delete next[line.number];
@@ -76,9 +91,12 @@ export default function LineReview({ book, page, disabled, dirty, updateDraft }:
   return <div className="line-control">
     <button type="button" className="text-button" disabled={dirty || disabled || pending}
       onClick={() => void compare()}><ScanText size={15}/>Check OCR lines</button>
-    {open && <Modal title={'Check OCR on page ' + page} kicker="COMPARE WITH YOUR PDF"
+    {open && search !== undefined && <FindDialog chapters={book.chapters || []} initialQuery={search}
+      onClose={() => setSearch(undefined)}
+      onPick={match => { setSearch(undefined); setOpen(false); onPick(match); }}/>}
+    {open && search === undefined && <Modal title={'Check OCR on page ' + page} kicker="COMPARE WITH YOUR PDF"
       onClose={() => { if (!editsCount || confirm('Discard these line corrections?')) setOpen(false); }}>
-      <div className="line-review">
+      <div className="line-review" ref={comparison}>
         {pending && <p role="status">Reading the scan again on this device…</p>}
         {error && <p role="alert">{error}</p>}
         {report && !line && <p>No lines matched the saved text unambiguously. Use Edit chapters to make a correction.</p>}
@@ -96,13 +114,15 @@ export default function LineReview({ book, page, disabled, dirty, updateDraft }:
           </div>
           <ReadingPair saved={line.text} retry={line.retry}/>
           <label className="field"><span>Correction</span>
-            <textarea aria-label="Correction" dir="auto" rows={2} value={edits[line.number] ?? line.text}
+            <textarea key={line.number} ref={field} aria-label="Correction" dir="auto" rows={2} value={edits[line.number] ?? line.text}
               onChange={e => edit(e.target.value)}/>
           </label>
           <div className="line-actions">
             {line.retry && line.retry !== line.text && <button className="text-button"
               onClick={() => edit(line.retry!)}>Use new reading</button>}
             <button className="text-button" onClick={() => edit(line.text)}>Keep saved text</button>
+            {!editsCount && <button className="text-button" type="button" onClick={findOtherUses}>
+              <Search size={15} aria-hidden/>Find other uses</button>}
             <button className="text-button" disabled={index === lines.length - 1}
               onClick={() => setIndex(index + 1)}>Next line</button>
           </div>
