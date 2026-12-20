@@ -38,6 +38,7 @@
 .shelf-help span { color: var(--muted); font-size: 12px; gap: 7px; }
 .shelf-help span::after { content: ''; height: 18px; width: 1px; background: var(--line); margin-left: 13px; }
 .shelf-help button { margin-inline: -10px; padding-inline: 10px; }
+.library-masthead .shelf-help .library-settings { margin-right: 0; }
 .library-page { padding: 8px 0 0; }
 
 /* Storybook sky */
@@ -99,7 +100,7 @@
 .night-stars { opacity: 0; }
 .night-sky .night-stars { opacity: 1; }
 .night-sky .sky-clouds { opacity: .6; }
-.scene-switch {
+.scene-switch, .converter-switch {
   display: grid;
   place-items: center;
   width: 36px;
@@ -112,7 +113,7 @@
   border: 1px solid #7994a04f;
   background: #ffffffe6;
 }
-.scene-switch:hover { background: var(--surface); box-shadow: 0 2px 8px #18384c18; }
+.scene-switch:hover, .converter-switch:hover { background: var(--surface); box-shadow: 0 2px 8px #18384c18; }
 .library-heading .eyebrow {
   font-size: 10.5px;
   font-weight: 700;
@@ -430,7 +431,7 @@
   .shelf-heading { gap: 12px 9px; }
   .surprise-button { font-size: 12px; height: 36px; padding: 0 10px; gap: 6px; }
   .book-cover { height: clamp(174px, 48vw, 213px); border-radius: 13px; }
-  .book-actions { top: calc(clamp(174px, 48vw, 213px) + 8px); right: -3px; }
+  .book-actions { top: calc(clamp(174px, 48vw, 213px) + 8px); right: 0; }
   .book-actions-panel { font-size: 12px; max-width: calc(47vw - 6px); }
   .book-actions-panel > * { font-size: 12px; padding-inline: 6px; }
   .sample-grid, .book-grid { gap: 20px 14px; }

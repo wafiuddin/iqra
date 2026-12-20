@@ -4,6 +4,7 @@ import type { Block, Book } from './types';
 import type { BookMatch } from './bookSearch';
 import './reader.css';
 import FocusReading from './FocusReading';
+import { recordReading } from './readingActivity';
 import Notebook, { type Place } from './Notebook';
 import IqraLogo from './IqraLogo';
 
@@ -100,6 +101,7 @@ export function turnsRightToLeft(book: Book) {
 
 type ReaderProps = {
   book: Book; chapterIndex: number; sourcePage: number;
+  startFocused?: boolean;
   onChapterChange: (index: number) => void;
   onNavigatePage: (page: number, blockId?: string) => void;
   onSpreadSide: (side?: 'left' | 'right') => void;
@@ -115,7 +117,7 @@ export default function ReaderPreview(props: ReaderProps) {
   return pageEdition(props.book) ? <PageReader {...props}/> : <TextReader {...props}/>;
 }
 
-function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource }: ReaderProps) {
+function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapterChange, onNavigatePage, sourceTarget, findTarget, onVisibleSource, startFocused }: ReaderProps) {
   const chapter = book.chapters?.[chapterIndex];
   const [preferences, setPreferences] = useState<Preferences>(savedPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -146,6 +148,17 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
   const previousChapter = useRef('');
   const targetEdge = useRef<'first' | 'last' | null>(null);
   const anchorRef = useRef<Anchor | null>(readJSON(`iqra-reading-${book.id}`));
+  // The first preview of a conversion can include a programmatic jump.
+  // Only intentional navigation or entering focus starts a reading session.
+  const lastRequest = useRef(sourceTarget?.request);
+  const readingJump = useRef(false);
+  const recordPosition = useCallback(() => {
+    readingJump.current = false;
+    if (!chapter) return;
+    const anchor = anchorRef.current;
+    const block = anchor?.chapterId === chapter.id ? chapter.blocks.find(b => b.id === anchor.blockId) : undefined;
+    recordReading(book, block?.source_page ?? chapter.blocks[0]?.source_page ?? chapter.source_page);
+  }, [book.id, book.extraction_revision, chapter]);
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const restoreTimer = useRef(0);
   const rtl = turnsRightToLeft(book);
@@ -189,6 +202,7 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
     let target = 0;
     let restoredAnchor = false;
     const isNewChapter = previousChapter.current !== chapter.id;
+    if (isNewChapter && previousChapter.current) readingJump.current = true;
     if (isNewChapter && targetEdge.current) { target = targetEdge.current === 'last' ? count - 1 : 0; targetEdge.current = null; anchorRef.current = null; }
     else if (anchorRef.current?.chapterId === chapter.id) {
       const anchor = anchorRef.current;
@@ -205,8 +219,14 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
     pageRef.current = target; content.style.transform = `translateX(${-target * view.clientWidth}px)`;
     setPages(count); setPage(target); setMeasured(true);
     window.cancelAnimationFrame(restoreTimer.current);
-    if (!restoredAnchor) restoreTimer.current = window.requestAnimationFrame(captureAnchor);
-  }, [chapter, columnForRect, captureAnchor]);
+    // A backward turn can land at the end of the previous chapter. Wait
+    // for its actual anchor before reporting the PDF page to the shelf.
+    if (!restoredAnchor) restoreTimer.current = window.requestAnimationFrame(() => {
+      captureAnchor();
+      if (readingJump.current) recordPosition();
+    });
+    else if (readingJump.current) recordPosition();
+  }, [chapter, columnForRect, captureAnchor, recordPosition]);
 
   useLayoutEffect(() => {
     const view = viewportRef.current; if (!view) return;
@@ -222,7 +242,14 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
       || chapter.blocks.find(block => block.source_page === sourceTarget.page)
       || chapter.blocks.find(block => block.type !== 'footnote' && (block.source_end_page ?? block.source_page) >= sourceTarget.page)
       || chapter.blocks.filter(block => block.type !== 'footnote').at(-1) || chapter.blocks[0];
-    if (target) { anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 }; remember(`iqra-reading-${book.id}`, anchorRef.current); targetEdge.current = null; paginate(); }
+    if (target) {
+      if (lastRequest.current !== sourceTarget.request) readingJump.current = true;
+      lastRequest.current = sourceTarget.request;
+      anchorRef.current = { chapterId: chapter.id, blockId: target.id, offset: 0 };
+      remember(`iqra-reading-${book.id}`, anchorRef.current);
+      targetEdge.current = null;
+      paginate();
+    }
   }, [sourceTarget?.request]);
   // Modal cleanup returns focus to the search button. Wait for that cleanup
   // before scrolling a chosen passage into view on a stacked phone layout.
@@ -233,6 +260,7 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
     if (!element) return;
     setNoteReturn(null);
     setContentsReturn(null);
+    readingJump.current = true;
     anchorRef.current = { chapterId: chapter.id, blockId: findTarget.blockId, offset: findTarget.start };
     remember(`iqra-reading-${book.id}`, anchorRef.current);
     targetEdge.current = null;
@@ -256,8 +284,11 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
     if (contentRef.current && viewportRef.current) contentRef.current.style.transform = `translateX(${-value * viewportRef.current.clientWidth}px)`;
     captureAnchor();
     const block = chapter?.blocks.find(item => item.id === anchorRef.current?.blockId);
-    if (block) onVisibleSource(block.source_page);
-  }, [pages, captureAnchor, chapter, onVisibleSource]);
+    if (block) {
+      recordReading(book, block.source_page);
+      onVisibleSource(block.source_page);
+    }
+  }, [pages, captureAnchor, chapter, onVisibleSource, book.id, book.extraction_revision]);
   const turnPage = useCallback((direction: 1 | -1) => {
     const target = page + direction;
     if (target >= 0 && target < pages) {
@@ -284,6 +315,7 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
   }, [turnPage, rtl, settingsOpen]);
   const changePreferences = (patch: Partial<Preferences>) => { setPreferences(current => ({ ...current, ...patch })); };
   const jumpToAnchor = (anchor: Anchor) => {
+    readingJump.current = true;
     anchorRef.current = anchor; targetEdge.current = null;
     remember(`iqra-reading-${book.id}`, anchor);
     paginate();
@@ -303,6 +335,7 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
   };
   const returnToContents = () => {
     if (!contentsReturn) return;
+    readingJump.current = true;
     anchorRef.current = contentsReturn.anchor; targetEdge.current = null;
     remember(`iqra-reading-${book.id}`, contentsReturn.anchor);
     if (contentsReturn.chapterIndex === chapterIndex) paginate(); else onChapterChange(contentsReturn.chapterIndex);
@@ -329,7 +362,8 @@ function TextReader({ book, dirty, kepub, onNotebookVisit, chapterIndex, onChapt
             start: current && here ? here.offset : 0 };
         }}/>
       <button className={`reader-settings-button ${settingsOpen ? 'active' : ''}`} onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} aria-controls="reading-preferences"><Settings2 size={16}/>Aa<ChevronDown size={13}/></button>
-      <FocusReading closeLayer={() => { setSettingsOpen(false); return settingsOpen; }}/>
+      <FocusReading startFocused={startFocused} onEnter={recordPosition}
+        closeLayer={() => { setSettingsOpen(false); return settingsOpen; }}/>
     </div>
     {settingsOpen && <section id="reading-preferences" className="reading-preferences" aria-label="Reader settings"><div className="preferences-heading"><strong>Make yourself comfortable</strong><button aria-label="Close reader settings" onClick={() => setSettingsOpen(false)}><X size={17}/></button></div><div className="preference-grid"><label>Text size<div className="font-adjust"><button aria-label="Decrease reader text size" disabled={preferences.fontSize <= 14} onClick={() => changePreferences({ fontSize: preferences.fontSize - 1 })}><Minus size={16}/></button><output>{preferences.fontSize}px</output><button aria-label="Increase reader text size" disabled={preferences.fontSize >= 32} onClick={() => changePreferences({ fontSize: preferences.fontSize + 1 })}><Plus size={16}/></button></div></label><label>Typeface<select value={preferences.font} onChange={e => changePreferences({ font: e.target.value as Preferences['font'] })}><option value="serif">Book serif</option><option value="sans-serif">Clear sans</option></select></label><label>Margins<input aria-label="Reader margins" type="range" min={12} max={52} step={4} value={preferences.margin} onChange={e => changePreferences({ margin: Number(e.target.value) })}/></label><label>Line spacing<input aria-label="Reader line spacing" type="range" min={1.3} max={2} step={0.1} value={preferences.lineHeight} onChange={e => changePreferences({ lineHeight: Number(e.target.value) })}/></label></div><div className="theme-picker" aria-label="Reader theme">{(['paper', 'sepia', 'night'] as const).map(theme => <button key={theme} className={`theme-swatch swatch-${theme}`} aria-label={`${theme} theme`} aria-pressed={preferences.theme === theme} onClick={() => changePreferences({ theme })}>{preferences.theme === theme && <Check size={13}/>}<span>{theme}</span></button>)}<button className="reset-reader" onClick={() => setPreferences(initialPreferences)}><RotateCcw size={13}/>Reset</button></div><p>Preview settings only. Your <span className="device-name">e-reader</span> has its own reading controls.</p></section>}
     <div className={`ereader-shell reader-theme-${preferences.theme}`}>
@@ -398,7 +432,7 @@ function ReaderBlock({ block, book, rtl, onImageLoad, onNavigatePage, onNote, no
 
 // Keep each preserved sheet intact. Only the visible page is decoded, even
 // when the PDF has hundreds of panels and no chapter bookmarks.
-function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTarget, onNavigatePage, onSpreadSide }: ReaderProps) {
+function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTarget, onNavigatePage, onSpreadSide, startFocused }: ReaderProps) {
   const rtl = turnsRightToLeft(book);
   const sheets = useMemo(() => book.chapters!.flatMap(chapter => {
     const rows = [...chapter.blocks];
@@ -416,6 +450,7 @@ function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTar
   const exact = sheets.findIndex(s => s.block.source_page === sourcePage && s.block.id === wanted);
   const index = exact >= 0 ? exact : Math.max(0, sheets.findIndex(s => s.block.source_page === sourcePage));
   const { chapter, block } = sheets[index];
+  const previousSheet = useRef(block.id);
   useLayoutEffect(() => {
     const side = block.src?.endsWith('-left.png') ? 'left' : block.src?.endsWith('-right.png') ? 'right' : undefined;
     onSpreadSide(side);
@@ -431,6 +466,8 @@ function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTar
   useLayoutEffect(() => {
     setZoomed(false);
     remember(`iqra-reading-${book.id}`, { chapterId: chapter.id, blockId: block.id, offset: 0 });
+    if (previousSheet.current !== block.id) recordReading(book, block.source_page);
+    previousSheet.current = block.id;
   }, [book.id, chapter.id, block.id]);
   useLayoutEffect(() => {
     const view = viewport.current;
@@ -458,7 +495,8 @@ function PageReader({ book, dirty, kepub, onNotebookVisit, sourcePage, sourceTar
       <button className="reader-settings-button" onClick={() => { setZoomed(!zoomed); viewport.current?.focus({ preventScroll: true }); }}>
         {zoomed ? <ZoomOut size={16}/> : <ZoomIn size={16}/>}{zoomLabel}
       </button>
-      <FocusReading closeLayer={() => { setZoomed(false); return zoomed; }}/>
+      <FocusReading startFocused={startFocused} onEnter={() => recordReading(book, block.source_page)}
+        closeLayer={() => { setZoomed(false); return zoomed; }}/>
     </div>
     <div className="ereader-shell">
       <div className="ereader-display">

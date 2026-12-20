@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import './focusReading.css';
 
+type Props = { closeLayer: () => boolean; startFocused?: boolean; onEnter: () => void };
+
 // Keep the existing columns and all return anchors mounted. Making the
 // surrounding studio inert also leaves the notebook portal available.
-export default function FocusReading({ closeLayer }: { closeLayer: () => boolean }) {
-  const [active, setActive] = useState(false);
+export default function FocusReading({ closeLayer, startFocused = false, onEnter }: Props) {
+  const [active, setActive] = useState(startFocused);
   const trigger = useRef<HTMLButtonElement>(null);
   const topLayer = useRef(closeLayer);
   topLayer.current = closeLayer;
@@ -13,6 +15,7 @@ export default function FocusReading({ closeLayer }: { closeLayer: () => boolean
     const button = trigger.current;
     const reader = button?.closest<HTMLElement>('.iqra-reader');
     if (!active || !button || !reader) return;
+    onEnter();
     const scroll = window.scrollY;
     const peers: HTMLElement[] = [];
     for (let here: HTMLElement = reader; here.parentElement && here.parentElement !== document.body; here = here.parentElement) {

@@ -1,6 +1,7 @@
 const { test, expect } = require('../../frontend/node_modules/@playwright/test');
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+const activity = page => page.evaluate(() => JSON.parse(localStorage.getItem('iqra-activity-ferry')));
 const passage = 'Copper Lantern';
 const lead = 'The ferry carries a basket of flowers past the old jetty. '.repeat(105);
 
@@ -95,6 +96,21 @@ test('focus enlarges the mounted reader and keeps an exact styled passage across
   expect(await view.evaluate((node, initial) => node === initial, original)).toBe(true);
 });
 
+test('previewing a conversion leaves the shelf untouched until an intentional page turn', async ({ page }) => {
+  await open(page);
+  await expect(button(page, 'Next page')).toBeEnabled();
+  expect(await activity(page)).toBeNull();
+  await button(page, 'Next page').click();
+  await expect(page.getByTestId('reader-page-position')).toHaveText(/Page 2 of/);
+  const saved = await activity(page);
+  expect(saved).toEqual({ at: expect.any(Number), page: 1, revision: 'legacy' });
+  const position = page.getByTestId('reader-page-position');
+  const before = await position.textContent();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect(position).not.toHaveText(before);
+  expect(await activity(page)).toEqual(saved);
+});
+
 test('phone focus keeps RTL spread halves, controls and notebook Escape independent', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await open(page, true);
@@ -103,8 +119,10 @@ test('phone focus keeps RTL spread halves, controls and notebook Escape independ
   const footerFits = () => page.locator('.ereader-page-footer').evaluate(footer =>
     footer.getBoundingClientRect().bottom <= footer.parentElement.getBoundingClientRect().bottom);
   expect(await footerFits()).toBe(true);
+  expect(await activity(page)).toBeNull();
   await button(page, 'Focus mode').click();
   await expect(button(page, 'Exit focus')).toBeVisible();
+  expect((await activity(page)).page).toBe(1);
   await checkFrame(page);
   await page.keyboard.press('ArrowLeft');
   await expect(position).toHaveText('Page 2 of 4');
@@ -119,6 +137,8 @@ test('phone focus keeps RTL spread halves, controls and notebook Escape independ
   await expect(position).toHaveText('Page 2 of 4');
   await button(page, 'Next page').click();
   await expect(image).toHaveAttribute('src', /page-2-left\.png/);
+  // Sheet three is still the second PDF page.
+  expect((await activity(page)).page).toBe(2);
   await button(page, 'Zoom in').click();
   await expect(page.locator('.sheet-view')).toHaveClass(/zoomed/);
   await page.keyboard.press('Escape');

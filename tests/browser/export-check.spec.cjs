@@ -36,6 +36,9 @@ async function studio(page, changes = {}) {
     }
     if (method !== 'GET') return route.fulfill({ status: 405 });
     if (path === '/api/health') return route.fulfill({ json: { status: 'ok', kepubify: true, ocr_languages: [] } });
+    if (path === '/api/library/folder') return route.fulfill({ json: {
+      path: '', auto: true, format: 'both', available: false, chooser: false, revision: '',
+    } });
     if (path === '/api/books') return route.fulfill({ json: [book] });
     if (path === '/api/books/' + book.id) return route.fulfill({ json: book });
     if (path.endsWith('/metadata-scan')) return route.fulfill({ json: { status: 'idle' } });

@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  ArrowDownToLine, ArrowRight, ArrowUpDown, BookHeart, BookOpen, BookOpenText, ChevronDown,
+  ArrowDownToLine, ArrowRight, ArrowUpDown, BookHeart, BookOpen, BookOpenText, ChevronDown, ChevronUp,
   CircleHelp, Dices, Ellipsis, FolderCog, Heart, LayoutGrid, Library, List, LoaderCircle, Moon,
-  Search, SearchX, ShieldCheck, Sparkles, Sun, Trash2, Upload, X,
+  Search, SearchX, Settings2, ShieldCheck, Sparkles, Sun, Trash2, Upload, X, FolderOpen, Tags,
 } from 'lucide-react';
 import IqraLogo from './IqraLogo';
 import LibraryScene from './LibraryScene';
 import LibraryTools from './LibraryTools';
+import { FolderSave, FolderSettings } from './EbookFolder';
+import { ContinueReading, groupKey, namesFor, OrganizeBook, ShelfFilters, shelfEntry, type Organize, type StatusFilter } from './ReadingShelf';
 import Modal from './Modal';
 import { busyBook, type Book } from './types';
 
 export type Shelf = 'all' | 'favorites' | 'samples';
-type ShelfNav = { shelf: Shelf; onChange: (shelf: Shelf) => void; onGuide: () => void };
+type ShelfNav = { shelf: Shelf; onChange: (shelf: Shelf) => void; onGuide: () => void; onSettings: () => void };
 type Props = {
   shelf: Shelf;
   books: Book[];
@@ -21,6 +24,8 @@ type Props = {
   onUpload: (files: FileList) => void;
   queue: React.ReactNode;
   onOpen: (id: string) => void;
+  onRead: (id: string) => void;
+  onOrganized: Organize;
   onSample: (id: string) => void;
   onDelete: (book: Book) => void;
   onRestored: (book: Book) => void;
@@ -51,7 +56,7 @@ function store(key: string, value: unknown) {
   catch { /* Preferences remain usable for this session with storage blocked. */ }
 }
 
-export function LibraryNav({ shelf, onChange, onGuide }: ShelfNav) {
+export function LibraryNav({ shelf, onChange, onGuide, onSettings }: ShelfNav) {
   return <>
     <nav className="shelf-tabs breadcrumb" aria-label="Main navigation">
       {([['all', Library, 'Your library'], ['favorites', Heart, 'Favorites'], ['samples', BookOpenText, 'Samples']] as const).map(([id, Icon, label]) =>
@@ -62,16 +67,22 @@ export function LibraryNav({ shelf, onChange, onGuide }: ShelfNav) {
     <div className="shelf-help">
       <span><ShieldCheck size={16}/>Local &amp; private</span>
       <button onClick={onGuide}><CircleHelp size={17}/>How it works</button>
+      <button className="library-settings" aria-label="Library settings" title="Library settings" aria-haspopup="dialog" onClick={onSettings}>
+        <Settings2 size={18} aria-hidden/>Settings
+      </button>
     </div>
   </>;
 }
 
-function Welcome({ action, onChoose, onUpload, onSample }: Pick<Props, 'action' | 'onChoose' | 'onUpload' | 'onSample'>) {
+function Welcome({ action, onChoose, onUpload, onSample, books }: Props) {
+  const [minimized, setMinimized] = useState(() => load('compact-converter') === true);
+  const compact = !!books.length && minimized;
+  const toggleLabel = compact ? 'Expand converter' : 'Minimize converter';
   const [dragging, setDragging] = useState(false);
   const [night, setNight] = useState(() => load('night-sky') === true);
   const switchScene = () => { store('night-sky', !night); setNight(!night); };
   const sceneLabel = night ? 'Change illustration to daylight' : 'Change illustration to moonlight';
-  return <section aria-label="Import a PDF" className={`library-heading dropzone sample-invitation${night ? ' night-sky' : ''}${dragging ? ' dragging' : ''}`}
+  return <section aria-label="Import a PDF" className={`library-heading dropzone sample-invitation${compact ? ' compact-converter' : night ? ' night-sky' : ''}${dragging ? ' dragging' : ''}`}
     onDragOver={event => {
       if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); }
     }}
@@ -79,10 +90,10 @@ function Welcome({ action, onChoose, onUpload, onSample }: Pick<Props, 'action' 
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
     }}
     onDrop={event => { event.preventDefault(); setDragging(false); if (!action) onUpload(event.dataTransfer.files); }}>
-    <LibraryScene/>
+    {!compact && <LibraryScene/>}
     <div className="welcome-copy">
       <div className="eyebrow"><Sparkles size={16} strokeWidth={2}/>PDF to ebook</div>
-      <h1>Big stories. <em>Small screens<span>.</span></em></h1>
+      {compact ? <h1>PDF converter</h1> : <h1>Big stories. <em>Small screens<span>.</span></em></h1>}
       <p>Turn a PDF into an EPUB or KEPUB for your <span className="device-name">e-reader.</span></p>
       <div className="welcome-actions">
         <button className="button primary" disabled={!!action} onClick={onChoose}>
@@ -94,9 +105,15 @@ function Welcome({ action, onChoose, onUpload, onSample }: Pick<Props, 'action' 
       </div>
       <span className="file-hint"><span>Drop one or more PDFs <span aria-hidden>·</span> </span>100 MB each</span>
     </div>
-    <button className="scene-switch" onClick={switchScene} title={sceneLabel} aria-label={sceneLabel}>
+    {books.length > 0 && <button className="converter-switch" onClick={() => {
+      store('compact-converter', !compact);
+      setMinimized(!compact);
+    }} aria-expanded={!compact} title={toggleLabel} aria-label={toggleLabel}>
+      {compact ? <ChevronDown size={18} aria-hidden/> : <ChevronUp size={18} aria-hidden/>}
+    </button>}
+    {!compact && <button className="scene-switch" onClick={switchScene} title={sceneLabel} aria-label={sceneLabel}>
       {night ? <Sun size={18}/> : <Moon size={17}/>}
-    </button>
+    </button>}
     {dragging && <div className="drop-message"><Upload size={32}/>Drop to import your books</div>}
   </section>;
 }
@@ -113,6 +130,7 @@ function Cover({ item }: { item: Selection }) {
 }
 
 function BookActions({ book, disabled, onDelete }: { book: Book; disabled: boolean; onDelete: Props['onDelete'] }) {
+  const [copy, setCopy] = useState<'save' | 'settings'>();
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -133,12 +151,22 @@ function BookActions({ book, disabled, onDelete }: { book: Book; disabled: boole
     {open && <div className="book-actions-panel">
       {(['epub', 'kepub'] as const).map(format => book.exports?.[format] &&
         <a key={format} href={book.exports[format]} download onClick={() => setOpen(false)}><ArrowDownToLine size={16}/>Download {format.toUpperCase()}</a>)}
+      {book.status === 'ready' && !book.error && book.validation?.status === 'passed' && (book.exports?.epub || book.exports?.kepub) &&
+        <button className="open-folder-copy" onClick={() => {
+          setOpen(false); trigger.current?.focus(); setCopy('save');
+        }}><FolderOpen size={16}/>Ebook folder</button>}
       <button disabled={disabled || busyBook(book)} aria-label={`Delete ${titleOf(book)}`} onClick={() => { setOpen(false); trigger.current?.focus(); onDelete(book); }}><Trash2 size={16}/>Delete book</button>
     </div>}
+    {copy === 'save' && createPortal(<Modal title="Save a copy" onClose={() => setCopy(undefined)}>
+      <p className="organize-title" dir="auto">{titleOf(book)}</p>
+      <FolderSave key={book.updated_at} book={book} onSettings={() => setCopy('settings')}/>
+    </Modal>, document.body)}
+    {copy === 'settings' && createPortal(<FolderSettings onClose={() => setCopy('save')}/>, document.body)}
   </div>;
 }
 
-function BookCard({ book, color, disabled, favorite, onFavorite, onOpen, onDelete }: {
+function BookCard({ book, color, disabled, favorite, onFavorite, onOpen, onDelete, onRead, onOrganize, entry }: {
+  onRead: Props['onRead']; onOrganize: () => void; entry: ReturnType<typeof shelfEntry>;
   book: Book; color: string; disabled: boolean; favorite: boolean; onFavorite: () => void;
   onOpen: Props['onOpen']; onDelete: Props['onDelete'];
 }) {
@@ -163,10 +191,21 @@ function BookCard({ book, color, disabled, favorite, onFavorite, onOpen, onDelet
       <Heart size={17} fill={favorite ? 'currentColor' : 'none'}/>
     </button>
     <BookActions book={book} disabled={disabled} onDelete={onDelete}/>
+    <div className="shelf-book-tools">
+      {book.status === 'ready' && !!book.stats.chapters &&
+        <button className="read-from-shelf" disabled={disabled} aria-label={`Read ${title}`} onClick={() => onRead(book.id)}>
+          <BookOpen size={15} aria-hidden/>{entry.activity && entry.status === 'reading' ? 'Resume' : 'Read'}
+        </button>}
+      <button className="organize-trigger" aria-label={`Organize ${title}`} title="Organize book" disabled={disabled}
+        aria-haspopup="dialog" onClick={onOrganize}><Tags size={15} aria-hidden/>
+        <span>{entry.label || (book.shelf?.collections.length ? book.shelf.collections[0] : 'Organize')}</span>
+      </button>
+    </div>
+    {book.folder_copy?.error && <p className="folder-problem">Folder copy failed. Check Settings.</p>}
   </article>;
 }
 
-const sorts = { newest: 'Newest first', oldest: 'Oldest first', title: 'Title A–Z', author: 'Author A–Z' };
+const sorts = { newest: 'Newest first', recent: 'Last read', oldest: 'Oldest first', title: 'Title A–Z', author: 'Author A–Z' };
 type Order = keyof typeof sorts;
 function sortBy(order: Order) {
   return (a: Book, b: Book) => {
@@ -178,7 +217,10 @@ function sortBy(order: Order) {
   };
 }
 
-function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRestored }: Props) {
+function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRestored, onRead, onOrganized }: Props) {
+  const [organizing, setOrganizing] = useState<Book>();
+  const [filter, setFilter] = useState<StatusFilter>('all');
+  const [group, setGroup] = useState('');
   const [manage, setManage] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => {
     const saved = load('favorites');
@@ -203,8 +245,26 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRe
   const Heading = shelf === 'all' ? 'h2' : 'h1';
   const colors = new Map(books.map((b, i) => [b.id, b.sample || samples[i % samples.length].id]));
   const collection = books.filter(b => shelf === 'all' || favorites.includes(b.id));
-  const term = search.trim().toLocaleLowerCase();
-  const results = collection.filter(b => [b.metadata.title, b.metadata.author, b.filename].some(value => value.toLocaleLowerCase().includes(term))).sort(sortBy(order));
+  const names = namesFor(collection);
+  const activeGroup = names.some(name => groupKey(name) === group) ? group : '';
+  const entries = useMemo(() => new Map(books.map(book => [book.id, shelfEntry(book)])), [books]);
+  const term = groupKey(search);
+  const counts = { all: 0, want: 0, reading: 0, finished: 0 };
+  const matches = collection.filter(b => {
+    const groups = b.shelf?.collections || [];
+    if (activeGroup && !groups.some(name => groupKey(name) === activeGroup)) return false;
+    if (term && ![b.metadata.title, b.metadata.author, b.filename, ...groups].some(value => groupKey(value || '').includes(term))) return false;
+    counts.all++;
+    const status = entries.get(b.id)!.status;
+    if (status !== 'auto') counts[status]++;
+    return filter === 'all' || filter === status;
+  });
+  const lastRead = (book: Book) => entries.get(book.id)?.activity?.at || 0;
+  const recent = (a: Book, b: Book) => lastRead(b) - lastRead(a);
+  const results = matches.sort(order === 'recent' ? recent : sortBy(order));
+  const resume = shelf === 'all' && !term && !activeGroup && filter === 'all' && books
+    .filter(book => book.status === 'ready' && lastRead(book) && entries.get(book.id)?.status === 'reading')
+    .sort(recent)[0];
   const choices: Selection[] = showSamples ? visibleSamples : results.filter(b => b.status === 'ready' && !b.error);
   function surprise() {
     const other = choices.filter(b => b.id !== pick?.id);
@@ -242,6 +302,10 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRe
         </button>
       </div>
     </div>
+    {resume && <ContinueReading book={resume} activity={entries.get(resume.id)!.activity!} disabled={!!action} onRead={onRead}/>}
+    {!showSamples && !!collection.length && <ShelfFilters status={filter} group={activeGroup} counts={counts}
+      names={names} onGroup={setGroup} onStatus={setFilter}/>}
+    {organizing && <OrganizeBook book={organizing} names={namesFor(books)} onDone={onOrganized} onClose={() => setOrganizing(undefined)}/>}
     {manage && <LibraryTools books={books} onClose={() => setManage(false)} onRestored={book => {
       setManage(false);
       setSearch('');
@@ -264,9 +328,11 @@ function Shelf({ shelf, action, books, onShelf, onSample, onOpen, onDelete, onRe
     </> : results.length ?
       <div className={view === 'grid' ? 'book-grid' : 'book-list'}>{results.map(book =>
         <BookCard key={book.id} book={book} color={colors.get(book.id)!} disabled={!!action} onOpen={onOpen} onDelete={onDelete}
+          entry={entries.get(book.id)!} onRead={onRead} onOrganize={() => setOrganizing(book)}
           favorite={favorites.includes(book.id)} onFavorite={() => toggleFavorite(book.id)}/>)}</div> :
       <div className="empty-shelf" role="status">{collection.length ? <>
-        <SearchX size={30}/><h3>No matching books</h3><p>Try another title, author or filename.</p>
+        <SearchX size={30}/><h3>No matching books</h3><p>Try a different search or use Organize on a book to update its reading status.</p>
+        <button className="text-button" onClick={() => { setFilter('all'); setGroup(''); setSearch(''); }}>Clear filters</button>
       </> : <>
         <BookHeart size={32}/><h3>Keep your favorite books here</h3><p>Tap the heart on a book to add it to this shelf.</p>
         <button className="text-button" onClick={() => onShelf('all')}>Browse your library<ArrowRight size={15}/></button>

@@ -31,6 +31,9 @@ async function savedBook(page, { kepub = true, fail = false } = {}) {
       return route.fulfill({ status: 405 });
     }
     if (path === '/api/health') return route.fulfill({ json: { kepubify: kepub, ocr_languages: [] } });
+    if (path === '/api/library/folder') return route.fulfill({ json: {
+      path: '', auto: true, format: 'both', available: false, chooser: false, revision: '',
+    } });
     if (path === '/api/books') return route.fulfill({ json: [book] });
     if (path === endpoint) return route.fulfill({ json: book });
     if (path === endpoint + '/metadata-scan') return route.fulfill({ json: { status: 'idle' } });

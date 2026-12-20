@@ -4,6 +4,7 @@ import { api } from './api';
 import ReaderPreview, { hasCoverSection, isRtlLanguage, pageEdition, savedChapter, savedSourcePage, turnsRightToLeft } from './ReaderPreview';
 import ConversionCard from './ConversionCard';
 import IqraLogo from './IqraLogo';
+import { FolderSettings, FolderUpdates } from './EbookFolder';
 import { Bookshelf, formatOf, LibraryNav, type Shelf } from './Bookshelf';
 import Modal from './Modal';
 import FilePreview from './FilePreview';
@@ -104,6 +105,10 @@ export default function App() {
   // Keep the selected format through an export, but never carry it to another book.
   useEffect(() => { setExportOpen(false); setExportFormat('both'); }, [book?.id]);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [focusBook, setFocusBook] = useState('');
+  // This only selects the initial reader view. Later tab changes use the studio.
+  useEffect(() => { setFocusBook(''); setFolderOpen(false); }, [book?.id]);
   const [shelf, setShelf] = useState<Shelf>('all');
   const fileRef = useRef<HTMLInputElement>(null);
   const bookRef = useRef<Book | null>(null);
@@ -111,11 +116,13 @@ export default function App() {
 
   const acceptBook = useCallback((next: Book) => { setBook(next); setDraft(structuredClone(next)); setSettings({ ...defaults, ...next.settings }); setDirty(false); dirtyRef.current = false; bookRef.current = next; }, []);
   const refreshLibrary = useCallback(async () => { const result = await api<Book[]>('/books'); setBooks(result); }, []);
-  const openBook = useCallback(async (id: string, compare = false) => {
+  const openBook = useCallback(async (id: string, compare = false, focused = false) => {
     if (dirtyRef.current && !confirm('Leave this book and discard unsaved edits?')) return;
     setAction('Opening book'); setError('');
     try {
-      const next = await api<Book>(`/books/${id}`); setPreview(compare ? 'compare' : 'book'); setSourceJump(null); acceptBook(next); const resume = savedChapter(next); setChapterIndex(resume); setSourcePage(savedSourcePage(next, resume)); setTab('preview'); window.history.replaceState(null, '', `#${id}`);
+      const next = await api<Book>(`/books/${id}`);
+      setFocusBook(focused && !busyBook(next) ? next.id : '');
+      setPreview(compare ? 'compare' : 'book'); setSourceJump(null); acceptBook(next); const resume = savedChapter(next); setChapterIndex(resume); setSourcePage(savedSourcePage(next, resume)); setTab('preview'); window.history.replaceState(null, '', `#${id}`);
     } catch (e) { setError((e as Error).message); }
     finally { setAction(''); }
   }, [acceptBook]);
@@ -183,7 +190,11 @@ export default function App() {
           if (rebuilt) pendingExtraction.current = null;
           await refreshLibrary();
           if (next.error) setError(next.error);
-          if (next.status === 'ready' && !next.error && !example) setToast(next.exports?.kepub || next.exports?.epub ? 'Your ebook files are ready to download.' : 'Your book is ready to review.');
+          if (next.status === 'ready' && !next.error && !example) {
+            if (next.folder_copy?.error) setError(next.folder_copy.error);
+            else setToast(next.folder_copy?.files ? 'Ebook saved to your folder.' :
+              next.exports?.kepub || next.exports?.epub ? 'Your ebook files are ready to download.' : 'Your book is ready to review.');
+          }
         }
       } catch (e) { if (active) setError((e as Error).message); }
     }, 1200);
@@ -339,9 +350,14 @@ export default function App() {
     setShelf('all'); setPreview('book'); setSourceJump(null); setBook(null); setDraft(null); setDirty(false); dirtyRef.current = false; bookRef.current = null; window.history.replaceState(null, '', window.location.pathname); void refreshLibrary();
   }
   async function deleteBook(item: Book) {
-    if (!confirm(`Delete “${item.metadata.title || item.filename}” and its local files, including any notebook? This cannot be undone.`)) return;
+    if (!confirm(`Delete “${item.metadata.title || item.filename}” and its local files, including any notebook? Copies in your ebook folder will stay there. This cannot be undone.`)) return;
     setAction('Deleting book'); setError('');
-    try { await api(`/books/${item.id}`, { method: 'DELETE' }); if (book?.id === item.id) { setDirty(false); dirtyRef.current = false; toLibrary(); } await refreshLibrary(); setToast('Book deleted.'); }
+    try {
+      await api(`/books/${item.id}`, { method: 'DELETE' });
+      try { localStorage.removeItem('iqra-activity-' + item.id); } catch { /* Storage may be disabled. */ }
+      if (book?.id === item.id) { setDirty(false); dirtyRef.current = false; toLibrary(); }
+      await refreshLibrary(); setToast('Book deleted.');
+    }
     catch (e) { setError((e as Error).message); } finally { setAction(''); }
   }
   useEffect(() => { setFindTarget(undefined); }, [book?.id, book?.extraction_revision, tab]);
@@ -398,7 +414,21 @@ export default function App() {
     setChapterIndex(chapterIndex + 1);
   }
 
-  return <div className={book ? 'app-shell' : 'library-shell'}>
+  const updateReceipts = useCallback((receipt?: Pick<Book, 'id' | 'updated_at' | 'folder_copy'>) => {
+    const merge = (item: Book) => {
+      if (receipt && (receipt.id !== item.id || receipt.updated_at !== item.updated_at)) return item;
+      return { ...item, folder_copy: receipt?.folder_copy };
+    };
+    const current = bookRef.current;
+    if (current && current.folder_copy?.error && (!receipt ||
+      (receipt.id === current.id && receipt.updated_at === current.updated_at))) {
+      setError(message => message === current.folder_copy?.error ? '' : message);
+    }
+    setBooks(items => items.map(merge));
+    setBook(item => item && merge(item));
+  }, []);
+
+  return <FolderUpdates.Provider value={updateReceipts}><div className={book ? 'app-shell' : 'library-shell'}>
     <aside className={book ? 'sidebar' : 'library-masthead'}>
       <button className="wordmark" onClick={toLibrary} aria-label="Iqra library"><IqraLogo decorative/></button>
       {book ? <>
@@ -409,7 +439,7 @@ export default function App() {
         <button className="nav-item" onClick={() => setGuideOpen(true)}><CircleHelp size={19}/>How it works</button>
       </nav>
       <div className="sidebar-bottom"><div className="sidebar-bookmark"><BookOpen size={25}/><span>Just one<br/>more page.</span><Sparkles size={14}/></div><div className="privacy"><LockKeyhole size={14}/><span>Your PDFs stay here.</span></div><p>Private conversion.<br/>No account needed.</p></div>
-      </> : <LibraryNav shelf={shelf} onChange={setShelf} onGuide={() => setGuideOpen(true)}/>}
+      </> : <LibraryNav shelf={shelf} onChange={setShelf} onGuide={() => setGuideOpen(true)} onSettings={() => setFolderOpen(true)}/>}
     </aside>
     <main className={book ? 'main-content' : 'library-content'}>
       {book && <header className="topbar"><div className="breadcrumb"><BookMarked size={16} aria-hidden/><strong>Book studio</strong></div><div className="topbar-actions"><span className="offline-label"><ShieldCheck size={15}/>Local & private</span><button className="button primary small" disabled={isBusy} onClick={() => fileRef.current?.click()}><Plus size={17}/>Import PDF</button></div></header>}
@@ -418,7 +448,10 @@ export default function App() {
       {loading ? <div className="loading-state"><LoaderCircle className="spin"/><p>Opening your library…</p></div> : !book ?
         <Bookshelf shelf={shelf} books={books} action={action} onShelf={setShelf}
           onChoose={() => fileRef.current?.click()} onUpload={selectFiles} queue={queue.panel} onOpen={openBook}
-          onSample={demo} onDelete={deleteBook} onRestored={acceptImport}/> : activeBook && <div className="studio-page">
+          onRead={id => openBook(id, false, true)} onOrganized={(id, shelf) => {
+            setBooks(current => current.map(item => item.id === id ? { ...item, shelf } : item));
+            setToast('Library updated.');
+          }} onSample={demo} onDelete={deleteBook} onRestored={acceptImport}/> : activeBook && <div className="studio-page">
         <button className="back-link" onClick={toLibrary}><ArrowLeft size={14}/>Back to your library</button>
         <Workflow stage={book.status === 'exporting' ? 3 : busyBook(book) ? 1 : 2}/>
         {busyBook(book) ? <ConversionCard book={book}/> : <>
@@ -466,7 +499,7 @@ export default function App() {
                       void refreshLibrary();
                     }}/>
                 </div>}
-                <ReaderPreview dirty={dirty} kepub={!!health?.kepubify} onNotebookVisit={(page, place, quote) => {
+                <ReaderPreview startFocused={focusBook === activeBook.id} dirty={dirty} kepub={!!health?.kepubify} onNotebookVisit={(page, place, quote) => {
                   if (!place) showSourcePage(page);
                   else if (fixed) navigatePage(page, false, place.blockId);
                   else pickPassage({ ...place, end: place.start + (quote?.length ?? 0) });
@@ -518,11 +551,13 @@ export default function App() {
       </div>}
     </main>
     {toast && <div role="status" className="toast"><Check size={18}/>{toast}<IconButton label="Dismiss notification" onClick={() => setToast('')}><X size={15}/></IconButton></div>}
+    {folderOpen && !book && <FolderSettings books={books} onClose={() => setFolderOpen(false)}
+      onSaved={message => { setToast(message); void refreshLibrary(); }}/>}
     {exportOpen && book && !busyBook(book) && <ExportDialog key={book.id} book={book} dirty={dirty}
       busy={isBusy} kepub={!!health?.kepubify} format={health?.kepubify ? exportFormat : 'epub'}
       onFormat={setExportFormat} onClose={() => setExportOpen(false)} onExport={exportBook}/>}
     {guideOpen && <Modal title="A small guide to a good ebook." onClose={() => setGuideOpen(false)}><div className="guide-steps"><div><span>01</span><section><h3>Start with your PDF</h3><p>Import a textbook, scanned document, or illustrated PDF. Automatic mode reflows readable text and preserves difficult pages when needed.</p></section></div><div><span>02</span><section><h3>Give it an editorial eye</h3><p>Compare the reading preview with the PDF. Correct text and chapter names, set your author and language, and review conversion notes. Scans, tables, mathematics, and footnotes need particular care.</p></section></div><div><span>03</span><section><h3>Make it feel like a book</h3><p>Choose a PDF cover page or find a cover online, then set paragraph style and line spacing. Reflowed text adapts to your {deviceName}’s font settings. Page images keep the original layout at a fixed text size.</p></section></div><div><span>04</span><section><h3>Take it to your {deviceName}</h3><p>Export EPUB for broad support, or KEPUB for devices that support it. Follow your {deviceName}’s transfer instructions, then check a few chapters on the device before settling in.</p></section></div></div><div className="guide-note"><LockKeyhole size={19}/><p>Your PDF stays on this device. If you search for a cover, Open Library or Google Images receives the title and author you enter.</p></div></Modal>}
-  </div>;
+  </div></FolderUpdates.Provider>;
 }
 
 function Workflow({ stage }: { stage: 1 | 2 | 3 }) {

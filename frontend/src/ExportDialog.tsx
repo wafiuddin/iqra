@@ -5,6 +5,7 @@ import { size } from './fileSize';
 import type { Book, ExportQuality } from './types';
 import Modal from './Modal';
 import ExportCheck from './ExportCheck';
+import { FolderSave, FolderSettings } from './EbookFolder';
 import './export-dialog.css';
 
 type FileFormat = keyof Book['exports'];
@@ -61,6 +62,7 @@ function Download({ format, url, bytes }: { format: FileFormat; url: string; byt
 
 export default function ExportDialog({ book, dirty, busy, kepub, format, onFormat, onClose, onExport }: Props) {
   const [quality, setQuality] = useState<ExportQuality>(book.settings.export_quality ?? 'balanced');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const result = useSizes(book, busy);
   const report = result?.sizes;
   const estimates = report?.estimates?.[quality];
@@ -69,6 +71,7 @@ export default function ExportDialog({ book, dirty, busy, kepub, format, onForma
   const passed = downloads && book.status === 'ready' && !book.error && book.validation?.status === 'passed';
   const title = passed && book.exports.epub && book.exports.kepub ? 'Ready for your e-reader' : 'Export book';
 
+  if (settingsOpen) return <FolderSettings onClose={() => setSettingsOpen(false)}/>;
   return <Modal title={title} onClose={onClose}>
     <div className="export-dialog">
       {book.error && <p role="alert" className="inline-note"><AlertCircle size={16}/>{book.error}</p>}
@@ -81,6 +84,7 @@ export default function ExportDialog({ book, dirty, busy, kepub, format, onForma
           {book.exports.epub && <Download format="epub" url={book.exports.epub} bytes={report?.current?.epub}/>}
           {book.exports.kepub && <Download format="kepub" url={book.exports.kepub} bytes={report?.current?.kepub}/>}
         </div>
+        {passed && <FolderSave key={book.updated_at} book={book} onSettings={() => setSettingsOpen(true)}/>}
         {passed && <div className="validation-note"><ShieldCheck size={16}/>{book.validation.engine} checks passed.</div>}
         {book.validation?.status === 'failed' && <div className="validation-note"><AlertCircle size={16}/>Validation found issues.{book.validation.messages?.length > 0 && ' Review the report below.'}</div>}
         {(!book.validation || book.validation.status === 'not_run') && <div className="validation-note"><AlertCircle size={16}/>Full EPUB validation has not run.</div>}

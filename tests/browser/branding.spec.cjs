@@ -33,6 +33,9 @@ async function readOnlyPreview(page) {
     if (pathname === '/api/health') return route.fulfill({ json: {
       status: 'ok', app: 'Iqra', kepubify: true, ocr: true, ocr_languages: ['eng'], epubcheck: true,
     } });
+    if (pathname === '/api/library/folder') return route.fulfill({ json: {
+      path: '', auto: true, format: 'both', available: false, chooser: false, revision: '',
+    } });
     if (pathname === '/api/books') return route.fulfill({ json: [previewBook] });
     if (pathname === `/api/books/${previewBook.id}`) return route.fulfill({ json: previewBook });
     if (pathname === `/api/books/${previewBook.id}/export-sizes`) return route.fulfill({ json: {
