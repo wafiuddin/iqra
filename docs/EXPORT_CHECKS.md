@@ -32,6 +32,12 @@ Iqra reads the chapter lists used by newer and older e-readers. The EPUB navigat
 
 Two chapters may have the same title or start on the same PDF page. They still need separate entries. A chapter with a split spread has one entry leading to its first half in reading order. Both halves carry the chapter title. A separate cover carries the book title. Choosing an interior map as a cover keeps that map in its original chapter too.
 
+## Library details and page turns
+
+An e-reader can show the wrong author in its library even when every chapter is correct. Iqra checks the title, creator, language and text directions in the package file. A blank author stays uncredited. An editor or compiler keeps that role while the saved name matches the detected credit. A replacement name gets the default author role.
+
+Page turns follow the manual setting first. Automatic mode uses the PDF's reading direction when available, then the book language. A Jawi book can still turn left to right. An English comic can turn right to left. Iqra checks this independently of the text direction.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -49,3 +55,5 @@ The [reading-link cases](../tests/test_reading_links.py) independently alter sev
 In the [source-position fixture](../tests/test_source_destinations.py), moving a marker from a heading to a note preserved all 41 blocks and every link. Both altered files passed EPUBCheck without warnings. In MuPDF at 360 × 740 with 16-point text, the destination moved seven screens later in both formats. Iqra now rejects both changes. The fixture also checks missing lists, hidden markers, changed labels, redirected destinations and right-to-left spread halves.
 
 The [chapter navigation fixture](../tests/test_chapter_navigation.py) uses a right-to-left atlas with a split river map and a separate cover taken from the final chapter. The three chapters begin on sheets 2, 3 and 5. Redirecting the second chapter to sheet 4 opens the wrong half of the spread. Ten altered files, including both versions of that redirect and changes to chapter titles, passed EPUBCheck without warnings. Iqra now rejects them. The tests also cover a matching opening cover, a custom cover, duplicate chapter names, shared source labels and downloads that agree with each other after the saved chapter was renamed.
+
+The [package tests](../tests/test_package_details.py) change the Jawi title, replace an editor role with an author role and remove a manual page-turn override. All six changes across EPUB and KEPUB passed EPUBCheck without warnings. The comparison now rejects each one. The controls cover older books without a language or author field, edited names and overrides in both directions.

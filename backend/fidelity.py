@@ -32,14 +32,18 @@ def _saved(text):
     return _normalized(unescape(epub.xml_text(text)))
 
 
-def _documents(book, directory):
-    """Expected content in reading order. Account for the cover without discarding art."""
-    settings = book["settings"]
-    direction = settings.get("page_direction", "auto")
+def _page_direction(book):
+    direction = book["settings"].get("page_direction", "auto")
     if direction == "auto":
         rtl = epub.is_rtl_language(book["metadata"].get("language", "en"))
         direction = book.get("page_progression") or ("rtl" if rtl else "ltr")
-    chapters = spreads.ordered(book["chapters"], direction)
+    return direction
+
+
+def _documents(book, directory):
+    """Expected content in reading order. Account for the cover without discarding art."""
+    settings = book["settings"]
+    chapters = spreads.ordered(book["chapters"], _page_direction(book))
     fixed = epub.page_edition(chapters)
     cover_page = settings.get("cover_page")
     external = book.get("cover", {}).get("source") in ("upload", "google", "openlibrary")
@@ -128,6 +132,43 @@ def _text(element):
     return _normalized("".join(element.itertext())) if element is not None else ""
 
 
+def _check_metadata(package, book):
+    saved = book["metadata"]
+    language = saved.get("language", "en")
+    author = saved.get("author") or ""
+    base = "rtl" if epub.is_rtl_language(language) else "ltr"
+    if package.get("{http://www.w3.org/XML/1998/namespace}lang") != language or package.get("dir", "ltr") != base:
+        raise Mismatch("The package language or text direction changed.")
+    # The page-turn direction can override both the book language and the PDF.
+    # A left-to-right override in a right-to-left book must stay explicit.
+    spine = package.find("{*}spine")
+    if spine.get("page-progression-direction", "ltr" if base == "ltr" else None) != _page_direction(book):
+        raise Mismatch("The page-turn direction changed.")
+
+    metadata = package.find("{*}metadata")
+    dc = "{http://purl.org/dc/elements/1.1/}"
+    for field, value in (("title", saved["title"]), ("language", language), ("creator", author)):
+        nodes = metadata.findall(dc + field)
+        if [_text(n) for n in nodes] != ([_saved(value)] if value else []):
+            raise Mismatch(f"The package {field} changed.")
+        if nodes and field != "language" and nodes[0].get("dir", base) != epub.text_direction(value, base):
+            raise Mismatch(f"The package {field} direction changed.")
+
+    roles = metadata.findall('{*}meta[@property="role"]')
+    if not author:
+        if roles:
+            raise Mismatch("An uncredited book gained a creator role.")
+        return
+    # An old suggestion no longer owns the credit after a manual name change.
+    credit = book.get("metadata_detection", {}).get("author", {})
+    role = credit.get("role") if credit.get("value") == author else None
+    expected = {"editor": "edt", "compiler": "com"}.get(role, "aut")
+    owner = metadata.find(dc + "creator").get("id")
+    if (not owner or len(roles) != 1 or roles[0].get("refines") != f"#{owner}"
+            or roles[0].get("scheme") != "marc:relators" or _text(roles[0]) != expected):
+        raise Mismatch("The creator role changed.")
+
+
 def _check_navigation(archive, package, manifest, order, documents, title):
     # Repeated chapter titles and multiple chapters on one PDF page are both
     # valid. The ordered spine owns these destinations, never the page list.
@@ -214,6 +255,7 @@ def verify(book, directory, archive_path):
     try:
         with ZipFile(archive_path) as archive:
             package = ET.fromstring(archive.read("EPUB/package.opf"))
+            _check_metadata(package, book)
             manifest = {el.attrib["id"]: el.attrib["href"] for el in package.find("{*}manifest")}
             order = [manifest[ref.attrib["idref"]] for ref in package.find("{*}spine")]
             if order and order[0] == "kepubify-titlepage-dummy.xhtml":

@@ -258,3 +258,9 @@ A page with a thin vertical rule showed the first sentence of the second article
 Before the change 14 of 18 cases failed. All four asymmetric articles started the right column too soon. Ten uncertain pages lost their artwork. The [new rule checks](COLUMNS.md#thin-printing-rules) passed 20 cases with EPUBCheck enabled after adding two numbered captions. The broader structural run passed 200. The 235-word and 247-word articles and a protected diagram passed EPUBCheck in both formats without warnings. Both reader checks preserved 24 ordered paragraphs, italics and search destinations at desktop and phone widths.
 
 In a separate title-page test Iqra filled the author with a publisher on page 1. The full Malay title and author appeared on page 3. An independent check also showed that the book package could change a language or page direction without triggering an export warning.
+
+## Iteration 16
+
+### Match the publication details
+
+Six altered packages passed EPUBCheck without warnings even with the wrong title, language or page direction. The [metadata comparison](EXPORT_CHECKS.md) now rejects all 30 previously missed variants. The 32 focused cases and 106 related regressions passed. These include empty credits, retained editor and compiler roles, manual changes and independent page direction. The sample checkpoint after the newspaper fix matched all 640 screens and 320 source links.
