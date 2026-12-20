@@ -9,6 +9,8 @@ from typing import NamedTuple, Optional
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
+from PIL import Image
+
 from . import block_semantics, epub, inline_styles, reading_positions, spreads
 
 
@@ -238,6 +240,37 @@ def _actual(root):
             yield kind, (value, inline_styles.rendered(element))
 
 
+def _check_layout(package, fixed):
+    metadata = package.find("{*}metadata")
+    layout = "pre-paginated" if fixed else "reflowable"
+    for key, value in (("rendition:layout", layout), ("rendition:spread", "none" if fixed else "auto")):
+        declarations = metadata.findall(f'{{*}}meta[@property="{key}"]')
+        implicit = not fixed and key == "rendition:spread" and not declarations
+        if not implicit and (len(declarations) != 1 or _text(declarations[0]) != value
+                             or "refines" in declarations[0].attrib):
+            raise Mismatch("The book layout or spread setting changed.")
+        # A local override can silently change just one half of a split page.
+        for item in package.find("{*}spine"):
+            for prop in item.get("properties", "").split():
+                if prop.startswith(key + "-") and prop != f"{key}-{value}":
+                    raise Mismatch("A reading section overrides the saved layout.")
+
+
+def _image_size(archive, name):
+    # Image.open inspects the header without decoding the illustration.
+    with archive.open("EPUB/" + name) as member, Image.open(member) as image:
+        return image.size
+
+
+def _viewport_matches(root, size):
+    viewports = root.findall('{*}head/{*}meta[@name="viewport"]')
+    if len(viewports) != 1:
+        return False
+    fields = viewports[0].get("content", "").split(",")
+    dimensions = sorted(tuple(part.strip() for part in field.split("=")) for field in fields)
+    return dimensions == [("height", str(size[1])), ("width", str(size[0]))]
+
+
 def _same_image(archive, directory, name):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png)", name):
         return False
@@ -252,7 +285,7 @@ def _same_image(archive, directory, name):
 
 def verify(book, directory, archive_path):
     """Read one spine document at a time. Fail closed on lost, repeated or changed content."""
-    checked = set()
+    checked = {}
     try:
         with ZipFile(archive_path) as archive:
             package = ET.fromstring(archive.read("EPUB/package.opf"))
@@ -263,6 +296,7 @@ def verify(book, directory, archive_path):
                 order.pop(0)
             documents = list(_documents(book, directory))
             fixed = epub.page_edition(book["chapters"])
+            _check_layout(package, fixed)
             language = book["metadata"].get("language", "en")
             targets = _page_targets(order, documents, fixed)
             nav = _check_navigation(archive, package, manifest, order, documents, book["metadata"]["title"])
@@ -288,10 +322,14 @@ def verify(book, directory, archive_path):
                     if actual != wanted:
                         raise Mismatch(f"Content differs in section {pos} at item {index}.")
                     kind, value = actual
-                    if kind == "image" and value not in checked:
+                    if kind != "image":
+                        continue
+                    if value not in checked:
                         if not _same_image(archive, directory, value.removeprefix("images/")):
                             raise Mismatch(f"Illustration differs in section {pos} at item {index}.")
-                        checked.add(value)
+                        checked[value] = _image_size(archive, value) if fixed else None
+                    if fixed and not _viewport_matches(root, checked[value]):
+                        raise Mismatch(f"The viewport no longer fits the artwork in section {pos}.")
     except (BadZipFile, KeyError, OSError, ET.ParseError, AttributeError) as exc:
         raise Mismatch("Could not compare the saved book with the download.") from exc
     return {"blocks": sum(len(c["blocks"]) for c in book["chapters"]),

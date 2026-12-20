@@ -50,6 +50,12 @@ The [block comparison](../backend/block_semantics.py) checks the language and ba
 
 Full-page artwork and separate covers have no text blocks to inspect. The image, source position and document checks still apply. These checks cannot confirm a particular font, line break or indentation on the device.
 
+## Illustrated sheets and split pages
+
+For a book made entirely of full sheets or split halves, Iqra checks that the file requests a fixed layout with one sheet per screen. It also checks individual spine entries for conflicting layout or spread settings. Adding an editable caption or prose keeps the edition reflowable.
+
+Every fixed sheet, including a separate cover, needs a viewport that matches its image width and height. Two halves of a spread may have different widths. After comparing the saved image bytes, Iqra reads the archive image header once and reuses those dimensions wherever that image appears. The check does not decode the full image or predict a particular device's zoom.
+
 ## When a check fails
 
 The affected format stays unavailable. If KEPUB alone failed during a direct export, you can still download the checked EPUB. A failed staged replacement keeps the previous edition. Inspect the validation report. Section numbers count spine documents, including a separate cover. Item positions refer to the ordered text and image checks inside that section.
@@ -73,3 +79,5 @@ The [package tests](../tests/test_package_details.py) change the Jawi title, rep
 The [inline tests](../tests/test_inline_styles.py) start with a generated PDF containing two occurrences of “west”, three short italic sentences and a superscript. The saved italic passage becomes three KEPUB positions. Twelve altered files passed EPUBCheck without warnings, including a moved bold word and a full stop taken out of italics. Iqra now rejects all twelve. Fourteen more tests change saved formatting while leaving the files untouched.
 
 The [block tests](../tests/test_block_semantics.py) use a mixed-language PDF and an edited appendix in English and Jawi editions. All 56 changed files retained the words and passed structural checks. Twelve also underwent EPUBCheck and passed without warnings. These included a lost quotation, a changed heading level, a numbered list replacing bullets and wrong directions for a paragraph, a printed page number and an index entry. The comparison rejects all 56 changes.
+
+The [illustration layout tests](../tests/test_illustration_layout.py) split a landscape map at 44%, use a later sheet as the cover and repeat the square closing image. The seven fixed screens require six distinct image headers. All 24 altered files passed structural checks. Twelve also passed EPUBCheck without warnings, including the wrong width on one split half, a one-pixel error on the repeated image and a single sheet requesting a spread. Iqra now rejects all 24 changes.

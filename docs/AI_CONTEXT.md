@@ -368,3 +368,7 @@ Preserve [printed byline evidence](RTL_CREDITS.md), distinguish translator or ot
 ## Alternating print margins
 
 Keep the [numbered margin checks](MARGINS.md) gated by font, location and consistent folios. Retain linked labels, real years, uncertain positions and disabled cleanup. Protect the five joined sentences as well as the direct starts in test_numbered_margins.py and printed-lines.spec.cjs.
+
+## Fixed-layout guard
+
+Match viewport width and height to the actual image header on every page, even when the same image occurs twice. Cache dimensions per asset and respect cover offsets. Test package and spine overrides in test_illustration_layout.py alongside test_illustrated_editions.py and spreads.spec.cjs.

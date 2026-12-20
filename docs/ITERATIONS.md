@@ -29,6 +29,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `git log -1 -- docs/ROADMAP-23.md` |
 | 24 | [Read explicit Arabic and Jawi author labels](ROADMAP-24.md) | [Results](#iteration-24) | `git log -1 -- docs/ROADMAP-24.md` |
 | 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `git log -1 -- docs/ROADMAP-25.md` |
+| 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `git log -1 -- docs/ROADMAP-26.md` |
 
 ## Iteration 1
 
@@ -348,3 +349,11 @@ In a six-page story with alternating folios, every footer leaked into the saved 
 The [mirrored margins](MARGINS.md) fixture lost all six alternating footer intrusions. The resulting 13 paragraphs and 164 words include five complete cross-page sentences. The browser found them all and page 2 still had its own starting block. The 261 structural checks included 29 margin cases. Six mirrored header, footer and uncredited title downloads passed EPUBCheck with zero warnings. The rule leaves uncertain margins and four-digit years alone.
 
 A split atlas inspection then showed that a structurally valid file can change viewport dimensions or force an unintended spread while preserving all image bytes.
+
+## Iteration 26
+
+### Verify the size of every sheet
+
+A four-page atlas with a 44% split, mirrored turns, an interior cover and repeated artwork produced seven reading sheets. The [illustration comparison](EXPORT_CHECKS.md) rejected all 24 deliberate changes to otherwise valid files, including a one-pixel mismatch on a repeated sheet. Twelve altered files independently passed EPUBCheck without warnings. All 28 focused checks passed. The seven sheets required six distinct image headers and no full image decode. The writer and page order remain unchanged.
+
+While reviewing saved projects, finding the one changed paragraph among many identical passages still required manually comparing two whole pages.

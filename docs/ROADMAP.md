@@ -1,10 +1,10 @@
-# Iqra roadmap · Iteration 26
+# Iqra roadmap · Iteration 27
 
-[Previous plan](ROADMAP-25.md) · [Results](ITERATIONS.md#iteration-25)
+[Previous plan](ROADMAP-26.md) · [Results](ITERATIONS.md#iteration-26)
 
-## Protect illustrated pages from layout changes
+## Point to changed passages in a proposed conversion
 
-1. Check the fixed-layout package, spread setting and every sheet viewport against the corresponding artwork. Include an uneven split, RTL page order, a selected interior cover, rotated or landscape sheets and repeated artwork.
-2. Verify unchanged EPUB and KEPUB, reject altered layout instructions, retain ordinary prose and keep image inspection bounded. Recheck split navigation and both reading directions.
+1. Report which saved and proposed blocks need review without changing the group selection or single-use apply operation. Distinguish an inserted or missing passage from a modified one and keep image-byte, styling, note and link comparisons.
+2. Highlight those passages on each side. Let readers hide unchanged context while the PDF stays visible. Exercise wide and narrow layouts, stale drafts, chosen pages and Undo.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
