@@ -1093,6 +1093,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             else:
                 ordered_lines = (scan_text.prose_rows(lines, body_size) if info["renewed"] and not columns
                                  else _ordered_lines(lines, columns))
+                if info["renewed"] and scan_text.suspicious_prose(ordered_lines):
+                    warn("scan_text_review", "A few recognized words still contain unusual letters or symbols. Compare them with the PDF.", page_no)
                 if info["renewed"] and not columns:
                     ordered_lines, notes = scan_text.split_star_note(ordered_lines, info["height"])
                 if not columns and not notes:

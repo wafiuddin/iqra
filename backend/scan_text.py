@@ -9,6 +9,7 @@ import pymupdf as fitz
 from PIL import Image
 
 from .metadata import _page_lines
+from .scan_review import review_rows, suspicious_prose
 
 # Distinguish corruption inside words from ordinary punctuation, proper names,
 # contractions, decimal numbers, apostrophes and accented letters.
@@ -102,8 +103,11 @@ def replacement(page, original, language, flags, tessdata):
     overlap = sum((new & old).values())
     if overlap < sum(old.values()) * (.32 if damaged(original) else .68):
         return []
+    rows = corroborate(rows, original)
+    if page is not None and language == "eng":
+        rows = review_rows(page, rows, original, tessdata)
     return [dict(row, _ocr=True, block=100000 + i, line=0, runs=[{"text": row["text"]}])
-            for i, row in enumerate(corroborate(rows, original))]
+            for i, row in enumerate(rows)]
 
 
 _WORD = re.compile(r"[^\W_]+[\]}|]*|\|")
