@@ -84,7 +84,7 @@ def _continued_runs(left, right, settings, previous):
 def _upright_rotation(page: Any, data: dict) -> Optional[fitz.Matrix]:
     """Return a display transform only for uniformly upright, text-only pages."""
     if (not page.rotation or page.get_drawings() or page.get_links()
-            or page.first_annot or page.first_widget):
+            or page.first_annot or page.first_widget or page.get_image_info()):
         return None
     matrix = page.rotation_matrix
     origin = fitz.Point(0, 0) * matrix
@@ -144,10 +144,10 @@ def _lines(data: dict, rotation: Optional[fitz.Matrix] = None) -> list[dict]:
     return result
 
 
-def _native_lines(page: Any, flags: int, *, text_only: bool = False) -> list[dict]:
+def _native_lines(page: Any, flags: int) -> list[dict]:
     """Recover real spaces in tracked display lettering without changing prose."""
     data = native_text_dict(page, flags)
-    rotation = _upright_rotation(page, data) if text_only else None
+    rotation = _upright_rotation(page, data)
     lines = _lines(data, rotation)
     tracked = [l for l in lines if l["text"].isupper()
                and re.search(r"(?:\b[A-Z]\s+){3}[A-Z]\b", l["text"])]
@@ -836,11 +836,10 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             page_no = page_index + 1
             _progress(progress_path, 5 + int(index / len(selected) * 42), f"Reading page {index + 1} of {len(selected)}")
             _render(page, assets / f"source-{page_no}.jpg", 1000)
-            image_infos = page.get_image_info()
-            text_only = not image_infos and mode != "facsimile" and settings.get("ocr") != "always"
-            lines = _native_lines(page, text_flags, text_only=text_only)
+            lines = _native_lines(page, text_flags)
             native_text = " ".join(l["text"] for l in lines)
             core_native = " ".join(l["text"] for l in lines if _core_text(l, page))
+            image_infos = page.get_image_info()
             image_area = sum(_area(fitz.Rect(i["bbox"]) & page.rect) for i in image_infos)
             has_page_image = any(_area(fitz.Rect(i["bbox"])) > _area(page.rect) * .5 for i in image_infos) or image_area > _area(page.rect) * .7
             body_drawings = _content_drawings(page)

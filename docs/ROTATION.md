@@ -20,3 +20,5 @@ The initial 21 cases exposed 11 failures. Three more linked pages with marginal 
 - Clean pages retained all six paragraphs and the emphasis in display order, with and without an offset crop box.
 - Artwork, links, mixed directions, annotations and form controls exercised the whole-page fallback. The tests compare twelve image regions with a fresh rendering of the PDF and check that the source bytes stay identical.
 - A cropped half-turn book retained the exact paragraph order and italic line in both EPUB and KEPUB. Both passed structural checks. Physical device rendering remains unverified.
+
+Keep the existing two-argument native line reader. Detect images inside the rotation check after the fast exit for unrotated pages. This preserves the source coverage tests that simulate missing lines. The combined rotation and coverage run passed 38 cases.
