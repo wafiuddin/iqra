@@ -230,22 +230,20 @@ def build_epub(book, directory: Path, output: Path):
     if online_cover and not cover.is_file():
         raise ValueError("Your selected cover image is missing. Choose it again or restore the PDF cover before exporting.")
     has_cover = (online_cover or book["settings"].get("cover_page") is not None) and cover.is_file()
-    # A preserved source cover already has its own document. Remove only the exact
-    # full-page image, never edited text or other illustrations from that page.
-    first_block = next(b for chapter in chapters for b in chapter["blocks"])
-    if (has_cover and not online_cover
-            and (not fixed or first_block["source_page"] == book["settings"]["cover_page"])):
-        cover_source = f"page-{book['settings']['cover_page']}.jpg"
-        remaining = []
-        for chapter in chapters:
-            blocks = [block for block in chapter["blocks"] if not (
-                block["type"] == "image" and not block.get("text") and block.get("src") == cover_source)]
-            if blocks:
-                remaining.append({**chapter, "blocks": blocks})
-        if remaining:
-            chapters = remaining
+    # Use the cover document for exactly one opening PDF sheet. An interior
+    # illustration used as a cover must still appear at its reading position.
+    cover_page = book["settings"].get("cover_page")
+    opening = next(i for i, c in enumerate(chapters) if c["blocks"])
+    first = chapters[opening]["blocks"][0]
+    if (has_cover and not online_cover and first["type"] == "image" and not first.get("text")
+            and first["source_page"] == cover_page and first.get("src") == f"page-{cover_page}.jpg"):
+        rest = chapters[opening]["blocks"][1:]
+        if rest:
+            chapters[opening] = dict(chapters[opening], blocks=rest)
+        elif any(c["blocks"] for c in chapters[opening + 1:]):
+            chapters.pop(opening)
         else:
-            # A one-page book can use its ordinary chapter as its visible cover.
+            # A single sheet is its own cover and reading page.
             has_cover = False
 
     def add_image(name, is_cover=False):

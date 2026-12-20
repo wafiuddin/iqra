@@ -71,3 +71,7 @@ A second failure fixture showed that the index had its own join rule. A hanging 
 The 22 scan checks passed, including both five-language matrices. Across eight stories, 304 rendered screen pairs matched and the paragraph break differences remained zero. The additional linked note passed. The next cycle addresses a map missing from both otherwise valid downloads.
 
 ## Iteration 4
+
+### Cover selection keeps the original sheet
+
+The [four-page map](COVER_CONTENT.md) had four saved chapters. In both outputs the map disappeared when chosen as the cover. The fix deduplicates exactly one matching opening sheet. The map now appears at its original reading position and all three printed links reach their own chapters. The 29 targeted tests covered the live API, grayscale image, exact packaged assets, separate covers, repeated sheets, captions, a single page, spreads and text exports.

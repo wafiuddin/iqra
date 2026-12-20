@@ -248,3 +248,7 @@ Keep visible-layout, empty page markers as the first child of the target text bl
 ## Printed words at a wrap
 
 Keep [word joins](WORD_WRAPS.md) separate from layout detection. Only consume a discretionary mark at a confirmed wrap. Do not remove repeated words’ hyphens, hard hyphens, URL punctuation or range punctuation. Require unambiguous native evidence for an ordinary printed compound. Do not learn spellings from OCR. Keep note IDs, inline style boundaries and source spans. Never serialize temporary spelling evidence. Test literal punctuation and spaces in both formats with `test_word_wraps.py` and `test_wrap_boundaries.py`.
+
+## Interior art used as a cover
+
+Deduplicate a PDF cover only when the first reading block matches its page and full-sheet image and has no caption. Remove that occurrence alone. Preserve interior copies, alternate covers and single-page books. See [the map regression](COVER_CONTENT.md). Test the actual source destination and image in both downloads. An EPUBCheck pass alone missed this failure.

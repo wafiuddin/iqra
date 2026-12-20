@@ -155,3 +155,28 @@ def test_full_page_art_does_not_force_the_following_prose_into_fixed_layout(tmp_
         assert package.find('.//{*}meta[@property="rendition:layout"]').text == 'reflowable'
         assert 'shared a pot of tea' in ' '.join(sheets[-1].itertext())
         assert len([img for sheet in sheets for img in sheet.findall('.//{*}img')]) == 4
+
+
+@pytest.mark.parametrize("variant", ["repeated", "only", "independent", "later"])
+def test_only_one_opening_pdf_sheet_may_be_replaced_by_the_cover(tmp_path, variant):
+    from copy import deepcopy
+
+    create_demo_pdf(tmp_path / "source.pdf", "comic")
+    book = extract(tmp_path, cover_page=2 if variant == "later" else 1)
+    blocks = [b for chapter in book["chapters"] for b in chapter["blocks"]]
+    expected = ["cover.jpg"] + [b["src"] for b in blocks]
+    if variant == "only":
+        blocks = blocks[:1]
+        expected = ["page-1.jpg"]
+    elif variant == "repeated":
+        blocks.append(dict(blocks[0], id="repeated"))
+        expected = ["cover.jpg", "page-2.jpg", "page-3.jpg", "page-4.jpg", "page-1.jpg"]
+    elif variant == "independent":
+        book["cover"] = {"source": "upload"}
+    book["chapters"] = [dict(book["chapters"][0], blocks=blocks)]
+    before = deepcopy(book)
+    path = build_epub(book, tmp_path, tmp_path / "choice.epub")
+    assert book == before
+    with ZipFile(path) as archive:
+        _, sheets = spine(archive)
+        assert [s.find(".//{*}img").get("src") for s in sheets] == ["images/" + name for name in expected]
