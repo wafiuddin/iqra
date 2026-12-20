@@ -130,3 +130,9 @@ The [rotation fixtures](ROTATION.md) exposed 11 failures in 21 original cases pl
 The [Chrome comparison](../tests/browser/rotated-prose.spec.cjs) confirmed the six paragraphs in the source image and reading pane, italic emphasis, a searchable passage, both content reports and the unchanged PDF. Another probe preserved every word but read the left and right columns alternately. Cycle 9 targets this failure.
 
 ## Iteration 9
+
+### Read down each column
+
+Five of seven [newspaper fixtures](COLUMNS.md) initially failed even though the words were present. The measured gutter restored both asymmetric layouts and the left-column subheading. The centered control kept its order. All three sheets with a second full-width heading were preserved as images. Both files matched the saved order, emphasis or preserved artwork as appropriate.
+
+The focused run passed 91 tests, including ten checks on when to apply the new rule. The paginated comparison showed the title followed by the left article. Chrome confirmed the order of all 24 paragraphs, the right-column search destination and the unchanged input at desktop and phone widths.

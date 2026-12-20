@@ -25,6 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
+from .columns import uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
@@ -1089,6 +1090,12 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 original = info["keep_scan"] = True
                 lines = []
             columns = _column_layout(lines, info["width"])
+            # Try the printed gutter only on otherwise unclassified native prose.
+            # Structured pages have their own geometry and independent safeguards.
+            if not (columns or original or info["ocr"] or info["scan"] or info["renewed"]
+                    or info["images"] or drawings or info["contents_heading"] or previous_contents
+                    or in_index or branding or unresolved_rotation):
+                columns = uneven_columns(lines, info["width"], body_size)
             if not (columns or original or info["ocr"] or info["page_image"] or info["contents_heading"] or in_index):
                 lines = repair_opening(lines, info["width"], body_size, outline.get(page_no))
             semantic_contents = (scan_contents.get(page_no) or extract_contents(

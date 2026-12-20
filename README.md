@@ -194,6 +194,8 @@ When a superscript number uniquely matches a small-print footnote on the page, I
 
 Iqra turns clearly labelled sideways photo plates upright and pairs them with editable captions. It can also recover dated entries, chronology labels and hanging bibliography entries. Image descriptions start with a generic page label that you can edit.
 
+For [rotated text](docs/ROTATION.md), Iqra uses the order you see in the PDF when it can verify the direction of every line. For [unequal newspaper columns](docs/COLUMNS.md), it looks for the space between the articles and reads down each side. Automatic mode keeps the whole sheet when a heading breaks across both columns and the order is unclear.
+
 PDFs describe where marks appear on a page. Iqra infers headers, paragraph boundaries, columns, line-end hyphens and chapter headings from that layout. Tables, equations, unpaired footnotes, web links, complex illustrations and scans may need manual review or layout preservation.
 
 No converter can promise a publisher-quality, fully reflowable result for every PDF without editorial review. EPUBCheck verifies format conformance; it does not verify reading order, OCR accuracy, visual quality, or fidelity to the source.
@@ -212,7 +214,7 @@ Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and
 
 ## Development and verification
 
-The [roadmap](docs/ROADMAP.md) records completed improvements, the physical e-reader checks still to do and the next milestones.
+See the [roadmap](docs/ROADMAP.md) for the next milestones and the [device checklist](docs/DEVICE_CHECKS.md) for tests that still need a physical e-reader.
 
 **Working on Iqra with an AI assistant?** Start with the [AI project guide](docs/AI_CONTEXT.md). It covers the conversion pipeline, decisions to preserve, common failure cases and how to test in a separate library. The [roadmap history](docs/ITERATIONS.md) links each plan to changes and test results. The [API and document contract](CONTRACT.md) defines the data shared by the backend and reader.
 
