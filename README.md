@@ -92,7 +92,7 @@ Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you o
 
 The default **Intelligent balance** setting checks every new import. Iqra compares paragraphs with the lines it extracted. If formatting drops or repeats text, it tries simpler paragraphs and then individual lines. If a page is still missing, Iqra restores its image. Blank pages and removed print marks are listed in **Conversion notes**.
 
-On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Choose only the groups you want to replace. Each selected group replaces all edits on those pages.
+On a saved text or mixed-layout book, try [**Conversion → Preview changes**](docs/PREVIEW_CHANGES.md) first. Compare one to eight pages using your saved settings. Use **Show only passages to review** to focus on differences. Select a group to replace its saved edits. On eligible pages, [**Keep saved paragraph**](docs/KEEP_PARAGRAPHS.md) lets you protect a correction before applying the rest. Leave other groups unchecked. **Undo rebuild** restores the previous edition once.
 
 For an older book, choose **Conversion → Rebuild book** to run the latest checks. Rebuilding replaces chapter and text edits and keeps one undo. Your PDF, saved book details and custom cover stay intact.
 

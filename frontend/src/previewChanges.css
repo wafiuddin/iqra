@@ -19,3 +19,5 @@
   background: var(--accent-tint);
 }
 .change-panel .change-mark > small { display: block; color: var(--accent); margin-bottom: 4px; }
+
+.change-panel .change-mark label { margin-top: 8px; font: 600 12px/1.5 system-ui, sans-serif; }

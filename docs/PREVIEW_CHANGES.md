@@ -7,7 +7,7 @@ For an existing text or mixed-layout book, open **Conversion → Preview changes
 3. Select only the groups you want to replace. A group can include several pages when text continues across a page turn or a reference points to a note on another page. On an older book, check the adjacent text before confirming uncertain boundaries.
 4. Choose **Apply selected changes**. Iqra checks the new downloads before publishing them. **Undo rebuild** restores the previous edition and consumes the undo point.
 
-A difference can be a deliberate correction you made. Nothing starts selected. A replacement includes every passage on the pages listed for that group, including manual corrections. If you want only part of a group, keep it unchecked and use **Edit chapters**. Back up the book before applying changes if you also want to keep an older undo point.
+A difference can be a deliberate correction you made. Nothing starts selected. Each selected group replaces all saved edits on its pages by default. For a single page with small changes in distinct paragraphs, select it and choose [**Keep saved paragraph**](KEEP_PARAGRAPHS.md) beside each correction to protect. If the option is unavailable and you need to keep an edit, leave that group unchecked and use **Edit chapters**. Back up the book before applying changes if you also want to keep an older undo point.
 
 **Cancel** leaves the edition, previous undo point and downloads intact. Comparisons expire after 15 minutes. Reopen the book and compare again if the saved edition changed in another tab.
 
@@ -26,10 +26,10 @@ All routes below start with `/api/books/{id}/preview-changes`.
 | Method | Request | Result |
 | --- | --- | --- |
 | POST | `updated_at`, `start_page`, `end_page` | A single-use token, saved timestamp, changed groups, unchanged pages and skipped groups with reasons. A response with no changes has an empty token. |
-| POST `/{token}` | `selected` with the first page of each accepted group, plus `confirm_boundaries` when needed | The newly published book with one undo point. |
+| POST `/{token}` | `selected` with the first page of each accepted group, optional `keep` choices and `confirm_boundaries` when needed | The newly published book with one undo point. |
 | DELETE `/{token}` | No body | Discards the proposal and returns 204. |
 
-Each changed group has page numbers, a zero-based chapter index, saved blocks, proposed blocks, image thumbnails, conversion notes and any uncertain boundary pages. The server accepts page choices only. A new comparison supersedes the previous range comparison. A single-page retry token and a range comparison token are not interchangeable. Stale or expired choices return 409.
+Each changed group has page numbers, a zero-based chapter index, saved blocks, proposed blocks, image thumbnails, conversion notes and any uncertain boundary pages. The response includes review positions and eligible saved indices in `keepable`. Only [verified page and paragraph choices](KEEP_PARAGRAPHS.md) are accepted. A new comparison supersedes the previous range comparison. A single-page retry token and a range comparison token are not interchangeable. Stale or expired choices return 409.
 
 ## Regression checks
 

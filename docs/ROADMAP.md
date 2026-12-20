@@ -1,10 +1,10 @@
-# Iqra roadmap · Iteration 28
+# Iqra roadmap · Iteration 29
 
-[Previous plan](ROADMAP-27.md) · [Results](ITERATIONS.md#iteration-27)
+[Previous plan](ROADMAP-28.md) · [Results](ITERATIONS.md#iteration-28)
 
-## Keep selected saved paragraphs during a page replacement
+## Retain the full name and the route back to contents
 
-1. Offer this only for a certain single page with aligned, distinct independent prose, two or more changes and small differences. Avoid ambiguous mapping, reordered text, OCR warnings, links, images, notes and cross-page text. Preserve saved runs and IDs for retained paragraphs.
-2. Require server-verified choices and the same single-use token. Reject stale, duplicate, unselected or all-kept requests. Check both refreshed exports and exact undo in the browser. Keep ordinary page group review available.
+1. Fix explicit author, editor and compiler names beginning with Oleh. Check a plausible bare name where the language supplies evidence and keep untagged, Malay and Indonesian one-name bylines. Document the unavoidable untagged ambiguity.
+2. Follow Contents → Chapter → Note in both downloads. Allow returning twice, using either the note’s own link or Return. Keep history bounded and local. Clear stale screens after a layout change.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.

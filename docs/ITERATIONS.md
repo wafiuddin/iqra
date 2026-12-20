@@ -31,6 +31,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 25 | [Remove mirrored running titles without losing prose](ROADMAP-25.md) | [Results](#iteration-25) | `git log -1 -- docs/ROADMAP-25.md` |
 | 26 | [Protect illustrated pages from layout changes](ROADMAP-26.md) | [Results](#iteration-26) | `git log -1 -- docs/ROADMAP-26.md` |
 | 27 | [Point to changed passages in a proposed conversion](ROADMAP-27.md) | [Results](#iteration-27) | `git log -1 -- docs/ROADMAP-27.md` |
+| 28 | [Keep selected saved paragraphs during a page replacement](ROADMAP-28.md) | [Results](#iteration-28) | `git log -1 -- docs/ROADMAP-28.md` |
 
 ## Iteration 1
 
@@ -366,3 +367,11 @@ While reviewing saved projects, finding the one changed paragraph among many ide
 [Review positions](CHANGED_BLOCKS.md) now identify the affected range. Selecting **Show only passages to review** removes matching context from the two text columns and leaves the PDF visible. This comparison retained the original changed or unchanged decision across 5,000 seeded cases, including 1,449 unchanged. All 39 comparison, retry and edition checks passed. Both browser scenarios passed, including a stale request, selective apply, undo, phone layout and an unsaved draft.
 
 On a page with two small corrections, whole-page replacement still overwrites the first correction when the reader only wants to fix the second.
+
+## Iteration 28
+
+### Preserve an individual correction
+
+[Keep saved paragraph](KEEP_PARAGRAPHS.md) is available for small, unambiguous changes in distinct single-page prose. The 46 targeted API and eligibility tests include competing 20-character matches, the work limit, stale choices and matching styles. In the browser, one saved bold correction retained its exact ID and runs while another changed back from *lump* to *lamp*. The app blocked keeping every change and reset the choices on deselection. Both refreshed downloads were validated. Undo restored the previous chapter data, original EPUB and KEPUB byte for byte. The PDF stayed unchanged.
+
+The release review found two remaining losses of context. A name such as *By Oleh Koval* could be misread after adding Malay labels. Returning from a note reached via printed contents also lost the earlier return to the contents page.

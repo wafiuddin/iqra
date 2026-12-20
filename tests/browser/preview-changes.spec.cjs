@@ -154,3 +154,76 @@ with pymupdf.open() as pdf:
     expect(await (await request.get(endpoint+'/source')).body()).toEqual(buffer);
   }finally{ await request.delete(endpoint); }
 });
+
+test('keep one deliberate edit and refresh the other paragraph on the same page',async({page,request},info)=>{
+  const buffer=execFileSync(root+'/.venv/bin/python',['-c',`
+import pymupdf,sys
+with pymupdf.open() as pdf:
+    for n in range(1,5):
+        p=pdf.new_page()
+        p.insert_text((50,170),f"Entry {n} describes the boats anchored along the shore.")
+        p.insert_text((50,280),f"A small lamp marked the jetty on day {n}.")
+    sys.stdout.buffer.write(pdf.tobytes())
+`],{cwd:root});
+  const upload=await request.post('/api/books',{multipart:{file:{name:'corrections.pdf',mimeType:'application/pdf',buffer},
+    settings:JSON.stringify({cover_page:null})}});
+  expect(upload.status()).toBe(202);
+  const endpoint='/api/books/'+(await upload.json()).id;
+  const read=async()=>(await request.get(endpoint)).json();
+  const ready=()=>expect.poll(async()=>(await read()).status,{timeout:60000}).toBe('ready');
+  const rows=book=>book.chapters.flatMap(c=>c.blocks).filter(b=>b.source_page===2);
+  const downloads=async book=>Promise.all(['epub','kepub'].map(async fmt=>(await request.get(book.exports[fmt])).body()));
+  try {
+    await ready();
+    const draft=await read();
+    const [first,second]=rows(draft);
+    first.text=first.text.replace('boats','boat');
+    first.runs=[{text:first.text,bold:true}];
+    const printed=second.text;
+    second.text=printed.replace('lamp','lump');
+    expect((await request.put(endpoint,{data:{chapters:draft.chapters}})).ok()).toBe(true);
+    expect((await request.post(endpoint+'/export',{data:{format:'both'}})).ok()).toBe(true);
+    await ready();
+    const saved=await read(), previous=await downloads(saved);
+    await page.goto('/#'+saved.id);
+    await settings(page);
+    await open(page);
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('From page').fill('2');
+    await dialog.getByLabel('Through page').fill('2');
+    await button(page,'Compare pages').click();
+    const choose=dialog.getByLabel('Replace saved content on page 2');
+    await choose.check({timeout:30000});
+    const retain=dialog.getByLabel('Keep saved paragraph 1');
+    const other=dialog.getByLabel('Keep saved paragraph 2');
+    await retain.check();
+    await other.check();
+    await expect(button(page,'Apply selected changes')).toBeDisabled();
+    await expect(dialog.getByRole('alert')).toContainText('keep all');
+    await choose.uncheck();
+    await choose.check();
+    await expect(retain).not.toBeChecked();
+    await retain.check();
+    await expect(dialog.getByText('Skipping · paragraph 1')).toBeVisible();
+    await dialog.screenshot({path:info.outputPath('retain.png')});
+    await page.setViewportSize({width:360,height:780});
+    expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+    await button(page,'Apply selected changes').click();
+    await expect(button(page,'Undo rebuild')).toBeVisible({timeout:60000});
+    const updated=await read();
+    expect(rows(updated)[0]).toEqual(rows(saved)[0]);
+    expect(rows(updated)[1].text).toBe(printed);
+    expect(updated.validation.status).toBe('passed');
+    expect(updated.validation.content.epub).toEqual(updated.validation.content.kepub);
+    const current=await downloads(updated);
+    for(let i=0;i<2;i++) expect(current[i].equals(previous[i])).toBe(false);
+    page.once('dialog',d=>d.accept());
+    await button(page,'Undo rebuild').click();
+    await expect(button(page,'Undo rebuild')).toHaveCount(0,{timeout:30000});
+    const restored=await read();
+    expect(restored.chapters).toEqual(saved.chapters);
+    const files=await downloads(restored);
+    for(let i=0;i<2;i++) expect(files[i].equals(previous[i])).toBe(true);
+    expect(await (await request.get(endpoint+'/source')).body()).toEqual(buffer);
+  } finally { await request.delete(endpoint); }
+});

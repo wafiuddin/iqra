@@ -376,3 +376,7 @@ Match viewport width and height to the actual image header on every page, even w
 ## Focused comparison
 
 Use [review positions](CHANGED_BLOCKS.md) only to show the parts worth checking. Never post those hints as instructions. Retain strict equal-length comparisons and trim matching ends only when lengths differ. Include byte changes, generated IDs and large repeated inputs in test_change_ranges.py. Keep selection off when changing the display filter.
+
+## Partial page replacements
+
+Use the [paragraph eligibility rules](KEEP_PARAGRAPHS.md) on both proposal and apply. Never infer consent from the focus filter or submit edited text from the comparison dialog. Recompute eligibility from the staged file, saved book and warnings. Preserve IDs and verified styles on kept rows, fail closed on uncertain or repeated rows, and verify both new downloads and exact undo. Run test_keep_paragraphs.py and preview-changes.spec.cjs.

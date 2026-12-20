@@ -10,6 +10,7 @@ type Group = {
   pages: number[]; chapter: number; saved: Block[]; replacement: Block[];
   images: Record<string, string>; warnings: Book['warnings']; uncertain_pages: number[];
   changes?: { saved: number[]; replacement: number[] };
+  keepable?: number[];
 };
 type Proposal = {
   token: string; updated_at: string; groups: Group[]; unchanged: number[];
@@ -20,15 +21,18 @@ type Props = {
   onApplied: (book: Book, pages: number[]) => void;
 };
 
-function Side({ rows, url, changes, focus }: {
+function Side({ rows, url, changes, focus, retained = [], keepable, onKeep }: {
   rows: Block[]; url: (name: string) => string; changes?: number[]; focus?: boolean;
+  retained?: number[]; keepable?: number[]; onKeep?: (index: number, keep: boolean) => void;
 }) {
   const review = changes && new Set(changes);
   return <div className="retry-excerpt" tabIndex={0}>
     {focus && review?.size === 0 && <p>No passages on this side.</p>}
     {rows.map((row, index) => focus && review && !review.has(index) ? null :
       <div key={index} className={review?.has(index) ? 'change-mark' : undefined}>
-      {review?.has(index) && <small>Review · {row.type.replace('-', ' ')} {index + 1}</small>}
+      {review?.has(index) && <small>
+        {retained.includes(index) ? (onKeep ? 'Keeping' : 'Skipping') : 'Review'} · {row.type.replace('-', ' ')} {index + 1}
+      </small>}
       {row.src && <img src={url(row.src)} alt={row.alt || 'Page ' + row.source_page}/>}
       <p dir="auto">
         {row.runs?.length ? row.runs.map((r, i) => <span key={i}
@@ -39,6 +43,10 @@ function Side({ rows, url, changes, focus }: {
         {row.page_label && ' ' + row.page_label}
         {row.target_page && <small> → PDF p. {row.target_page}</small>}
       </p>
+      {onKeep && keepable?.includes(index) && <label>
+        <input type="checkbox" checked={retained.includes(index)}
+          onChange={e => onKeep(index, e.target.checked)}/>Keep saved paragraph {index + 1}
+      </label>}
     </div>)}
   </div>;
 }
@@ -50,6 +58,7 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
   const [result, setResult] = useState<Proposal>();
   const [chosen, setChosen] = useState<number[]>([]);
   const [focus, setFocus] = useState(false);
+  const [kept, setKept] = useState<Record<number, number[]>>({});
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState<'reading' | 'saving'>();
   const [error, setError] = useState('');
@@ -63,8 +72,11 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
   const asset = (name: string) => '/api/books/' + book.id + '/assets/' + encodeURIComponent(name);
   const selected = result?.groups.filter(group => chosen.includes(group.pages[0])) || [];
   const uncertain = selected.some(group => group.uncertain_pages.length);
+  const keep = selected.flatMap(({pages:[page]}) => kept[page]?.length ? [{page,indices:kept[page]}] : []);
+  const redundant = selected.some(group => group.keepable?.length &&
+    kept[group.pages[0]]?.length === group.keepable.length);
   const canApply = result?.token && result.updated_at === book.updated_at && !busy
-    && !disabled && !hint && selected.length && (!uncertain || confirmed);
+    && !disabled && !hint && selected.length && !redundant && (!uncertain || confirmed);
 
   useEffect(() => {
     const discard = () => {
@@ -90,7 +102,7 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
   async function preview() {
     if (!valid || busy || disabled || hint) return;
     const request = ++ticket.current;
-    setBusy('reading'); setError(''); setChosen([]); setConfirmed(false); setFocus(false);
+    setBusy('reading'); setError(''); setChosen([]); setKept({}); setConfirmed(false); setFocus(false);
     try {
       const response = await api<Proposal>(path, { method:'POST', body:JSON.stringify({
         updated_at:book.updated_at, start_page:+first, end_page:+last,
@@ -117,7 +129,8 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
     current.current = '';
     try {
       const next = await api<Book>(path + '/' + result.token, { method:'POST',
-        body:JSON.stringify({ selected:chosen, confirm_boundaries:uncertain && confirmed }) });
+        body:JSON.stringify({ selected:chosen, confirm_boundaries:uncertain && confirmed,
+          ...(keep.length ? {keep} : {}) }) });
       carryReviews(book, next, pages);
       setOpen(false); onApplied(next, pages);
     } catch (err) {
@@ -160,18 +173,28 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
           {result.skipped.map((item,i) => <p key={i}>Skipped · {item.pages.join(', ')} — {item.reason}</p>)}
           {result.groups.map(group => {
             const key = group.pages[0];
+            const retaining = chosen.includes(key) && !!group.keepable?.length;
+            const retained = kept[key] || [];
             const outside = group.uncertain_pages.filter(p => !group.pages.includes(p));
             return <section key={key} className="change-group">
               <h3>PDF {group.pages.length > 1 ? 'pages' : 'page'} {group.pages.join(', ')} · <bdi>{book.chapters?.[group.chapter]?.title}</bdi></h3>
+              {!!group.keepable?.length && <p>{retaining
+                ? 'Tick a saved paragraph to keep it. The other changes will apply.'
+                : 'Select this page below to keep individual paragraphs.'}</p>}
               <div className="retry-panes">
                 <section><h3>Original PDF</h3><div className="retry-excerpt" tabIndex={0}>
                   {group.pages.map(p => <a key={p} href={'/api/books/' + book.id + '/source#page=' + p} target="_blank" rel="noreferrer">
                     <img src={asset('source-' + p + '.jpg')} alt={'Original page ' + p}/></a>)}
                 </div></section>
                 <section><h3>Saved edition</h3><Side key={String(focus)} rows={group.saved}
-                  changes={group.changes?.saved} focus={focus} url={asset}/></section>
+                  changes={group.changes?.saved} focus={focus} url={asset}
+                  keepable={busy ? undefined : group.keepable} retained={retained}
+                  onKeep={retaining ? (i, checked) => {
+                    setKept({...kept,[key]:checked ? [...retained,i] : retained.filter(n=>n!==i)});
+                    setConfirmed(false);
+                  } : undefined}/></section>
                 <section><h3>New version</h3><Side key={String(focus)} rows={group.replacement}
-                  changes={group.changes?.replacement} focus={focus} url={name => group.images[name]}/></section>
+                  changes={group.changes?.replacement} focus={focus} retained={retained} url={name => group.images[name]}/></section>
               </div>
               {group.warnings.filter(w=>w.severity === 'warning').map((w,i)=><p key={i}>{w.message}</p>)}
               {!!group.uncertain_pages.length && <p className="retry-warning">
@@ -182,10 +205,12 @@ export default function PreviewChanges({book, page, disabled, hint, onApplied}: 
               <label><input type="checkbox" disabled={!!busy} checked={chosen.includes(key)}
                 onChange={event => {
                   setChosen(event.target.checked ? [...chosen,key] : chosen.filter(n => n !== key));
+                  setKept({...kept,[key]:[]});
                   setConfirmed(false);
                 }}/> Replace saved content on {group.pages.length > 1 ? 'pages' : 'page'} {group.pages.join(', ')}</label>
             </section>;
           })}
+          {redundant && <p role="alert">Uncheck a page if you want to keep all of its paragraphs.</p>}
           {uncertain && <label><input type="checkbox" checked={confirmed} disabled={!!busy}
             onChange={event=>setConfirmed(event.target.checked)}/> I checked the paragraph and note boundaries.</label>}
           {!!chosen.length && <p>{book.previous_edition ? 'This replaces the older undo point.' : 'You can undo this update once.'}</p>}

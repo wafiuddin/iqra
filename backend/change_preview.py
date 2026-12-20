@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
-from backend import editions, page_retry
+from backend import editions, page_retry, paragraph_keep
 from backend.models import Block, StrictModel
 from backend.retry_boundaries import PROBE_RADIUS, compare_boundaries
 from backend.storage import atomic_json, book_dir
@@ -39,6 +39,7 @@ class Preview(StrictModel):
 class Choices(StrictModel):
     selected: list[StrictInt] = Field(min_length=1, max_length=8)
     confirm_boundaries: StrictBool = False
+    keep: list[paragraph_keep.Keep] = Field(default_factory=list, max_length=8)
 
 
 def _same(before, after, original, proposed):
@@ -154,6 +155,7 @@ def preview(book, request):
             proposals = []
             for group in groups:
                 proposals.append({key: value for key, value in group.items() if key not in {"saved", "changes"}})
+                group["keepable"] = paragraph_keep.eligible(book, group, group["saved"])
                 group["images"] = {}
                 for src in {b["src"] for b in group["replacement"] if b.get("src")}:
                     (scratch / "assets" / src).rename(pending / src)
@@ -203,6 +205,8 @@ def finish(book, token, choices=None):
             raise ValueError("Select each changed group only once, using its first page.")
         if any(group["uncertain_pages"] for group in selected) and not choices.confirm_boundaries:
             raise ValueError("Compare and confirm the uncertain page boundaries before applying.")
+        if choices.keep:
+            paragraph_keep.retain(book, selected, choices.keep)
         assets = stage / "assets"
         assets.mkdir()
         for src in {b["src"] for group in selected for b in group["replacement"] if b.get("src")}:
