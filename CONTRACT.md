@@ -128,3 +128,7 @@ Add `?batch_id={uuid}` to each `POST /api/books` in a group. The list and detail
 ## Older editions
 
 A page preview may return `reconstructed` and `uncertain_pages`. Recovery reads a bounded range into a temporary workspace. Only an explicit `confirm_boundaries=true` query on the replacement request accepts an uncertain comparison. A failed or cancelled preview leaves the previous edition and exports untouched. An isolated replacement carries forward matching review evidence on unrelated pages in the same browser.
+
+## Simulated file screens
+
+`POST /api/books/{id}/screen` accepts the exact saved `version` (updated_at), `format` (epub or kepub), `source` PDF page, optional 1-based `screen`, `size` (compact or large) and `enlarged`. The result includes the grayscale data URL, current and total screens, and normalized boxes for internal links. No HTML from a publication runs in the browser. Only current validated downloads are eligible.

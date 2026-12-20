@@ -1,0 +1,32 @@
+.preview-toolbar:has(.file-open) { flex-wrap: wrap; gap: 8px; }
+.preview-toolbar .file-open { padding: 7px; font-size: 12px; }
+.file-view { color: var(--muted); font-size: 12px; }
+.file-options, .file-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.file-options select { width: auto; padding: 7px; font-size: 12px; }
+.file-options label { display: inline-flex; align-items: center; gap: 4px; }
+.file-frame {
+  display: grid;
+  place-items: center;
+  background: var(--brand-tint);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 140px;
+  margin: 12px auto;
+  padding: 6px;
+}
+.file-frame > div { position: relative; max-width: 100%; }
+.file-frame img { display: block; max-height: 55vh; max-width: 100%; }
+.file-frame button {
+  position: absolute;
+  border-bottom: 2px solid var(--primary);
+  background: #216b9930;
+  padding: 0;
+}
+.file-frame button:focus-visible { outline: 2px solid var(--accent); }
+.file-view p { margin: 8px 0 0; text-align: center; line-height: 1.5; }

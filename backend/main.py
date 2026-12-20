@@ -25,6 +25,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from backend import batch, covers, editions, page_retry
 from backend.demo import SAMPLES
 from backend.models import BookUpdate, CoverSearch, CoverSelection, ExportRequest, Metadata, PageRetry, Reprocess, Settings
+from backend import screens
 from backend.storage import (BOOKS, ROOT, atomic_bytes, atomic_json, automatic_ocr_languages,
                              book_dir, epubcheck_paths, now, ocr_languages, read_book,
                              save_book, tool_path)
@@ -729,6 +730,11 @@ def asset(book_id: str, filename: str):
 def source(book_id: str):
     book = get_book(book_id)
     return FileResponse(book_dir(book_id) / "source.pdf", media_type="application/pdf", filename=book["filename"], content_disposition_type="inline")
+
+
+@app.post("/api/books/{book_id}/screen")
+def file_screen(book_id: str, request: screens.Screen):
+    return retry_action(book_id, screens.preview, request)
 
 
 @app.get("/api/books/{book_id}/download/{format}")

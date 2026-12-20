@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, ScanEye } from 'lucide-react';
+import type { Book } from './types';
+import { api } from './api';
+import Modal from './Modal';
+import './filePreview.css';
+
+type Frame = {
+  screen: number; total: number; image: string;
+  links: { screen: number; x: number; y: number; width: number; height: number }[];
+};
+
+function Display({ book, source }: { book: Book; source: number }) {
+  const [format, setFormat] = useState(book.exports.epub ? 'epub' : 'kepub');
+  const [size, setSize] = useState('compact');
+  const [enlarged, setEnlarged] = useState(false);
+  const [screen, setScreen] = useState<number>();
+  const [back, setBack] = useState<number>();
+  const [frame, setFrame] = useState<Frame>();
+  const [error, setError] = useState('');
+  const busy = !frame && !error;
+
+  useEffect(() => {
+    let current = true;
+    setFrame(undefined);
+    setError('');
+    api<Frame>('/books/' + book.id + '/screen', { method: 'POST',
+      body: JSON.stringify({ format, size, enlarged, screen, source, version: book.updated_at }),
+    }).then(result => { if (current) setFrame(result); })
+      .catch(e => { if (current) setError(e.message); });
+    return () => { current = false; };
+  }, [book.id, book.updated_at, format, size, enlarged, source, screen]);
+
+  function start() { setBack(undefined); setScreen(undefined); }
+  return <div className="file-view">
+    <div className="file-options">
+      <select aria-label="Preview format" value={format} disabled={busy}
+        onChange={e => { start(); setFormat(e.target.value); }}>
+        {book.exports.epub && <option value="epub">EPUB</option>}
+        {book.exports.kepub && <option value="kepub">KEPUB</option>}
+      </select>
+      <select aria-label="Screen size" value={size} disabled={busy}
+        onChange={e => { start(); setSize(e.target.value); }}>
+        <option value="compact">Compact · 360 × 740</option>
+        <option value="large">Large · 758 × 1024</option>
+      </select>
+      <label><input type="checkbox" disabled={busy} checked={enlarged}
+        onChange={e => { start(); setEnlarged(e.target.checked); }}/> Larger type</label>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <div className="file-frame" aria-busy={busy}>
+      {busy && <span role="status">Rendering the saved file…</span>}
+      {frame && <div>
+        <img src={frame.image} alt={format.toUpperCase() + ' screen ' + frame.screen}/>
+        {frame.links.map((link, i) => <button key={i} aria-label={'Link to screen ' + link.screen}
+          style={{ left: link.x * 100 + '%', top: link.y * 100 + '%', width: link.width * 100 + '%', height: link.height * 100 + '%' }}
+          onClick={() => { setBack(frame.screen); setScreen(link.screen); }}/>)}
+      </div>}
+    </div>
+    <div className="file-controls">
+      <button className="icon-button" aria-label="Previous file screen" disabled={!frame || frame.screen <= 1}
+        onClick={() => frame && setScreen(frame.screen - 1)}><ChevronLeft size={18}/></button>
+      <span role="status">{frame && 'Screen ' + frame.screen + ' of ' + frame.total}</span>
+      <button className="icon-button" aria-label="Next file screen" disabled={!frame || frame.screen >= frame.total}
+        onClick={() => frame && setScreen(frame.screen + 1)}><ChevronRight size={18}/></button>
+      {back && <button className="text-button" disabled={busy} onClick={() => { setScreen(back); setBack(undefined); }}>Return</button>}
+    </div>
+    <p>Grayscale simulation of the saved file. Your device may paginate differently.</p>
+  </div>;
+}
+
+export default function FilePreview({ book, source, dirty }: { book: Book; source: number; dirty: boolean }) {
+  const [start, setStart] = useState<number>();
+  const available = !dirty && book.validation?.status === 'passed' && !!(book.exports?.epub || book.exports?.kepub);
+  return <>
+    <button className="text-button file-open" disabled={!available}
+      title={available ? 'Inspect your saved EPUB or KEPUB' : 'Save and export this book first'}
+      onClick={() => setStart(source)}><ScanEye size={16}/>File preview</button>
+    {available && start && <Modal title="File preview" kicker="SIMULATED SCREEN" onClose={() => setStart(undefined)}>
+      <Display book={book} source={start}/>
+    </Modal>}
+  </>;
+}

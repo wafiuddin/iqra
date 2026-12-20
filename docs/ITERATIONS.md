@@ -17,3 +17,7 @@ Run `.venv/bin/python scripts/measure_library.py` from the repository root on ma
 | Queue with 3 text, 12 scanned and 100 text pages | 25.4 s | 821.8 MiB | 18.36 MiB |
 
 These are single local runs. The scan recognized all twelve sheets. The queue completed in sequence. Human review time was not measured.
+
+### Inspect a saved export
+
+**File preview** renders the selected EPUB or KEPUB in a separate MuPDF process. The two software sizes are 360 × 740 and 758 × 1024. A wide screen initially opened the sheet after the requested manga image. Fixed-layout pages now use the spine document itself. Both formats passed the English, Arabic and manga checks with larger type. Chrome at 360 px retained the reader position and disabled the preview for an unsaved edit. An older ebook with hidden page anchors can open at the start of the matching chapter.
