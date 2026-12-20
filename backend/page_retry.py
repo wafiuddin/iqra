@@ -139,7 +139,7 @@ def preview(book, request):
     try:
         pages, index, reconstructed, uncertain = _selection(book, request.page, stage)
         if request.mode == "split":
-            result = spreads.split(book, pages, directory, stage / "assets")
+            result = spreads.split(book, pages, directory, stage / "assets", request.split_percent)
         else:
             settings = dict(book["settings"], start_page=pages[0], end_page=pages[-1], cover_page=None,
                             mode="facsimile" if request.mode == "facsimile" else "reflow",

@@ -26,7 +26,7 @@ def ordered(chapters, direction):
     return output
 
 
-def split(book, pages, directory, destination):
+def split(book, pages, directory, destination, percent=50):
     from backend.epub import is_rtl_language, page_edition
 
     number = pages[0]
@@ -44,7 +44,7 @@ def split(book, pages, directory, destination):
         if sheet.width <= sheet.height:
             raise ValueError("Choose a landscape spread to split into two pages.")
         destination.mkdir()
-        middle = sheet.width // 2
+        middle = max(1, min(sheet.width - 1, sheet.width * percent // 100))
         for side, x, end in [("left", 0, middle), ("right", middle, sheet.width)]:
             name = f"page-{number}-{side}.png"
             sheet.crop((x, 0, end, sheet.height)).save(destination / name)

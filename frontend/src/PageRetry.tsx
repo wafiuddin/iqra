@@ -29,6 +29,7 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
+  const [split, setSplit] = useState(50);
   const [mode, setMode] = useState('reflow');
   const [language, setLanguage] = useState(book.settings.ocr_language);
   const [preview, setPreview] = useState<Proposal | null>(null);
@@ -59,6 +60,7 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
       setPreview(null); setConfirmed(false);
       const result = await api<Proposal>(path, { method:'POST', body:JSON.stringify({
         page, mode, ocr_language:language, updated_at:book.updated_at,
+        split_percent: mode === 'split' ? split : undefined,
       })});
       outstanding.current = result.token;
       setPreview(result);
@@ -84,7 +86,7 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
       await api(path + '/' + outstanding.current, {method:'DELETE'}).catch(() => {});
       outstanding.current = null;
     }
-    setBusy(''); setOpen(false); setMessage(''); setMode('reflow'); setPreview(null);
+    setBusy(''); setOpen(false); setMessage(''); setMode('reflow'); setSplit(50); setPreview(null);
   }
   return <div className="retry-control">
     {landscape && <button className="text-button" disabled={dirty || disabled}
@@ -108,7 +110,20 @@ export default function PageRetry({book, page, disabled, dirty, languagePicker, 
           {mode === 'ocr' && <fieldset disabled={!!busy}>{languagePicker(language, code => { setLanguage(code); setPreview(null); })}</fieldset>}
           <button className="button secondary small" disabled={!!busy} onClick={tryPage}>Preview change</button>
         </div>
-        {mode === 'split' && <p>Read the {turnsRightToLeft(book) ? 'right' : 'left'} half first. Keep the full page if the drawing crosses the middle.</p>}
+        {mode === 'split' && <div className="spread-adjust">
+          <p>Read the {turnsRightToLeft(book) ? 'right' : 'left'} half first. Move the line into the gutter or keep the whole drawing.</p>
+          <div className="spread-guide">
+            <img alt="Original spread" src={original('page-' + page + '.jpg')}/>
+            <span style={{ left: split + '%' }}/>
+          </div>
+          <label>Split position · {split}% from the left
+            <input type="range" min={1} max={99} step={1} dir="ltr" disabled={!!busy} value={split}
+              aria-label="Split position" aria-valuetext={split + '% from the left'}
+              onChange={e => { setSplit(Number(e.target.value)); setPreview(null); }}/>
+          </label>
+          <button type="button" className="text-button" disabled={!!busy || split === 50}
+            onClick={() => { setSplit(50); setPreview(null); }}>Center line</button>
+        </div>}
         {message && <p role="alert">{message}</p>}
         {busy && <p role="status">{busy}</p>}
         {preview && <>

@@ -119,7 +119,7 @@ An accepted OCR correction adds the informational `ocr_cleanup` note alongside `
 
 ## Comic and manga spreads
 
-Page retry also accepts `mode: split` for one landscape sheet of a fixed-layout edition other than its selected PDF cover. Both PNG halves retain the same `source_page`. PDF page count stays constant while image and reading screen counts increase by one.
+Page retry also accepts `mode: split` for one landscape sheet of a fixed-layout edition other than its selected PDF cover. Optional `split_percent` is an integer from 1 to 99, measured from the physical left edge and defaulting to 50. Changing it invalidates the displayed proposal. Both PNG halves retain the same `source_page`. PDF page count stays constant while image and reading screen counts increase by one.
 
 ## Multi-book import
 

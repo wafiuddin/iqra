@@ -24,6 +24,12 @@ for (const rtl of [true,false]) test('split spread keeps both halves and reading
     await button('Split spread').click();
     await button('Preview change').click();
     await expect(page.locator('.retry-panes section').last().locator('img')).toHaveCount(2);
+    const slider = page.getByRole('slider', {name: 'Split position'});
+    await slider.focus();
+    await slider.press('ArrowRight');
+    await expect(slider).toHaveValue('51');
+    await expect(button('Replace page')).toHaveCount(0);
+    await button('Preview change').click();
     await button('Replace page').click();
     await expect(pos).toHaveText('Page 2 of 4',{timeout:60000});
     await expect(image).toHaveAttribute('src',rtl?/page-2-right.png/:/page-2-left.png/);

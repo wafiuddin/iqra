@@ -83,6 +83,10 @@ def test_split_preview_order_and_undo_in_both_formats(client, direction, rotatio
     assert client.delete(retry + "/" + proposal["token"]).status_code == 204
     assert client.get(url).json() == book
 
+    for invalid in [0, 100, 33.9]:
+        assert client.post(retry, json=dict(options, split_percent=invalid)).status_code == 422
+    percent = 38 if direction == "ltr" else 61
+    options.update(split_percent=percent)
     preview = client.post(retry, json=options).raise_for_status().json()
     updated = client.post(retry + "/" + preview["token"]).raise_for_status().json()
     assert images(updated) == [(1, "page-1.jpg"), (2, ordered[0]), (2, ordered[1]), (3, "page-3.jpg")]
@@ -95,7 +99,8 @@ def test_split_preview_order_and_undo_in_both_formats(client, direction, rotatio
         for index, name in enumerate(halves):
             with Image.open(BytesIO(assets[name])) as half:
                 assert half.format == "PNG"
-                crop = sheet.crop((index * sheet.width // 2, 0, (index + 1) * sheet.width // 2, sheet.height))
+                cut = sheet.width * percent // 100
+                crop = sheet.crop((0 if not index else cut, 0, cut if not index else sheet.width, sheet.height))
                 assert half.size == crop.size
                 assert ImageChops.difference(half.convert("RGB"), crop.convert("RGB")).getbbox() is None
     for link in updated["exports"].values():
@@ -114,3 +119,24 @@ def test_direction_change_only_reorders_the_pair():
     rtl = ordered(chapters, "rtl")
     assert rtl[0]["blocks"] == [rows[0], rows[2], rows[1], rows[3]]
     assert ordered(rtl, "ltr") == chapters
+
+
+@pytest.mark.parametrize("percent", [1, 37, 50, 62, 99])
+def test_odd_width_split_keeps_every_column_once(tmp_path, percent):
+    from backend.spreads import split
+
+    (tmp_path/"assets").mkdir()
+    file = tmp_path / "assets/page-3.jpg"
+    Image.linear_gradient("L").rotate(90).resize((1001, 469)).convert("RGB").save(file)
+    book = {"settings": {"page_direction": "ltr"}, "chapters": [{"blocks": [
+        {"type": "image", "source_page": 3, "src": file.name}]}]}
+    result = split(book, [3], tmp_path, tmp_path / "new", percent)
+    with Image.open(file) as original:
+        out = Image.new("RGB", original.size)
+        x = 0
+        for block in result["chapters"][0]["blocks"]:
+            with Image.open(tmp_path / "new" / block["src"]) as part:
+                out.paste(part, (x, 0))
+                x += part.width
+        assert x == original.width
+        assert ImageChops.difference(out, original).getbbox() is None

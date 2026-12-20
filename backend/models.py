@@ -145,6 +145,7 @@ class CoverSelection(StrictModel):
 
 
 class PageRetry(StrictModel):
+    split_percent: int = Field(default=50, ge=1, le=99, strict=True)
     page: int = Field(ge=1, le=1500)
     mode: Literal["reflow", "ocr", "facsimile", "split"]
     ocr_language: str = Field(default="auto", max_length=120, pattern=r"^[A-Za-z_]+(?:\+[A-Za-z_]+)*$")

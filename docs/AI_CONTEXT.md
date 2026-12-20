@@ -160,7 +160,7 @@ env -u IQRA_DATA_DIR -u FOLIO_DATA_DIR .venv/bin/python -m pytest -q -rs \
 
 **Difficult scans** — A weak scan can justify bounded local OCR trials. Preserve readable native layers and strong first results. Do not replace protected names, numbers or marks during deskew. Never count clipped title-band fragments twice. Retain the full original sheet for untrustworthy sideways results and keep the review note. See `test_scan_cleanup.py`, `browser/scan-cleanup.spec.cjs` and the validation report for the opt-in command.
 
-**Comic and manga spreads** — Do not auto-split art. Crop the preserved JPEG into two lossless halves with no missing or repeated centre column. Reorder just the adjacent pair for RTL. Save the block ID with the PDF position. Never reverse the spine or silently split a cover. See `test_spreads.py` and `browser/spreads.spec.cjs`.
+**Comic and manga spreads** — Do not auto-split art. Crop the preserved JPEG once at the selected percentage from the left, default 50. The two PNGs must reproduce every column exactly once, including at odd widths. Invalidate the proposal after a divider change. Reorder just the adjacent pair for RTL. Save the block ID with the PDF position. Never reverse the spine or silently split a cover. See `test_spreads.py` and `browser/spreads.spec.cjs`.
 
 **Multi-book import** — Keep multi-file selection and drop paths equivalent. Use the existing one-worker limit and independent uploads, each with the same size limit. Stage before publishing under the cancellation lock. Keep the source of accepted jobs, even on restart. Pause only unsent uploads. Keep queue dismissal separate from book deletion. A rejected upload stays in the browser session. See `test_batch.py` and `browser/batch.spec.cjs`.
 

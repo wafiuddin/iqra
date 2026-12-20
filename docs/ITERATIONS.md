@@ -21,3 +21,7 @@ These are single local runs. The scan recognized all twelve sheets. The queue co
 ### Inspect a saved export
 
 **File preview** renders the selected EPUB or KEPUB in a separate MuPDF process. The two software sizes are 360 × 740 and 758 × 1024. A wide screen initially opened the sheet after the requested manga image. Fixed-layout pages now use the spine document itself. Both formats passed the English, Arabic and manga checks with larger type. Chrome at 360 px retained the reader position and disabled the preview for an unsaved edit. An older ebook with hidden page anchors can open at the start of the matching chapter.
+
+### Adjustable spreads
+
+The default book keeps every sheet whole. The optional divider can move from 1% to 99% of the preserved width. Five cuts on a 1,001 pixel sheet reconstructed every pixel. Browser tests passed at 38% in left-to-right order and 61% in right-to-left order, including undo and restoring the selected side.
