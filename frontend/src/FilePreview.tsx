@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ScanEye } from 'lucide-react';
 import type { Book } from './types';
 import { api } from './api';
@@ -10,7 +10,7 @@ type Frame = {
   links: { screen: number; x: number; y: number; width: number; height: number }[];
 };
 
-function Display({ book, source }: { book: Book; source: number }) {
+function Display({ book, source, renders }: { book: Book; source: number; renders: {current: Promise<void>} }) {
   const [format, setFormat] = useState(book.exports.epub ? 'epub' : 'kepub');
   const [size, setSize] = useState('compact');
   const [enlarged, setEnlarged] = useState(false);
@@ -24,12 +24,21 @@ function Display({ book, source }: { book: Book; source: number }) {
     let current = true;
     setFrame(undefined);
     setError('');
-    api<Frame>('/books/' + book.id + '/screen', { method: 'POST',
-      body: JSON.stringify({ format, size, enlarged, screen, source, version: book.updated_at }),
-    }).then(result => { if (current) setFrame(result); })
-      .catch(e => { if (current) setError(e.message); });
+    // Aborting fetch doesn't release the renderer's book lock. Wait for any
+    // prior dialog and skip requests discarded by StrictMode or a quick close.
+    renders.current = renders.current.then(async () => {
+      if (!current) return;
+      try {
+        const result = await api<Frame>('/books/' + book.id + '/screen', { method: 'POST',
+          body: JSON.stringify({ format, size, enlarged, screen, source, version: book.updated_at }),
+        });
+        if (current) setFrame(result);
+      } catch (e) {
+        if (current) setError(e instanceof Error ? e.message : 'Could not render this screen.');
+      }
+    });
     return () => { current = false; };
-  }, [book.id, book.updated_at, format, size, enlarged, source, screen]);
+  }, [book.id, book.updated_at, format, size, enlarged, source, screen, renders]);
 
   function start() { setBack(undefined); setScreen(undefined); }
   return <div className="file-view">
@@ -71,13 +80,14 @@ function Display({ book, source }: { book: Book; source: number }) {
 
 export default function FilePreview({ book, source, dirty }: { book: Book; source: number; dirty: boolean }) {
   const [start, setStart] = useState<number>();
+  const renders = useRef(Promise.resolve());
   const available = !dirty && book.validation?.status === 'passed' && !!(book.exports?.epub || book.exports?.kepub);
   return <>
     <button className="text-button file-open" disabled={!available}
       title={available ? 'Inspect your saved EPUB or KEPUB' : 'Save and export this book first'}
       onClick={() => setStart(source)}><ScanEye size={16}/>File preview</button>
     {available && start && <Modal title="File preview" kicker="SIMULATED SCREEN" onClose={() => setStart(undefined)}>
-      <Display book={book} source={start}/>
+      <Display book={book} source={start} renders={renders}/>
     </Modal>}
   </>;
 }

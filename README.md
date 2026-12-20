@@ -106,7 +106,7 @@ On weak image-only scans Iqra can try rotation, slight straightening and stronge
 
 Choose **Check OCR lines** for a [line-by-line comparison](docs/OCR_REVIEW.md) on a recognized scan. Review names and numbers against the PDF, even if both readings agree. With clear [ruled tables](docs/TABLES.md), Iqra keeps the grid together while nearby text resizes.
 
-**File preview** shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. Closing it returns to your reading position.
+[**File preview**](docs/FILE_PREVIEW.md) shows a grayscale simulation of the saved EPUB or KEPUB at two screen sizes. Save edits and export before checking changes. Closing it returns to your reading position.
 
 **Manage library** shows disk use and lets you [download several books](docs/LIBRARY_TOOLS.md) or [back up one book](docs/PORTABLE.md). Keep the ZIP private. It includes the original PDF without encryption. Restoring creates a separate book.
 
@@ -210,7 +210,7 @@ Back up `.data/` if you want to preserve your projects. `.venv/`, `.tools/`, and
 
 The [roadmap](docs/ROADMAP.md) records completed improvements, the physical e-reader checks still to do and the next milestones.
 
-**Working on Iqra with an AI assistant?** Start with the [AI project guide](docs/AI_CONTEXT.md). It covers the conversion pipeline, decisions to preserve, common failure cases and how to test in a separate library. The [API and document contract](CONTRACT.md) defines the data shared by the backend and reader.
+**Working on Iqra with an AI assistant?** Start with the [AI project guide](docs/AI_CONTEXT.md). It covers the conversion pipeline, decisions to preserve, common failure cases and how to test in a separate library. The [roadmap history](docs/ITERATIONS.md) links each plan to changes and test results. The [API and document contract](CONTRACT.md) defines the data shared by the backend and reader.
 
 The palette follows a 60/30/10 visual balance with warm ivory backgrounds, mist-blue panels, and deep blue and apricot accents. Run `node frontend/scripts/audit-palette.mjs` to regenerate [the contrast checks](frontend/palette-audit.json) using the [WCAG relative-luminance formula](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The checks include both library skies, the paper, sepia and night reading themes, text, controls and focus indicators.
 

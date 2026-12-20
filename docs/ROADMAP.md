@@ -1,17 +1,17 @@
-# Iqra roadmap · Iteration 2
+# Iqra roadmap · Iteration 3
 
-[Iteration 1](ROADMAP-01.md) made the actual downloads visible in Iqra. [Testing](ITERATIONS.md) exposed a difference between valid links and working reading positions. Fix it in the exported books and in the simulator.
+[Previous plan](ROADMAP-02.md) · [Results and decision log](ITERATIONS.md#iteration-2)
 
-## 1. Open on the right screen
+## 1. Keep punctuation and emphasis
 
-Keep semantic source markers with the first block of each PDF page. Resolve every sample destination in both formats across the eight test sizes. Exercise a mid-chapter jump and note round trips at larger type. Compare image digests with the previous editions and explain any difference. Preserve plain-text reading order, printed contents links and pre-paginated sheets.
+Compare the exact source lines, saved runs and both formats on synthetic Malay, Indonesian and English text. Preserve repeated words, printed compounds, URLs, numeric ranges and hard hyphens. Join ordinary split words and discretionary hyphens. Respect the existing cleanup option. Require a counterexample for every new rule.
 
-## 2. Find the same place in File preview
+## 2. Handle page turns and structured text
 
-Use the source page list even when several pages share one paragraph. Verify both directions of note navigation. Retain the previous chapter fallback for older exports. Reopen and switch formats in a narrow browser without changing the underlying reader position or generating another project.
+Reuse the same evidence when a paragraph crosses a page or continues inside an index. Require strong geometry and syntax to join year ranges at page edges. Check source spans, italics, short numbers, headings, competing spellings and disabled cleanup. Verify against the sample corpus and scan tests.
 
 ## Next decision
 
-Investigate failures in the saved words themselves. Check wrapped words, genuine hyphens, numerals and repeated forms across language and page boundaries. Prefer a small release backed by original examples over replacing the entire join algorithm.
+Trace the remaining illustrated-book omission found during destination testing. A map chosen for a cover was missing from the body of a book. Measure both saved and packaged copies before changing the cover rule.
 
-[Device checks](DEVICE_CHECKS.md) still require hardware. Keep them untested until performed. Retain the [release checks](ROADMAP-01.md#release-checks) for each cycle.
+Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.

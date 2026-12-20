@@ -29,4 +29,14 @@
   padding: 0;
 }
 .file-frame button:focus-visible { outline: 2px solid var(--accent); }
+/* Extend a lone superscript's hit area without covering adjacent links. */
+.file-frame button:only-of-type::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 24px;
+  min-height: 24px;
+}
 .file-view p { margin: 8px 0 0; text-align: center; line-height: 1.5; }

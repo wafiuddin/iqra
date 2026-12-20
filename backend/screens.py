@@ -43,16 +43,30 @@ def preview(book, request):
     return json.loads(result.stdout)
 
 
+def source_target(path: Path, source: int) -> str:
+    with zipfile.ZipFile(path) as archive:
+        nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
+    pages = nav.find(".//{*}nav[@{http://www.idpf.org/2007/ops}type='page-list']")
+    # A joined paragraph may own multiple source pages. The label identifies
+    # the page, while the fragment identifies the shared destination. KEPUB
+    # encloses labels in reading-position spans.
+    target = "EPUB/cover.xhtml"
+    closest = 0
+    for link in (pages if pages is not None else nav).findall(".//{*}a"):
+        href = link.get("href", "")
+        _, separator, fragment = href.rpartition("#page-")
+        if not separator or not fragment.isdecimal():
+            continue
+        label = "".join(link.itertext()).strip()
+        number = int(label if pages is not None and label.isdecimal() else fragment)
+        if closest < number <= source:
+            closest, target = number, "EPUB/" + href
+    return target
+
+
 def render(path: Path, request: Screen):
     import pymupdf
     width, height = SIZES[request.size]
-    with zipfile.ZipFile(path) as archive:
-        nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
-        targets = {}
-        for link in nav.findall(".//{*}a"):
-            href = link.get("href", "")
-            if "#page-" in href:
-                targets[int(href.rsplit("-", 1)[1])] = "EPUB/" + href
     with pymupdf.open(path) as doc:
         doc.layout(width=width, height=height, fontsize=22 if request.enlarged else 16)
         if request.screen is not None:
@@ -60,8 +74,7 @@ def render(path: Path, request: Screen):
         else:
             # Older editions can have non-rendered page markers. Resolve the
             # owning spine document before falling back to the first screen.
-            source = max((n for n in targets if n <= request.source), default=None)
-            target = targets.get(source, "EPUB/cover.xhtml")
+            target = source_target(path, request.source)
             # A fixed sheet is its own spine document. Resolving an image
             # anchor at its bottom edge can jump one screen too far.
             if target.startswith("EPUB/sheet-"):

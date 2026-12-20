@@ -4,10 +4,11 @@ Each row links the plan that started the cycle to the results below. The [curren
 
 | Cycle | Roadmap | Evidence |
 | --- | --- | --- |
-| 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1--first-edition-and-safe-corrections) |
-| 2 | [Screen destinations](ROADMAP.md) | [Results](#iteration-2) |
+| 1 | [First edition and safe corrections](ROADMAP-01.md) | [Results](#iteration-1) |
+| 2 | [Screen destinations](ROADMAP-02.md) | [Results](#iteration-2) |
+| 3 | [Words across lines and pages](ROADMAP.md) | [Results](#iteration-3) |
 
-## Iteration 1 · First edition and safe corrections
+## Iteration 1
 
 The [starting roadmap](ROADMAP-01.md) calls for device evidence, OCR disagreements, older books, an export preview, complex layouts and library tools. Keep each change local and independently reversible. Use each set of results to choose the next roadmap. The series now covers nine cycles and ends with a plan for cycle 10.
 
@@ -49,3 +50,11 @@ Hardware verification remains open. Keep the 100 MiB source limit and the single
 The eight original stories and one note example contain 20 source targets in reflowable files. Across both formats and eight simulated sizes, 0 of 320 targets resolved before the change. All 320 resolved after moving semantic markers inside the first block. The fixed sheets use the spine document. The [sample check](../scripts/check_samples.py) now resolves every destination as well as checking printed text.
 
 A new [eight-block test](../tests/test_destination_screens.py) exposed a second problem. MuPDF moved an illustration on the last source page to the start of the chapter. Explicit block layout keeps figures, captions and notes in order. Of 640 grayscale screens compared before and after, 594 matched exactly. The 30 changed Moonlight screens now show the picture in its correct place in the story. The 16 changed note screens reflect the new note layout. No screens were added or removed. EPUB and KEPUB matched on all 304 screen pairs from the eight original stories. No paragraph breaks were lost or added. The targeted export suite passed 47 tests.
+
+### Follow links and return
+
+[File preview](FILE_PREVIEW.md) now uses the printed label when several pages share one paragraph. In a long test chapter, the note and its return reached the matching text in both formats, both sizes and both type settings. The first browser run exposed a 409 on rapid reopen. Serializing requests fixed it. Six backend and two browser tests passed.
+
+The next probe found 16 literal wrap errors in 23 small examples, including lost hyphens in Malay and Indonesian. Word counts alone missed these. Cycle 3 addresses them.
+
+## Iteration 3
