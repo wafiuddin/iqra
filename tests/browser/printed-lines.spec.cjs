@@ -46,3 +46,21 @@ pdf,expected=log_pdf(),"Call west or west before sunset. Wait! Then listen.1"
     await expect(row.getByText('1',{exact:true})).toHaveCSS('vertical-align','super');
   });
 });
+
+test('a printed compound keeps every hyphen across a page turn',async({page,request},info)=>{
+  await compare(page,request,info,`
+from test_long_compounds import compound_pdf,EXPECTED
+pdf,expected=compound_pdf(),EXPECTED
+`,async(blocks,expected,view)=>{
+    expect(blocks.map(b=>b.text)).toEqual([expected]);
+    expect(blocks[0].source_end_page).toBe(2);
+    await expect(view.locator('p')).toHaveText(expected);
+    await expect(view.locator('span').filter({hasText:'the-art engine.'})).toHaveCSS('font-style','italic');
+    await page.getByLabel('Source page',{exact:true}).fill('2');
+    await expect(view.locator('p')).toBeInViewport();
+    await page.getByRole('button',{name:'Find in book'}).click();
+    await page.getByRole('searchbox').fill('state-of-the-art');
+    await expect(page.getByRole('dialog').locator('mark')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+  });
+});

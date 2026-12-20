@@ -3,32 +3,43 @@ from __future__ import annotations
 
 import re
 
-_TOKEN = r"[^\W\d_]"
-_PRINTED = re.compile(rf"(?<![\w-])({_TOKEN}{{1,60}})-({_TOKEN}{{1,60}})(?![\w-])")
-_LEFT = re.compile(rf"\b({_TOKEN}{{1,60}})-$")
-_RIGHT = re.compile(rf"({_TOKEN}{{1,60}})\b")
+_PART = r"[^\W\d_]{1,60}"
+_PRINTED = re.compile(rf"(?<![\w-]){_PART}(?:-{_PART}){{1,5}}(?![\w-])")
+_SIDE = rf"{_PART}(?:-{_PART}){{0,4}}"
+_LEFT = re.compile(rf"(?<![\w-])({_SIDE})-$")
+_RIGHT = re.compile(rf"({_SIDE})(?![\w-])")
 
 
-def printed_compounds(pages):
-    """Only trust an exact unbroken native spelling without a competing solid form."""
+def printed_compounds(pages, *, multipart=False):
+    """Collect complete native spellings with one unambiguous hyphen pattern."""
     def rows(hyphen_only=False):
         for page in pages:
             if not page["ocr"]:
                 for row in page["lines"]:
-                    if not hyphen_only or "-" in row["text"]:
+                    if not row.get("_ocr") and (not hyphen_only or "-" in row["text"]):
                         yield row["text"].casefold()
 
-    candidates = set()
+    # Group spellings by letters. A solid spelling or differently placed
+    # hyphens leave no unique evidence for preserving the printed break.
+    spellings = {}
     for value in rows(hyphen_only=True):
-        candidates.update(_PRINTED.findall(value))
-    if not candidates:
-        return candidates
-    joined = {a + b for a, b in candidates}
+        for word in _PRINTED.findall(value):
+            if not multipart and word.count("-") > 1:
+                continue
+            solid = word.replace("-", "")
+            if spellings.setdefault(solid, word) != word:
+                spellings[solid] = None
+    if not spellings:
+        return set()
     for value in rows():
-        joined.difference_update(re.findall(r"\b[^\W\d_]+\b", value))
-        if not joined:
+        for word in re.findall(r"\b[^\W\d_]+\b", value):
+            spellings.pop(word, None)
+        if not spellings:
             return set()
-    return {(a, b) for a, b in candidates if a + b in joined}
+    # Each pair accounts for the entire token, e.g. "state-of" + "the-art".
+    # Never infer the isolated pair "of" + "the" from that spelling.
+    return {(word[:i], word[i + 1:]) for word in spellings.values() if word
+            for i, char in enumerate(word) if char == "-"}
 
 
 def year_continuation(previous, following):
@@ -60,7 +71,7 @@ def _separator(previous, following, dehyphenate, soft, compounds):
     left, right = _LEFT.search(previous), _RIGHT.match(following)
     if left and right:
         pair = (left[1].casefold(), right[1].casefold())
-        if (len(pair[0]) >= 3 and pair[0] == pair[1]) or pair in compounds:
+        if (len(pair[0]) >= 3 and "-" not in pair[0] and pair[0] == pair[1]) or pair in compounds:
             return ""
     # None consumes an ordinary optional print hyphen.
     return None if following[0].islower() else " "

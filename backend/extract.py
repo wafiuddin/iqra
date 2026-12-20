@@ -1049,7 +1049,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                           "index_heading": any(re.fullmatch(r"index", line["text"].strip(), re.I) for line in lines)})
         # Keep spelling evidence local to this extraction, out of saved settings.
         if settings.get("dehyphenate", True) and mode != "facsimile":
-            settings = dict(settings, _compounds=printed_compounds(pages))
+            settings = dict(settings, _compounds=printed_compounds(pages, multipart=True))
         # Book direction follows the dominant script, not an isolated quotation
         # or an OCR option on a Latin book. Keep other explicit PDF languages.
         arabic = letters = jawi = 0

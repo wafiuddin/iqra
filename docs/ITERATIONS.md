@@ -26,6 +26,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 20 | [Protect the meaning and direction of paragraphs](ROADMAP-20.md) | [Results](#iteration-20) | `git log -1 -- docs/ROADMAP-20.md` |
 | 21 | [Turn simulated screens in the book’s reading direction](ROADMAP-21.md) | [Results](#iteration-21) | `git log -1 -- docs/ROADMAP-21.md` |
 | 22 | [Keep your place while comparing downloads](ROADMAP-22.md) | [Results](#iteration-22) | `git log -1 -- docs/ROADMAP-22.md` |
+| 23 | [Keep hyphens in repeated multi-part words](ROADMAP-23.md) | [Results](#iteration-23) | `git log -1 -- docs/ROADMAP-23.md` |
 
 ## Iteration 1
 
@@ -321,3 +322,11 @@ Changing file format or screen size after following a note still reset the dialo
 ### Keep a note in view
 
 The reader previously reset to the original PDF page on every setting change. A [saved position](../CONTRACT.md#simulated-file-screens) now identifies the section from the end of the validated spine, across an optional leading KEPUB title sheet, and estimates progress within it. The two-format renderer test covered the start, middle, end, missing section and screen override. The browser followed a note, changed format, size and type, and returned to the byte-identical rendered image. Reflow can move individual lines. The checkpoint after the block checks matched all 640 sample screens and 320 source links.
+
+## Iteration 23
+
+### Confirm the complete compound
+
+Nine of 13 initial cases failed. The [word-wrap tests](WORD_WRAPS.md) now preserve all three possible breaks in *state-of-the-art* when the complete spelling appears in native print. A shorter fragment cannot authorize a longer word. The 153 structural regressions passed and the full 15 focused cases passed again with EPUBCheck. All six representative downloads passed without warnings. The printed-lines browser scenario found both occurrences and the italic ending across pages 1–2. Recovery is limited to two to six alphabetic pieces with one split.
+
+The Arabic credit *من تأليف* on a verified title page still left the author empty. A Jawi credit split across two rows had the same problem.

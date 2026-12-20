@@ -356,3 +356,7 @@ Use the same page-turn preference as the main reader. Keep arrow handling within
 ## Position after changing file layout
 
 Preserve [file positions](FILE_PREVIEW.md#reading-positions) after a saved-file turn. Keep a section count from the end to allow the leading KEPUB sheet. A position is local to the dialog and current edition. Use the original PDF destination until the reader navigates. Check both directions of format conversion and a full round trip in test_screens.py and file-preview.spec.cjs.
+
+## Confirm entire compounds
+
+Keep [line-wrap evidence](WORD_WRAPS.md) local to the publication. A smaller hyphenated fragment cannot authorize a longer word. Preserve run boundaries and source spans. Run test_long_compounds.py, test_word_wraps.py, test_wrap_boundaries.py and the printed-lines browser cases.
