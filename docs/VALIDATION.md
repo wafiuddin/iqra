@@ -85,6 +85,16 @@ The text comparison omitted the preserved pages and 101 running header or page n
 
 An optional live cover search for the same title returned eight Open Library suggestions. The selected image from [Open Library work OL138052W](https://openlibrary.org/works/OL138052W) appeared in both exports. Availability and edition matches can change.
 
+## Automatic page checks
+
+`tests/test_quality.py` deliberately removes and duplicates lines, changes a number, empties a middle sheet between two halves of a sentence and returns no OCR text for unmapped glyphs. The tests check that Iqra keeps complete editable text when available and restores the source image when necessary. Other fixtures test a sparse display sheet, combining marks, ligatures and explicit page omissions.
+
+After the recovery changes, `scripts/check_samples.py` validated all 16 exports from the eight built-in books. The two formats matched on 304 rendered screens across eight sizes. No paragraph breaks were added or lost.
+
+In a separate local check of two long books, all 60 printed contents links opened their destinations in Chrome at 375 px and 1360 px. Both linked notes supported return navigation. The reader showed numbered artwork above a single heading. Every selected sheet was represented in the saved book or recorded as omitted. The original PDFs and saved projects were unchanged.
+
+All four downloads passed EPUBCheck. Each format contained the 2,840 saved text blocks across the two books after Unicode and whitespace normalization. Retained interior images matched the saved assets and internal chapter links resolved. Four flagged passages in the scan were corrected by hand against the PDF before the final export. These checks measure export fidelity. Individual OCR errors and unlinked references can remain.
+
 ## Regression coverage
 
 - **Book details.** Synthetic PDFs put the title and byline on later pages, including page 12. Tests also cover wrapped subtitles, absent author evidence, editor and compiler credits, scanned pages and preservation of manual edits.

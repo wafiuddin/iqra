@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 import pymupdf as fitz
 from PIL import Image, ImageDraw
-from . import page_layout, scan_text
+from . import page_layout, quality, scan_text
 from .openings import join_split_subheads, repair_opening, repair_references
 from .scan_chapters import filter_page_bookmarks, scan_sections, restore_scan_heading
 from .scan_margins import mark_scan_margins
@@ -811,7 +811,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
             outlined_text = (not (bullets and len(bullets) == len(body_drawings)) and not layered and not masked and not photos and len(core_native.strip()) < 80
                              and any(_area(d["rect"]) > 15 and not paper_mask(d) for d in body_drawings))
             needs_ocr = not illustrated and (has_page_image or outlined_text) and len(core_native.strip()) < 80
-            bad_encoding = native_text.count("\ufffd") > max(2, len(native_text) * .01)
+            unreadable = quality.uncertain_encoding(native_text)
+            bad_encoding = unreadable or native_text.count("\ufffd") > max(2, len(native_text) * .01)
             did_ocr = False
             ocr_failed = False
             # A damaged search layer may appear to contain abundant text.
@@ -841,6 +842,14 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                             lines = _recognize_page(page, [] if bad_encoding or settings.get("ocr") == "always" else lines,
                                                     text_flags, languages, tessdata,
                                                     scan=has_page_image and not native_text.strip())
+                        # Even explicit reflow needs the original when recognition
+                        # returns no text for a sheet that had printed content.
+                        if native_text.strip() and not any(line["text"].strip() for line in lines):
+                            keep_scan = True
+                        elif unreadable and not recover and mode == "auto" and (
+                                sum(len(line["text"]) for line in lines) < len(core_native) * .55
+                                or quality.uncertain_encoding(" ".join(line["text"] for line in lines))):
+                            keep_scan = True
                         if any(line.get("_scan_cleanup") for line in lines):
                             warn("ocr_cleanup", "A temporary copy improved recognition by straightening, rotating or adjusting contrast. The source PDF is unchanged.", page_no, "info")
                         if not recover or renewed:
@@ -853,6 +862,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 else:
                     ocr_failed = True
                     warn("ocr_unavailable", "The selected OCR language data is not installed. Unreadable pages are preserved as images; install the language data and reprocess for selectable text.", page_no)
+            if unreadable and mode == "auto" and settings.get("ocr") == "off":
+                keep_scan = True
+                warn("ocr_disabled", "OCR is disabled. Pages with unreadable text are preserved as images.", page_no)
             if needs_ocr and settings.get("ocr") == "off" and mode != "facsimile":
                 warn("ocr_disabled", "OCR is disabled. Scanned pages are preserved as images; their text cannot reflow.", page_no)
             for line in lines:
@@ -931,7 +943,7 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
         chapters = []
         current = None
         preserved_pages = 0
-        blank_pages = 0
+        omitted = set()
         total_images = 0
         block_number = 0
         previous_page_last = None
@@ -1000,11 +1012,17 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 lines = [line for line in lines if line not in branding["lines"]]
             if info["masked"] or (not original and settings.get("remove_headers", True)
                                   and not lines and not info["images"] and not _content_drawings(page)):
-                blank_pages += 1
+                omitted.add(page_no)
                 warn("blank_pages_omitted", "Blank pages and pages containing only removable running margins or print marks were omitted from the ebook. Their original source previews remain available.", page_no, "info")
                 previous_page_last = None
                 previous_contents = previous_index = False
                 continue
+            if (mode == "auto" and not original and not info["contents_heading"]
+                    and quality.display_sheet(info, lines, body_size)):
+                # Sparse display lettering can omit a subtitle, logo or imprint.
+                # Keep the designed sheet without duplicating the OCR beneath it.
+                original = info["keep_scan"] = True
+                lines = []
             columns = _column_layout(lines, info["width"])
             if not (columns or original or info["ocr"] or info["page_image"] or info["contents_heading"] or in_index):
                 lines = repair_opening(lines, info["width"], body_size, outline.get(page_no))
@@ -1091,8 +1109,13 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 else:
                     warn("images_excluded", "Embedded images were excluded by your conversion setting.", page_no, "info")
             else:
-                ordered_lines = (scan_text.prose_rows(lines, body_size) if info["renewed"] and not columns
-                                 else _ordered_lines(lines, columns))
+                if info["renewed"] and not columns:
+                    ordered_lines = scan_text.prose_rows(lines, body_size)
+                else:
+                    candidate = _ordered_lines(lines, columns)
+                    ordered_lines = quality.order(lines, candidate)
+                    if ordered_lines is not candidate:
+                        warn("order_recovered", "A layout rule missed or repeated a line. Iqra restored the full set of printed lines.", page_no, "info")
                 if info["renewed"] and scan_text.suspicious_prose(ordered_lines):
                     warn("scan_text_review", "A few recognized words still contain unusual letters or symbols. Compare them with the PDF.", page_no)
                 if info["renewed"] and not columns:
@@ -1115,10 +1138,20 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 elif not branding and any(l["size"] < body_size * .78 and l["bbox"][1] > info["height"] * .65
                                          and not l.get("_list_heading") and (not info["renewed"] or len(l["text"]) >= 12) for l in lines):
                     warn("footnotes", "Small text near the page bottom may be footnotes. Its text is retained, but note links must be checked manually.", page_no)
-                page_blocks = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
-                page_blocks = refine_structured_blocks(page_blocks, ordered_lines, info["width"], body_size, settings, columns)
+                simple = _paragraphs(ordered_lines, page_no, body_size, settings, columns, info["images"])
+                page_blocks = refine_structured_blocks(simple, ordered_lines, info["width"], body_size, settings, columns)
                 if not (columns or notes or info["ocr"] or info["page_image"]):
                     page_blocks = repair_references(page_blocks, ordered_lines, body_size, settings)
+                page_blocks, fallback = quality.check_prose(ordered_lines, simple, page_blocks)
+                if fallback == "simple":
+                    warn("text_recovered", "Simpler paragraph formatting kept text that would otherwise be lost or duplicated.", page_no, "info")
+                elif fallback:
+                    # Keep every accepted row with its inline formatting, even if
+                    # both paragraph strategies failed to account for its text.
+                    page_blocks = [{"type": "paragraph", "source_page": page_no, "text": line["text"],
+                                    "runs": line["runs"], "_top": line["bbox"][1], "_bottom": line["bbox"][3],
+                                    "_structured": True} for line in ordered_lines]
+                    warn("text_review", "The paragraph breaks are uncertain. All recognized lines were kept separately.", page_no)
                 if reasons:
                     warn("complex_reflow", "Reflow was explicitly requested for complex pages. Verse line breaks, equations, diagrams, tables, or reading order may change; use automatic or preserve-layout mode if needed.", page_no)
                 # Scan backgrounds are not useful illustrations after full-page OCR.
@@ -1175,6 +1208,9 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 chapters.append(current)
                 previous_page_last = None
             if not page_blocks:
+                # A merge across this gap would make the missing sheet look
+                # covered by a paragraph's source span.
+                previous_page_last = None
                 continue
             # OCR measures the ink box, so chapter headings in the same face
             # can be classified at different levels depending on their marks.
@@ -1236,6 +1272,23 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                 bottom = previous_page_last.get("_bottom", 0)
                 previous_page_last["_near_bottom"] = (bottom > info["height"] * .72 or
                     bool(note_top is not None and 0 <= note_top - bottom < body_size * 5))
+        _progress(progress_path, 94, "Checking for missing pages and text")
+        blank_pages = len(omitted)
+        for page_no in quality.lost_pages(pages, chapters, omitted):
+            # Last resort for an empty layout candidate. Insert the sheet at
+            # its physical position, before later chapters or endnotes.
+            src = f"page-{page_no}.jpg"
+            _render(doc[page_no - 1], assets / src, 1800)
+            sheet = _image_block(src, page_no, f"Original PDF page {page_no}")
+            block_number += 1
+            sheet["id"] = f"block-{block_number}"
+            target = next(c for c in reversed(chapters) if c["source_page"] <= page_no)
+            at = next((i for i, block in enumerate(target["blocks"]) if block["source_page"] > page_no),
+                      len(target["blocks"]))
+            target["blocks"].insert(at, sheet)
+            preserved_pages += 1
+            total_images += 1
+            warn("page_recovered", "The text layout missed this sheet. Iqra restored the original page image.", page_no)
         if not chapters or not any(c["blocks"] for c in chapters):
             raise ValueError("No readable pages were found in the selected page range.")
         join_split_subheads(chapters, pages, body_size)
@@ -1269,6 +1322,8 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                         del block[key]
                 if block.get("runs") and not any(run.get("bold") or run.get("italic") or run.get("superscript") for run in block["runs"]):
                     block.pop("runs")
+        if mode == "auto" and warnings:
+            warn("quality_checked", "Iqra checked source page coverage and compared reflowed paragraphs with the extracted lines. OCR can still misread individual words.", severity="info")
         _progress(progress_path, 98, "Preparing your reading preview")
         # Page progression in an illustrated PDF can differ from the language
         # of its speech bubbles. Never reverse the document's physical order.

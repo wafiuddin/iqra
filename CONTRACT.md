@@ -105,9 +105,15 @@ Matching line spacing and a full text measure can continue a paragraph alongside
 
 `POST /api/books/{id}/page-retry` takes `page`, `updated_at`, `mode` (`reflow`, `ocr`, `facsimile`, `split`) and optional `ocr_language`. Returns the exact proposed blocks, images, affected `pages`, warnings and a single-use `token`. POST or DELETE on `/api/books/{id}/page-retry/{token}` applies or cancels. Changed books reject stale previews with 409. Each new preview supersedes the previous one for this book.
 
+## Page coverage
+
+For ordinary prose, compare the formatted result with accepted source lines. Report restored line order as `order_recovered` and simpler formatting as `text_recovered`. If both paragraph candidates fail, preserve the individual lines and report `text_review`. Before finalizing chapters, reconcile selected pages with source spans and `blank_pages_omitted`. Restore an unrepresented sheet as a page image and report `page_recovered`. Automatic mode can add an informational `quality_checked` summary alongside existing notes. This check does not certify the accuracy of the extracted words.
+
 ## Difficult scans
 
 Automatic OCR may reread an English scan with a damaged invisible text layer. An accepted replacement emits `scan_layer_replaced` and `ocr_review`. In automatic layout, `scan_layout` indicates original sheets kept for artwork, display type or uncertain recognition. Confirmed blank scans count toward `blank_pages` when cleanup is enabled. Their source previews remain available.
+
+On eligible English replacements, unresolved suspect words emit `scan_text_review` with the affected PDF pages. Routine OCR reminders remain separate.
 
 An accepted OCR correction adds the informational `ocr_cleanup` note alongside `ocr_review`. At most two additional orientation trials run on eligible image-only pages. Extraction uses upright layout coordinates and original PDF coordinates for artwork checks.
 

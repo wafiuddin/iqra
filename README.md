@@ -88,6 +88,10 @@ Choose **Samples → Arabic & Jawi** or **Comics & manga**. The first time you o
 
 ## Review a conversion
 
+The default **Intelligent balance** setting checks every new import. Iqra compares paragraphs with the lines it extracted. If formatting drops or repeats text, it tries simpler paragraphs and then individual lines. If a page is still missing, Iqra restores its image. Blank pages and removed print marks are listed in **Conversion notes**.
+
+For an older book, choose **Conversion → Rebuild book** to run the latest checks. Rebuilding replaces chapter and text edits and keeps one undo. Your PDF, saved book details and custom cover stay intact.
+
 Use **Start review** to compare the highest-priority page with the PDF. Each page appears once with all its notes. **Next issue** skips a page without marking it. **Mark reviewed** saves your progress in this browser. Use **Undo review** to go back or **Resume review** to return to the first unresolved page. Open **Conversion notes** to check routine OCR reminders and layout decisions. You can download a valid edition at any time.
 
 Use the [e-reader checklist](docs/DEVICE_CHECKS.md) to create a local test set with the eight examples and an extra footnote story, including source PDFs and both ebook formats.
@@ -171,6 +175,8 @@ Check the original PDF for punctuation, diacritics, numbers and similar dotted l
 ## What “book quality” means here
 
 Iqra generates semantic EPUB content with metadata, a cover, a linked contents document, source-page navigation and adjustable type. It preserves emphasis where detected. Printed contents become selectable rows when Iqra can recover their structure. Iqra follows PDF links and unique bookmarks. It can also match a unique heading if the printed number agrees or other headings confirm the same page offset. Uncertain destinations stay as plain text. Recognized indexes keep individual entries and subentry indentation.
+
+Iqra looks for enlarged initials, numbered chapter artwork and bullets drawn beside lists. On English scans with a damaged text layer, it rereads suspicious lines at two sizes and flags uncertain words for comparison. A typo already present in the extracted lines can pass the paragraph check.
 
 When a superscript number uniquely matches a small-print footnote on the page, Iqra moves the note to the end of the chapter. Select the number in the preview and use **Back to text** to return. Both exports include a return link on each matched note. Small corrections preserve nearby formatting and note links. If you change a reference, **Restore block text** brings back the saved paragraph and its links before you save. The text of an unmatched note stays available for review.
 

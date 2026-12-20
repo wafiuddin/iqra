@@ -88,9 +88,17 @@ This is the conversion regression history. Each row pairs an observed failure or
 
 ### Digital book layouts
 
+- **Title suggestions.** Remove a separate trailing file service domain from an embedded title only when the filename repeats the exact host, it looks like a document service and a multiword title remains. Keep ordinary domains in titles. Never rewrite saved edits. See `test_metadata.py`.
 - **Nested chapters and linked contents.** Preserve genuine shallower bookmarks. Require forward contents links and matching prominent printed headings before promoting nested bookmarks. Allow only link underlines and a heading separator fully explained by the linked text. Keep unresolved artwork and actual tables intact. Combine a part label and title only when both agree with the same destination and outline. See `backend/contents.py`, `backend/page_layout.py`, `test_linked_contents.py` and `test_page_layout.py`.
 - **Opening pages.** Reattach a large initial using size, position and the surrounding prose. Keep a small chapter graphic with its heading through the editor, reader and exports. Rejoin centered bold subheads when the line wraps on the next page and preserve the source span. Keep sequential hanging endnotes separate. See `backend/openings.py`, `test_openings.py` and `browser/chapter-mark.spec.cjs`.
 - **Drawn bullets and frames.** Confirm recurring filled circles beside text before making list items. Protect repeated centered list headings even when the list starts overleaf. A page containing only the clipped bottom edge of a continued box may be omitted with cleanup in Automatic. Keep complete drawings, real text, links and annotations. See `test_page_layout.py`.
+
+### Automatic page checks
+
+- **Reading order and text loss.** In `backend/quality.py`, compare row identities before and after sorting. Restore geometric order if sorting loses or repeats a row. Compare ordinary paragraphs with the accepted lines in sequence, ignoring wrap punctuation, spacing and case. Retain combining marks and digits. Only structured rows can reorder labels, subject to character, number and local sequence checks. Prefer simple paragraphs when rich formatting fails, then keep individual lines with their runs. Never silently accept a partial result. See `test_quality.py`.
+- **Unrepresented sheets.** Clear paragraph continuation on an empty candidate so an adjacent text span cannot hide a gap. Account for selected source pages using block spans and explicit omissions. Restore a missing sheet as an image in physical order before attaching chapter endnotes. A failed OCR attempt on a page with native text cannot establish a blank sheet, even in explicit reflow. Preserve sparse, centered display scans in Automatic while respecting RTL recognition and existing scan handling. See `test_quality.py` and `test_scan_text.py`.
+- **Numbered openings.** A chapter mark followed by a heading already supplies the visible title. Suppress the extra preview title even when the outline also includes a number. Keep the mark, heading and opening text together at phone and desktop widths. See `browser/chapter-mark.spec.cjs`.
+- **Scope.** The comparison starts from accepted lines after cleanup. It cannot certify OCR accuracy, every link or the original reading order. Check the source, saved chapters, paginated reader and both downloads independently. Keep repairs evidence-based and local to the affected page.
 
 ### Saved projects, reader and export
 
