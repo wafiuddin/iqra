@@ -25,7 +25,7 @@ from .structured_text import refine_structured_blocks
 from .branding import title_page_mark
 from .print_layout import masked_blank, note_continuation, paper_mask, photo_captions, split_notes, visible_link
 from .rtl_ocr import ARABIC
-from .columns import divided_sections, framed_columns, three_columns, uneven_columns
+from .columns import divided_sections, framed_columns, ruled_columns, three_columns, uneven_columns
 from .word_wrap import join_runs as _join_runs, printed_compounds, year_continuation
 from .native_rtl import native_text_dict
 from .storage import ocr_directory, resolve_ocr_language
@@ -1193,10 +1193,15 @@ def extract_document(pdf_path: str, assets_dir: str, settings: dict, progress_pa
                     sections = divided_sections(lines, info["width"], body_size)
                 if sections is None:
                     sections = framed_columns(lines, info["width"], body_size)
+                # Only an independently verified pair can explain a printed
+                # rule. Keep the no-drawings guard on all other layouts.
+                check_rule = sections is None and bool(drawings) and not page.rotation
+                if check_rule:
+                    sections = ruled_columns(lines, info["width"], body_size, drawings)
                 if sections is not None:
                     # A page-wide gutter can hide a third article or ignore
                     # changing margins on opposite sides of a divider.
-                    if not (info["images"] or drawings):
+                    if not info["images"] and (not drawings or check_rule):
                         section_blocks = _section_blocks(page, lines, sections, body_size, settings)
                     if section_blocks:
                         columns = sections[0][1]

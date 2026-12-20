@@ -23,6 +23,16 @@ pdf, rows = three_pdf(), triples()
 `);
 });
 
+for (const [x, kind] of [[267,'gutter'], [372,'title']]) {
+  test('a single rule keeps unequal articles in order · ' + kind, async ({page, request}, info) => {
+    await checkColumns(page, request, info, kind, ['L01','L12','R01','R12'], `
+from test_column_rules import ruled_pdf
+from test_uneven_columns import ITALIC as EMPHASIS, reading_order
+pdf, rows = ruled_pdf(${x}, '${kind}'), reading_order(${x}, 'none')
+`);
+  });
+}
+
 async function checkColumns(page, request, testInfo, key, targets, fixture) {
   const root = path.resolve(__dirname, '../..');
   const {encoded, order, emphasis} = JSON.parse(execFileSync(path.join(root, '.venv/bin/python'), ['-c', `

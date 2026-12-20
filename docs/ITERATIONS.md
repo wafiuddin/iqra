@@ -18,6 +18,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 12 | [Match precise source destinations and read three columns](ROADMAP-12.md) | [Results](#iteration-12) | `git log -1 -- docs/ROADMAP-12.md` |
 | 13 | [Read Arabic and Jawi in a Latin-language book](ROADMAP-13.md) | [Results](#iteration-13) | `git log -1 -- docs/ROADMAP-13.md` |
 | 14 | [Open the intended chapter and spread half](ROADMAP-14.md) | [Results](#iteration-14) | `git log -1 -- docs/ROADMAP-14.md` |
+| 15 | [Read newspaper columns across a single printing rule](ROADMAP-15.md) | [Results](#iteration-15) | `git log -1 -- docs/ROADMAP-15.md` |
 
 ## Iteration 1
 
@@ -249,3 +250,11 @@ The [chapter comparison](EXPORT_CHECKS.md) found all 22 altered cases missed in 
 The rotated manga previously opened EPUB screen 2 after resuming the second half on screen 3. The physical side now reaches [File preview](FILE_PREVIEW.md) independently of storage. Only a verified adjacent pair in the saved download permits advancing. All 16 screen and spread tests passed, including legacy marker coverage after forwarding new stylesheet arguments through its test wrapper. Four browser checks passed with both formats, both directions, reload, zoom, undo and repeated dialog opens. All 66 palette checks passed.
 
 A page with a thin vertical rule showed the first sentence of the second article immediately after the first sentence of the first article. The same issue appeared under a ruled headline.
+
+## Iteration 15
+
+### Thin rule below the headline or between articles
+
+Before the change 14 of 18 cases failed. All four asymmetric articles started the right column too soon. Ten uncertain pages lost their artwork. The [new rule checks](COLUMNS.md#thin-printing-rules) passed 20 cases with EPUBCheck enabled after adding two numbered captions. The broader structural run passed 200. The 235-word and 247-word articles and a protected diagram passed EPUBCheck in both formats without warnings. Both reader checks preserved 24 ordered paragraphs, italics and search destinations at desktop and phone widths.
+
+In a separate title-page test Iqra filled the author with a publisher on page 1. The full Malay title and author appeared on page 3. An independent check also showed that the book package could change a language or page direction without triggering an export warning.

@@ -1,6 +1,10 @@
 """Conservative evidence for horizontal prose columns."""
+import re
 from statistics import median
 import unicodedata
+
+
+_CAPTION = re.compile(r"^(?:table|tabel|jadual|fig(?:ure|\.)?|gambar|rajah)\s+(?:\d+[a-z]?|[ivxlcdm]+)\b", re.I)
 
 
 def _native_prose(lines):
@@ -68,6 +72,57 @@ def _clear_section(rows, middle, body, start, end):
                     or row["size"] < body * .85):
                 return False
     return True
+
+
+def ruled_columns(lines, width, body, drawings):
+    """Recognize one thin stroke in the gutter or below a shared headline."""
+    if not drawings or not 10 <= len(lines) <= 350:
+        return None
+    layout = uneven_columns(lines, width, body)
+    if not layout:
+        return None
+    # Two likely articles with unexplained marks cannot safely fall back to
+    # reading across each baseline. Preserve them unless the whole rule fits.
+    if len(drawings) != 1:
+        return ()
+    rule, = drawings
+    if (rule["type"] != "s" or rule["closePath"] or len(rule["items"]) != 1
+            or rule["items"][0][0] != "l" or rule["dashes"] != "[] 0"
+            or not 0 <= rule["width"] <= min(1.5, body * .15)):
+        return ()
+    rows = sorted(lines, key=lambda row: (row["bbox"][1], row["bbox"][0]))
+    middle, _ = layout
+    headline = rows[0] if rows[0]["size"] >= 1.24 * body else None
+    prose = rows[1:] if headline else rows
+    start, end = (headline["bbox"][0], headline["bbox"][2]) if headline else (0, width)
+    if (not _clear_section(prose, middle, body, start, end)
+            or any(_CAPTION.match(row["text"]) for row in rows)
+            or any(run.get("superscript") for row in rows for run in row["runs"])
+            or any(row["size"] > body * 1.15 or len(row["text"].split()) < 3
+                   or sum(c.isalpha() for c in row["text"]) < 10 for row in prose)):
+        return ()
+
+    top = min(row["bbox"][1] for row in prose)
+    bottom = max(row["bbox"][3] for row in prose)
+    title_end = headline["bbox"][3] if headline else 0
+    if title_end + body > top:
+        return ()
+    x0, y0, x1, y1 = rule["rect"]
+    if x0 == x1:
+        left = max(r["bbox"][2] for r in prose if r["bbox"][0] < middle)
+        right = min(r["bbox"][0] for r in prose if r["bbox"][0] >= middle)
+        if (not left + .5 * body <= x0 <= right - .5 * body or y0 < title_end + .5 * body
+                or abs(y0 - top) > 3 * body or abs(y1 - bottom) > 3 * body):
+            return ()
+    elif y0 == y1 and headline:
+        left = min(r["bbox"][0] for r in prose)
+        right = max(r["bbox"][2] for r in prose)
+        if (not title_end + .5 * body <= y0 <= top - .5 * body
+                or x0 > left + 3 * body or x1 < right - 3 * body):
+            return ()
+    else:
+        return ()
+    return ((rows, layout),)
 
 
 def divided_sections(lines, width, body):

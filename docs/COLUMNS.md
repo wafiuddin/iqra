@@ -16,14 +16,14 @@ Three articles can also look like two columns when the margins are uneven. Iqra 
 
 Automatic mode preserves the sheet when a likely divider has too little space, an uncertain margin, a sidebar, another crossing line, artwork, an active link or a change of direction. A preserved image keeps the appearance of a link without making it clickable. The original PDF remains available.
 
-Scanned text, right-to-left text, drawings, pictures and unresolved rotations do not enter the new detector. Existing rules for contents, indexes, tables and complex layouts still apply. Two lists of short labels or dates alone are insufficient evidence.
+Scanned text, right-to-left text, pictures and unresolved rotations stay outside the detector. A separate check handles one [thin printing rule](#thin-printing-rules) on a pair of articles. Existing rules for contents, indexes, tables and complex layouts still apply. Two lists of short labels or dates alone are insufficient evidence.
 
 ## Regression checks
 
 Run these tests from the repository root and use the [isolated browser setup](AI_CONTEXT.md#browser-tests-in-a-separate-library) for the [single pair](../tests/browser/uneven-columns.spec.cjs) and [divided page](../tests/browser/column-sections.spec.cjs).
 
 ```sh
-.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py tests/test_column_edges.py tests/test_three_columns.py
+.venv/bin/python -m pytest -q tests/test_uneven_columns.py tests/test_column_guards.py tests/test_column_sections.py tests/test_column_edges.py tests/test_three_columns.py tests/test_column_rules.py
 ```
 
 The [fixture](../tests/test_uneven_columns.py) draws the rows in shuffled order on a 612-point sheet. The second column starts at 267, 325 or 372 points. Five of seven cases failed before the fix. All seven now pass.
@@ -61,3 +61,13 @@ In cycle 12, two asymmetric [three-column sheets](../tests/test_three_columns.py
 Each of three groups now needs five substantial body lines, at least four starts in their common vertical span and a clear margin. Both gutters must stay empty for the full height of the articles. An optional wide title must sit above the body. Each article is checked separately. The complete set of sections also has to account for every original line exactly once.
 
 The four clear sheets keep all 27 paragraphs and the three italic passages in the saved book and both formats. The browser check follows the first and last line of each article at desktop and phone widths. The remaining tests check uncertain layouts, links and a simulated error that repeats a line from another column in place of an omitted one. Each fallback must keep the original sheet in both formats.
+
+## Thin printing rules
+
+A publisher may draw a thin line in the gutter or below a headline. In cycle 15, adding either line to the [newspaper example](../tests/test_column_rules.py) put the first sentence on the right before the second sentence on the left. All four unequal layouts interleaved the articles. Both centered controls passed. Ten ambiguous layouts also lost their original appearance.
+
+Iqra first needs two independent groups of native prose that pass the ordinary gutter checks. It can then account for one straight, solid stroke up to 1.5 points thick. A vertical rule must run between the columns, clear of all text, from near their top to near their bottom. A horizontal rule must reach across both columns in the space between the shared headline and the first body line.
+
+Short labels, numbered table or figure captions, extra strokes, boxes, text crossings, diagrams and active links make the order uncertain. Automatic mode retains the sheet in those cases. This check cannot remove a drawing from a three-column page or a page with multiple sections. The separate table and contents checks still run first.
+
+All six clear variants keep the title, 24 paragraphs and four italic lines in order. The 267-point example with a vertical rule retains 235 words. The 372-point example with a line under the headline retains 247. EPUBCheck reported zero errors and warnings for both formats of both examples and for an uncertain diagram preserved as a single sheet. The regression tests compare twelve regions of each preserved sheet with the PDF and check the exact image bytes in each download.

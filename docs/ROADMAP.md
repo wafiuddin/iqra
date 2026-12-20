@@ -1,10 +1,10 @@
-# Iqra roadmap · Iteration 15
+# Iqra roadmap · Iteration 16
 
-[Previous plan](ROADMAP-14.md) · [Results](ITERATIONS.md#iteration-14)
+[Previous plan](ROADMAP-15.md) · [Results](ITERATIONS.md#iteration-15)
 
-## Read newspaper columns across a single printing rule
+## Recognize Malay and Indonesian credits and protect the package metadata
 
-1. Reproduce alternating sentences when a newspaper adds a thin rule through the gutter or beneath its heading. Confirm the issue at two asymmetric widths and keep the centered control.
-2. Check that only an isolated, thin rule clear of the text can be ignored. Preserve graphics, tables and unclear marks. Compare both articles, italics and first and last lines against the PDF, the resized reader and both files.
+1. Keep searching past a publisher, translator, illustrator or connective phrase on the half-title. Recognize printed or scanned Malay and Indonesian author labels on page 3, including a name on the next line. Verify the reader, editable fields and both downloads.
+2. Check publication title, author, credit role, language and reading direction against the saved book. Test missing credits, script overrides and altered packages. Keep current formats readable.
 
 Run the [release checks](VALIDATION.md#run-the-checks) against the original examples. Record the results, limitations and next decision in the [development log](ITERATIONS.md). Keep [physical checks](DEVICE_CHECKS.md) open until tested on hardware.
