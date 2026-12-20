@@ -300,3 +300,7 @@ Check both actual archives after packaging. Resolve a printed row from the saved
 ## Shared introductions and conclusions
 
 For [two articles](COLUMNS.md#shared-introductions-and-conclusions), establish the shared vertical range and whitespace before separating a full-width introduction or closing paragraph. A large heading in one article does not start a chapter by size alone. Preserve explicit chapter signals. Run `test_column_edges.py` and both checks in `browser/column-sections.spec.cjs`.
+
+## Disputed second readings
+
+Keep the additional Arabic vote separate from import and from missing final hamza recovery. Withhold misleading proposals only with strong support for the saved reading. Never silently change a number, name or Jawi word. Preserve real corrections and check both-wrong controls in `test_line_review_disputes.py`.

@@ -39,7 +39,7 @@ def test_variants_use_one_read_only_crop_and_three_bounded_sizes():
 def test_accept_only_one_final_hamza_change(monkeypatch, alternate, score, offered):
     line = dict(text=SAVED, retry=SAVED, reason="")
     monkeypatch.setattr(rtl_ocr, "review_crops", lambda *args: [[(alternate, score)]])
-    line_review._check_hamza([(line, None)])
+    line_review._check_arabic([(line, None)])
     assert line == dict(text=SAVED, retry=CORRECT if offered else SAVED,
                         reason="Check the final hamza" if offered else "")
 
@@ -52,7 +52,7 @@ def test_accept_only_one_final_hamza_change(monkeypatch, alternate, score, offer
 def test_competing_hamzas_are_never_combined_or_ranked(monkeypatch, last, offered):
     line = dict(text=SAVED, retry=SAVED, reason="")
     monkeypatch.setattr(rtl_ocr, "review_crops", lambda *args: [[(SAVED, .99), (CORRECT, .80), (last, .95)]])
-    line_review._check_hamza([(line, None)])
+    line_review._check_arabic([(line, None)])
     assert line == dict(text=SAVED, retry=CORRECT if offered else SAVED,
                         reason="Check the final hamza" if offered else "")
 
@@ -185,7 +185,19 @@ def test_final_hamza_across_type_sizes_and_cleanup(tmp_path, monkeypatch):
                     totals["missing_hamza"] += 1
                 else:
                     totals["other_errors"] += 1
+            elif saved["retry"]:
+                if saved["text"] == truth:
+                    assert line == dict(saved, retry=None)
+                    totals["protected"] += 1
+                elif saved["retry"] == truth:
+                    assert line == saved
+                    totals["retained"] += 1
             if saved != line:
+                if line["retry"] is None:
+                    assert saved["retry"] and saved["retry"] != saved["text"]
+                    assert saved["retry"] != truth and line == dict(saved, retry=None)
+                    totals["withheld"] += 1
+                    continue
                 assert saved["retry"] == saved["text"]
                 assert line == dict(saved, retry=truth, reason="Check the final hamza")
                 assert saved["text"] != truth

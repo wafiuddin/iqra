@@ -121,6 +121,16 @@ def compare_page(page, language, truth, counts):
                 elif any(text == expected[:i] + "ى" + expected[i + 1:]
                          for i, c in enumerate(expected) if c == "ئ"):
                     counts["missing"] += 1
+            elif second:
+                if text == expected:
+                    assert line["retry"] is None and line["reason"]
+                    counts["protected"] += 1
+                elif second == expected:
+                    assert line["retry"] == second
+                    counts["retained"] += 1
+                else:
+                    counts["neither"] += 1
+                    counts["neither_withheld"] += int(line["retry"] is None)
             if line["reason"] == "Check the final hamza":
                 assert line["retry"] == expected != text == second
                 counts["helpful"] += 1

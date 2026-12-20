@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
 
@@ -20,6 +21,7 @@ from backend.storage import ROOT, book_dir, ocr_directory, resolve_ocr_language
 
 FINAL_MAQSURA = re.compile(r"(?<=[ء-غف-ي])ى(?=$|[\s.,:;!?؛،؟…»”)\]])")
 MAX_HAMZA_CHECKS = 12
+MAX_DISPUTE_CHECKS = 6
 
 
 class LineReviewRequest(StrictModel):
@@ -179,12 +181,64 @@ def _crop(image, row):
     return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
 
 
-def _check_hamza(candidates):
-    """Offer only one distinct, supported word-final ى → ئ and no other edits."""
+def _hamza_forms(text):
+    return {text[:m.start()] + "ئ" + text[m.end():] for m in FINAL_MAQSURA.finditer(text)}
+
+
+def _arabic_letters(text):
+    return all("ء" <= c <= "ي" for c in text if c.isalpha())
+
+
+def _disputed_word(text, retry):
+    """Consider one Arabic word only. Leave numbers, marks and punctuation alone."""
+    saved, proposed = text.split(), retry.split()
+    if len(saved) != len(proposed) or retry in _hamza_forms(text):
+        return None
+    changed = [i for i, (a, b) in enumerate(zip(saved, proposed)) if a != b]
+    if len(changed) != 1:
+        return None
+    i = changed[0]
+    if any(c.isdigit() or unicodedata.combining(c) for c in saved[i] + proposed[i]):
+        return None
+    if re.sub("[ء-غف-ي]", "", text) != re.sub("[ء-غف-ي]", "", retry):
+        return None
+    return i
+
+
+def _supports_saved(text, retry, variants):
+    """Only withhold a disputed proposal when the crop readings favor the saved line."""
+    if len(variants) != 3 or any(value == retry for value, _ in variants):
+        return False
+    if sum(value == text and .80 <= score <= 1 for value, score in variants) >= 2:
+        return True
+
+    # A lost hamza can occur in a name. Require all three readings to confirm
+    # that same word and at least one to reproduce the entire saved sentence.
+    words = text.split()
+    index = _disputed_word(text, retry)
+    if index is None or not any(value == text for value, _ in variants):
+        return False
+    word, other = words[index], retry.split()[index]
+    loss = ((word.startswith("أ") and other == "ا" + word[1:]) or word in _hamza_forms(other))
+    if not loss:
+        return False
+    for value, score in variants:
+        observed = value.split()
+        if not .70 <= score <= 1 or len(observed) != len(words) or observed[index] != word:
+            return False
+    return True
+
+
+def _check_arabic(candidates):
+    """Share one batch between matching and disputed lines, with separate limits."""
     readings = rtl_ocr.review_crops([crop for _, crop in candidates], ocr_directory())
     for (line, _), variants in zip(candidates, readings):
         text = line["text"]
-        allowed = {text[:m.start()] + "ئ" + text[m.end():] for m in FINAL_MAQSURA.finditer(text)}
+        if text != line["retry"]:
+            if _supports_saved(text, line["retry"], variants):
+                line["retry"] = None  # Keep the warning and original crop for manual review.
+            continue
+        allowed = _hamza_forms(text)
         choices = {retry for retry, score in variants if .80 <= score <= 1 and retry in allowed}
         if len(choices) == 1:
             line.update(retry=choices.pop(), reason="Check the final hamza")
@@ -201,7 +255,7 @@ def compare(page, blocks, language, renewed=False, check_hamza=True):
             if target:
                 candidates.append((number, row, target))
     lines = []
-    hamza = []
+    hamza, disputes = [], []
     # The RTL worker selects one language for the entire page. Never use
     # an Arabic probe on a Jawi reading, even when the two strings coincide.
     codes = language.split("+")
@@ -220,12 +274,15 @@ def compare(page, blocks, language, renewed=False, check_hamza=True):
                 retry, reason = None, "Check similar letters and digits"
             lines.append(dict(number=number, block=block, text=text, retry=retry, image=crop,
                               reason=reason))
-            if (arabic and len(hamza) < MAX_HAMZA_CHECKS and retry == text
+            if (arabic and retry and _arabic_letters(text)
                     and row.get("_rtl_model") == "ara" and row.get("_logical") and row.get("_review_crop")
-                    and FINAL_MAQSURA.search(text) and all("ء" <= c <= "ي" for c in text if c.isalpha())):
-                hamza.append((lines[-1], row["_review_crop"]))
-    if hamza:
-        _check_hamza(hamza)
+                    and _arabic_letters(retry)):
+                if retry == text and len(hamza) < MAX_HAMZA_CHECKS and FINAL_MAQSURA.search(text):
+                    hamza.append((lines[-1], row["_review_crop"]))
+                elif retry != text and len(disputes) < MAX_DISPUTE_CHECKS and _disputed_word(text, retry) is not None:
+                    disputes.append((lines[-1], row["_review_crop"]))
+    if hamza or disputes:
+        _check_arabic(hamza + disputes)
     lines.sort(key=lambda line: not line["reason"])
     return {"lines": lines[:80], "skipped": len(rows) - min(len(lines), 80)}
 

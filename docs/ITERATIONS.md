@@ -14,6 +14,7 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) | `ac20a08` through `f2b024a` |
 | 9 | [Unequal columns and release verification](ROADMAP-09.md) | [Results](#iteration-9) | `daacef2` through `62492c8` |
 | 10 | [Edited books, section order and scan review](ROADMAP-10.md) | [Results](#iteration-10) | `git log -1 -- docs/ROADMAP-10.md` |
+| 11 | [Protect article order, OCR decisions and reading links](ROADMAP-11.md) | [Results](#iteration-11) | `git log -1 -- docs/ROADMAP-11.md` |
 
 ## Iteration 1
 
@@ -195,3 +196,9 @@ Fourteen deliberately redirected or broken links across EPUB and KEPUB passed th
 ### Open and close two articles
 
 The initial test reproduced 16 failures across 17 [newspaper layouts](COLUMNS.md#shared-introductions-and-conclusions). Twelve clear cases now retain one chapter, both articles, a local subheading and the italic closing line when present. Five uncertain cases preserved the sheet. The 186 distinct backend cases included a separate real chapter label. Two Chrome tests reached each article and the material above and below it at both widths.
+
+### Reject doubtful alternative readings
+
+On 350 synthetic Arabic renderings, the optional [extra review](OCR_REVIEW.md#disputed-reading-results) withheld all 22 proposals that would have damaged a correct line and kept all ten useful repairs. Three suggestions remained wrong when both readings were wrong. Additional review averaged 8.4 ms per page. The 34 Jawi lines stayed correct. All 69 OCR checks and nine more integrated browser cases passed. The full kit had 640 matching screens and 320 working reflowable targets.
+
+Two new browser probes landed at the previous paragraph when the selected page had a heading of its own. Moving a source marker within valid XHTML also redirected two ebooks from screen 2 to screen 9. Three-column layouts exposed another ordering issue.

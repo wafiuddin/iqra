@@ -12,6 +12,16 @@ The Arabic reader sometimes reads `ئ` as `ى` at the end of a word. For example
 - Iqra reuses the first upright scan in memory. The isolated OCR worker checks up to 12 eligible line crops in one batch. Lanczos resampling produces three versions at 40% height and 40%, 32% and 26% width. The first two get white borders of a quarter of the new height, the last gets 15%. The original crop shown to the reader stays unchanged. A missing or timed-out batch leaves the comparison as it was.
 - Each eligible reading must score at least 80 out of 100 and change exactly one word-final `ى` to `ئ`. Every other character, number, space and mark must agree. If different words qualify, Iqra withholds the proposal. There is no spelling substitution during import, save or export.
 
+### Check disputed Arabic words
+
+An ordinary second reading can drop a hamza in a name, as in `أحمد` becoming `احمد`, or change the dots on a letter. When the saved line has strong support, **Check dots and vowel marks** keeps the printed crop visible but offers no replacement. You can still type a correction.
+
+Up to six disputed lines share the same crop request as the 12 matching lines above. Only a single changed Arabic word qualifies. Changes to digits, vowel marks, punctuation, several words or an added final hamza stay outside this check. Uncertain scans, mixed scripts and Jawi skip the vote.
+
+- If any crop reproduces the proposed line, keep the proposal. Otherwise, withhold it when at least two of three readings match the complete saved line at 80 or higher.
+- For a single lost initial `أ` or final `ئ`, also withhold the proposal if all three readings score at least 70 and reproduce the same saved word at the same position, with equal word counts and at least one exact saved sentence.
+- Missing or inconclusive evidence leaves the existing comparison alone. No text changes without the reader's approval.
+
 ### Check a capital I
 
 When Indonesian is enabled, including automatic recognition with Indonesian installed, a second reading can mistake a word-initial capital `I` for a lowercase `l`. If that single change before a lowercase Latin letter is the only difference, Iqra flags the line and leaves the correction to you. For example, the second reading of a printed name changed `Iwan` to `lwan`. The opposite direction can still appear as a proposal.
@@ -74,11 +84,31 @@ Nine errors still received no suggestion. The 80 eligible lines in 29 batches to
 | Default 20 pt, held aside | 12 | 6 | 5 / 5 | 0 | 437 ms | 207 ms |
 | Noto Naskh 20 pt, held aside | 12 | 6 | 4 / 5 | 0 | 426 ms | 196 ms |
 
-When the two initial readings already disagree, the crop check stays off. In several such cases the ordinary second reading lost a correctly recognized hamza, including `أحمد` read as `احمد`. Compare both against the print before accepting a change.
+The table measures the matching-line check from cycle 10. The [disputed-word check](#disputed-reading-results) was measured separately.
 
 The Indonesian controls cover 16 sentences printed at 14 and 19 pt in two fonts. Times retained all 16 initial pronouns. Helvetica misread all 16 as `la`. Both fonts retained eight intentionally lowercase notes each. The new guard withheld two incorrect proposals in Helvetica, one for `Ibu` and one for `Iwan`. The reverse correction from `lbu` to `Ibu` was still available. There were no incorrect proposals left in the 64 controls. The first two readings took 2,547 ms for Helvetica and 2,542 ms for Times. Comparison added 8 ms per font.
 
 A separate Indonesian-only Tesseract raw-line experiment at 60% scale with 12% white padding recovered 11 of 15 agreed pronoun errors on the new Helvetica lines and all six earlier pronoun errors. It also proposed wrong capitals on five of eight correctly lowercase Helvetica lines and three of eight Times lines. That experiment stays out of the app. These synthetic results cannot predict other fonts or print quality.
+
+### Disputed reading results
+
+The [extra Arabic pages](../tests/test_line_review_disputes.py) repeat 32 new sentences in four settings. A second reading can improve a wrong line, damage a correct line or disagree with both the first reading and the print. The table counts just these disagreements. The first two rows reuse the test sets above.
+
+| Printed lines | Useful proposals retained | Harmful proposals withheld | Both readings wrong, proposals withheld |
+| --- | ---: | ---: | ---: |
+| Earlier 126 Arabic lines | 2 / 2 | 15 / 15 | 1 / 2 |
+| Additional 96 Arabic lines | 2 / 2 | 4 / 4 | 0 / 1 |
+| Default 22 pt, 32 lines | 1 / 1 | 2 / 2 | — |
+| Default 16 pt, 32 lines | 2 / 2 | — | 1 / 1 |
+| Noto Naskh 21 pt, 32 lines | 1 / 1 | 1 / 1 | 0 / 1 |
+| Noto Naskh 19 pt, 32 lines | 2 / 2 | — | — |
+| All 350 lines | 10 / 10 | 22 / 22 | 2 / 5 |
+
+Three proposals remained incorrect where both initial readings were wrong. A separate Jawi check retained all 34 lines across five difficult sheets and one original story page without running Arabic votes. Continue checking the printed crop, especially where a proposal looks plausible.
+
+In a separate API check, the third line of a 24 pt Arabic scan kept `هادئ` and no longer offered `هادى`. The fourth line still offered the correct `القارئ`. Opening review left the book unchanged. After accepting that one edit, both downloaded files matched the saved paragraphs and the original PDF bytes were unchanged.
+
+One local replay used the same first two OCR passes for both comparisons and alternated their order across 85 pages. Setting `MAX_DISPUTE_CHECKS` to zero in the test process yielded 213 crops in 81 batches and 5.340 seconds of comparison time. The six-line cap yielded 244 crops in 83 batches and 6.050 seconds. The difference was about 8.4 ms per page. This excludes the initial OCR passes, PDF preparation and human review.
 
 ### Earlier difficult pages
 
