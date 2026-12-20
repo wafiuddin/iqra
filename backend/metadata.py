@@ -32,6 +32,12 @@ BYLINE = re.compile(r"^(?:by\s+|written\s+by\s+|author\s*:\s*|"
                     + _RTL_AUTHOR_LABEL + r"(?:\s*:\s*|\s+))(.+)$", re.I)
 BYLINE_LABEL = re.compile(r"^(?:by|written by|author\s*:?|"
                           + _RTL_AUTHOR_LABEL + r"\s*:?)$", re.I)
+# These labels occur in both Malay and Indonesian. PDFs often omit /Lang.
+# Keep the remainder separate so a label on its own can use a nearby row.
+_MS_ID_BYLINE = re.compile(r"^(?:ditulis oleh|oleh|pengarang|penulis)(?:\s*:\s*|\s+|$)(.*)$", re.I)
+_MS_ID_OTHER = re.compile(
+    r"^(?:penerbit|diterbitkan|hak cipta|terjemahan|diterjemahkan|penerjemah|penterjemah|"
+    r"ilustrasi|ilustrator|penyunting|disunting|penyusun|disusun)(?: oleh)?(?:\s*:\s*|\s+|$)(.*)$", re.I)
 AUTHOR_LOCATIONS = {"london", "new york", "boston", "toronto", "chicago", "paris", "new delhi", "singapore", "malaysia", "united states", "great britain"}
 
 
@@ -87,6 +93,10 @@ def _page_lines(page, data):
 
 def _looks_title(line):
     text = line["text"]
+    local = _MS_ID_BYLINE.match(text)
+    # A display title can itself start with "Penulis" or "Oleh".
+    if local and (not local[1] or _ms_id_name(local[1])):
+        return False
     return (2 <= len(text) <= 180 and 1 <= len(text.split()) <= 18
             and not GENERIC.fullmatch(text) and not DETAILS.search(text)
             and not CHAPTER.match(text) and not BYLINE.match(text) and not BYLINE_LABEL.match(text)
@@ -99,6 +109,8 @@ def _looks_author(value, explicit=False):
     if not value or len(value) > 150 or GENERIC.fullmatch(value) or DETAILS.search(value) or TOOLS.search(value):
         return False
     if value.casefold() in AUTHOR_LOCATIONS or any(c in value for c in "@/:;!?0123456789"):
+        return False
+    if _MS_ID_BYLINE.match(value) or _MS_ID_OTHER.match(value):
         return False
     if CHAPTER.match(value) or value.endswith(","):
         return False
@@ -152,6 +164,66 @@ def _looks_author(value, explicit=False):
     return all(word.casefold() in particles or next((c for c in word if c.isalpha()), "").isupper() for word in words)
 
 
+def _ms_id_name(value):
+    """'Oleh' also introduces prose. Require name-like casing even after a label."""
+    if not value or len(value) > 150 or BYLINE.match(value) or BYLINE_LABEL.match(value):
+        return False
+    for person in re.split(r"\s+dan\s+", value, flags=re.I):
+        if not _looks_author(person, explicit=True):
+            return False
+        words = person.split()
+        if words[0].casefold() in {"sebab", "kerana", "karena", "yang", "itu", "ini", "buku", "dan", "adalah", "pihak"}:
+            return False
+        if any(not word[0].isupper() and word.casefold() not in {"bin", "binti", "al", "de", "van", "von"}
+               for word in words):
+            return False
+    return True
+
+
+def _adjacent_credit(previous, line):
+    gap = line["bbox"][1] - previous["bbox"][3]
+    aligned = ((previous["centered"] and line["centered"])
+               or abs(line["bbox"][0] - previous["bbox"][0]) < 20)
+    return aligned and -previous["size"] * .35 <= gap < max(35, previous["size"] * 2)
+
+
+def _ms_id_label_above(lines, index, *, nearby=True):
+    if index == 0:
+        return None
+    previous = lines[index - 1]
+    label = _MS_ID_BYLINE.match(previous["text"]) or _MS_ID_OTHER.match(previous["text"])
+    if label and not label[1] and (not nearby or _adjacent_credit(previous, lines[index])):
+        return label
+    return None
+
+
+def _ms_id_credit(lines, index):
+    """Return a printed Malay or Indonesian credit and its original evidence."""
+    text = lines[index]["text"]
+    inline = _MS_ID_BYLINE.match(text)
+    if inline:
+        start, value = index, inline[1]
+    else:
+        above = _ms_id_label_above(lines, index)
+        if not above or above.re is not _MS_ID_BYLINE:
+            return None
+        start, value = index - 1, text
+    if not _ms_id_name(value):
+        return None
+    # "Terjemahan / Oleh / Mira" credits a translator, even across rows.
+    prefix = _ms_id_label_above(lines, start)
+    if prefix and prefix.re is _MS_ID_OTHER and lines[start]["text"].casefold().startswith("oleh"):
+        return None
+    if index + 1 < len(lines):
+        following = lines[index + 1]
+        if (re.match(r"^dan\s+", following["text"], re.I) and _adjacent_credit(lines[index], following)
+                and _ms_id_name(value + " " + following["text"])):
+            value += " " + following["text"]
+            index += 1
+    evidence = " ".join(line["text"] for line in lines[start:index + 1])
+    return "author", value, evidence, "high"
+
+
 def _flush_right(main, line):
     return (not main["centered"] and main["bbox"][2] > main["width"] * .7
             and abs(line["bbox"][2] - main["bbox"][2]) <= min(12, main["size"] * .4))
@@ -164,7 +236,7 @@ def _right_stack(group):
 def _title_groups(lines, body_size):
     candidates = []
     for index, line in enumerate(lines):
-        if not _looks_title(line):
+        if not _looks_title(line) or _ms_id_label_above(lines, index):
             continue
         # At least a clear display-sized heading or a size contrast with body
         # text is needed. Plain prose on the first page is not a book title.
@@ -304,6 +376,10 @@ def _credit(lines, group=None):
         text = _clean(line["text"])
         if line["bbox"][1] > line["height"] * .85:
             continue
+        local = _ms_id_credit(lines, index)
+        if local:
+            candidates.append(local)
+            continue
         match = BYLINE.match(text)
         editor = inline_editor.match(text)
         compiler = inline_compiler.match(text)
@@ -336,7 +412,11 @@ def _credit(lines, group=None):
         size = group["main_line"]["size"]
         right_stack = _right_stack(group)
         names = []
-        for line in lines:
+        for index, line in enumerate(lines):
+            # A translator or a distant name after a label cannot safely
+            # double as an unlabelled author.
+            if _ms_id_label_above(lines, index, nearby=False):
+                continue
             gap = line["bbox"][1] - bottom
             if (5 < gap < line["height"] * .32 and .35 * size <= line["size"] <= .85 * size
                 and (line["centered"] or abs(line["bbox"][0] - group["main_line"]["bbox"][0]) < 20
@@ -374,6 +454,7 @@ def _with_subtitle(group, lines):
         if (gap < minimum_gap or gap > (size * 2 if right_subtitle else maximum_gap)
             or not .3 <= line["size"] / size < .84
             or len(line["text"].split()) < 3 or not _looks_title(line)
+            or _MS_ID_BYLINE.match(line["text"]) or _MS_ID_OTHER.match(line["text"])
             or re.match(r"^(?:(?:edited|compiled) by|editors?\b|compilers?\b)", line["text"], re.I)
             or (not continuation and _looks_author(line["text"]))):
             break

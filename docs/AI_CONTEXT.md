@@ -328,3 +328,7 @@ Retain [chapter and document comparisons](EXPORT_CHECKS.md) in both formats, inc
 ## Ruled newspaper pages
 
 Retain the strict [printing-rule limits](COLUMNS.md#thin-printing-rules). Confirm the two articles independently, then verify the drawing. Keep doubtful graphics and numbered captions. Run test_column_rules.py and the column-sections browser tests.
+
+## Credits and package checks
+
+Keep [title-page evidence](MULTILINGUAL_CREDITS.md) separate from a publisher, role, connective phrase or low-confidence bare name. Preserve embedded choices, page references and user edits. Verify both [package records](EXPORT_CHECKS.md) independently, including explicitly changed roles and directions. Cover tests/test_multilingual_credits.py, tests/test_package_details.py and the multilingual-credits and metadata-scan browser suites.
