@@ -21,3 +21,5 @@
 .change-panel .change-mark > small { display: block; color: var(--accent); margin-bottom: 4px; }
 
 .change-panel .change-mark label { margin-top: 8px; font: 600 12px/1.5 system-ui, sans-serif; }
+
+.change-panel .change-description { font: 500 12px/1.6 system-ui, sans-serif; color: var(--ink); }

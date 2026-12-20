@@ -14,9 +14,16 @@ test('check only the selected changes on a narrow screen and preserve the other 
       id:'b'+n,type:'paragraph',text:'Saved text '+n+'.',source_page:n}]})),
     warnings:[{code:'columns',message:'Check both columns.',pages,severity:'warning'}],
     validation:{status:'passed',messages:[]},exports:{},settings:{start_page:1,cover_page:null,ocr:'off',mode:'auto'}};
+  // Older editions can carry formatting from before the last manual edit.
+  original.chapters[48].blocks[0].runs=[{text:'Reflowed text 49.',bold:true}];
   const rep=n=>[{id:'new'+n,type:'paragraph',text:'Reflowed text '+n+'.',source_page:n}];
   const groups=[49,50].map(n=>({chapter:n-1,pages:[n],saved:original.chapters[n-1].blocks,replacement:rep(n),
     images:{},warnings:[],uncertain_pages:n===50?[49]:[]}));
+  const art={id:'art',type:'image',text:'',source_page:49,src:'banner.png',alt:'Two boats by a jetty.'};
+  groups[0].saved.push(art);
+  groups[0].replacement.push({...art,alt:''});
+  groups[0].images['banner.png']='/api/books/original/assets/banner.png';
+  groups[0].changes={saved:[0,1],replacement:[0,1]};
   let book=original, discarded=0;
   const writes=[];
   await page.route('**/api/**',async route=>{
@@ -54,7 +61,11 @@ test('check only the selected changes on a narrow screen and preserve the other 
     await dialog.getByLabel('From page').fill('49');
     await dialog.getByLabel('Through page').fill('51');
     await button(page,'Compare pages').click();
-    await expect(dialog).toContainText('Saved text 49.');
+    const saved=dialog.locator('.change-group').first().locator('.retry-panes > section').nth(1);
+    await expect(saved).toContainText('Saved text 49.',{timeout:3000});
+    await expect(saved).not.toContainText('Reflowed text 49.');
+    await expect(dialog.locator('.change-description')).toHaveText([
+      'Image description · Two boats by a jetty.', 'Image description · None']);
     await expect(dialog).toContainText('Reflowed text 50.');
     await expect(dialog).toContainText('Unchanged pages · 51');
     expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);

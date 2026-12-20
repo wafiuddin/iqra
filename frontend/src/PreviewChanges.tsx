@@ -34,8 +34,10 @@ function Side({ rows, url, changes, focus, retained = [], keepable, onKeep }: {
         {retained.includes(index) ? (onKeep ? 'Keeping' : 'Skipping') : 'Review'} · {row.type.replace('-', ' ')} {index + 1}
       </small>}
       {row.src && <img src={url(row.src)} alt={row.alt || 'Page ' + row.source_page}/>}
+      {row.src && review?.has(index) &&
+        <p className="change-description">Image description · <bdi>{row.alt || 'None'}</bdi></p>}
       <p dir="auto">
-        {row.runs?.length ? row.runs.map((r, i) => <span key={i}
+        {row.runs?.length && row.runs.map(run=>run.text).join('') === row.text ? row.runs.map((r, i) => <span key={i}
           style={{ fontStyle:r.italic ? 'italic' : undefined, fontWeight:r.bold ? 'bold' : undefined }}>
           {r.superscript ? <sup>{r.text}</sup> : r.text}
           {r.note_id && <small> (note {r.text})</small>}

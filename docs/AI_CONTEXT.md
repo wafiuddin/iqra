@@ -384,3 +384,7 @@ Use the [paragraph eligibility rules](KEEP_PARAGRAPHS.md) on both proposal and a
 ## Given names and nested jumps
 
 Protect explicit roles when a person's name begins with Oleh. Retain the ambiguous unmarked Malay and Indonesian examples in test_credit_ambiguity.py. For [nested navigation](FILE_PREVIEW.md#returning-through-linked-screens), pop a link that leads straight back, keep the prior jump and clear stale history after a layout change. Exercise both file-preview.spec.cjs return paths.
+
+## Older draft corrections in comparison panes
+
+Treat the saved text as authoritative when legacy spans no longer reproduce it. Show both changed image descriptions, including an empty proposed description. Keep the narrow-screen comparison regression in preview-changes.spec.cjs. Never hide an edit behind stale formatting or a visually identical thumbnail.

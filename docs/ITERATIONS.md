@@ -388,3 +388,9 @@ An independent regression review found that *By Oleh Koval* could retain the wor
 The [file dialog](FILE_PREVIEW.md#returning-through-linked-screens) now keeps the last 32 screen jumps. A real exported contents → chapter → note fixture returned twice in EPUB and used the publication’s own backlink before returning to contents in KEPUB. Both paths ended with an empty history and unchanged saved edition. The type check, build and 66 contrast checks passed.
 
 The next cycle checks all the changes together and supplies the difficult examples for inspection without requiring a personal PDF.
+
+## Iteration 30
+
+### Reveal edits at risk during a page replacement
+
+A release review reproduced a saved correction hidden by obsolete formatting. The comparison showed *Reflowed text 49* on both sides even though the saved words were *Saved text 49*. The [narrow comparison test](../tests/browser/preview-changes.spec.cjs) failed before the fix and passed afterward. It also checks that an image description and an empty replacement are visible under identical thumbnails. The two production builds matched and all 66 contrast tests passed.
