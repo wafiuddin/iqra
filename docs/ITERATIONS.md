@@ -11,7 +11,8 @@ Each row links the plan that started the cycle to the results below. The [curren
 | 5 | [Saved content in each download](ROADMAP-05.md) | [Results](#iteration-5) |
 | 6 | [Arabic scan review and changed words](ROADMAP-06.md) | [Results](#iteration-6) |
 | 7 | [Find a passage in the draft](ROADMAP-07.md) | [Results](#iteration-7) |
-| 8 | [Upright text and rotated PDFs](ROADMAP.md) | [Results](#iteration-8) |
+| 8 | [Upright text and rotated PDFs](ROADMAP-08.md) | [Results](#iteration-8) |
+| 9 | [Unequal columns and release verification](ROADMAP.md) | [Results](#iteration-9) |
 
 ## Iteration 1
 
@@ -125,3 +126,7 @@ All seven Chrome tests for Find, the reader, RTL notes and chapter navigation pa
 ### Recover the displayed reading order
 
 The [rotation fixtures](ROTATION.md) exposed 11 failures in 21 original cases plus three linked sheets where cropping the wrong coordinates hid content. All 24 now pass. The 83-case follow-up covered extraction, layout, print features, tables, native RTL and rotation. Clean text-only pages now follow the visible baseline. Ambiguous rotations preserve the full rendered sheet in automatic mode.
+
+The [Chrome comparison](../tests/browser/rotated-prose.spec.cjs) confirmed the six paragraphs in the source image and reading pane, italic emphasis, a searchable passage, both content reports and the unchanged PDF. Another probe preserved every word but read the left and right columns alternately. Cycle 9 targets this failure.
+
+## Iteration 9

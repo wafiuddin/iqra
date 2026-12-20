@@ -1,17 +1,17 @@
-# Iqra roadmap · Iteration 8
+# Iqra roadmap · Iteration 9
 
-[Previous plan](ROADMAP-07.md) · [Results and decision log](ITERATIONS.md#iteration-7)
+[Previous plan](ROADMAP-08.md) · [Results and decision log](ITERATIONS.md#iteration-8)
 
-## 1. Recover upright native text
+## 1. Reproduce silent reading-order failures
 
-A printed sheet can look upright because the PDF rotates its already rotated text. Six paragraphs came out backwards at a half turn. Quarter turns lost reflow. Recover displayed coordinates only with consistent horizontal prose and safe geometry. Never alter the source file or its crop. Keep normal pages, ordinary rotation metadata and the existing Arabic, Jawi and scan paths intact.
+A PDF with columns beginning near 40 and 267 points on a 612-point sheet passed word coverage but interleaved the two accounts row by row. Measure both left-heavy and right-heavy layouts against known reading order. Include a centered control, shuffled drawing order, emphasis and a full-width title.
 
-## 2. Protect ambiguous pages
+## 2. Use the actual space between columns
 
-A link, mixed direction, table, annotation, form or artwork may use a different coordinate space. In automatic mode, preserve uncertain sheets with the appropriate notes. Respect manual overrides. Verify emphasis, word order, cropped pages, assets, links and both downloads. Compare a cropped half turn in the browser with the PDF.
+Find a stable gutter from repeated line spans and aligned left edges. Require enough continuous prose and vertical overlap on both sides. Preserve current decisions on indexes, contents, notes, tables, scans, mixed direction and headings. Do not infer column order from two aligned labels. When a substantial heading interrupts both columns, prefer the source sheet if reading order is unclear.
 
-## Next decision
+## 3. Release checks and next plan
 
-The same reading-order study identified two columns of unequal width that interleave silently. Inspect the boundaries between long prose, sidebars, headings and tables before extending column detection.
+Check the paginated reader against the original and both exported files. Run the full regression suite, all scan matrices, all examples, the browser suite, production build and palette checks. Refresh the synthetic hardware kit and leave the physical checks open without a connected reader. Record any unresolved failures, timing conditions and the next priorities.
 
 Keep the [release checks](ROADMAP-01.md#release-checks) and [AI guide](AI_CONTEXT.md) in use. [Hardware checks](DEVICE_CHECKS.md) remain open until performed on a reader.
